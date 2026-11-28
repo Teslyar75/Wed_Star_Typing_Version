@@ -1148,56 +1148,37 @@ def _settings(db: Session, pid: int) -> dict:
     return data
 
 
-# Частотные наборы открываются той же лестницей, что и CEFR-уровни.
-# Разработчику (DEV_PILOTS) сервер сразу отдаёт unlocked=true.
-FREQUENCY_SET_LEVEL: dict[str, str] = {
-    "top-1000": "A1",
-    "top-3000": "A2",
-    "top-10000": "B2.1",
-    "top-20000": "C1",
-    "dev-interview": "C2",
-}
+# Частотные наборы — отдельная цепочка: каждый следующий требует 80% предыдущего.
+# CEFR-уровни здесь не участвуют; разработчику (DEV_PILOTS) всё открыто сразу.
+FREQUENCY_SET_CHAIN = ("top-1000", "top-3000", "top-10000", "top-20000", "dev-interview")
 
 
-def _set_access(level_rows: dict[str, dict], set_id: str, developer: bool) -> dict:
-    """Замок набора: только сервер решает, можно ли его открыть."""
-    level = FREQUENCY_SET_LEVEL.get(set_id, "")
-    if developer or not level:
-        return {"cefr": level, "unlocked": True, "hint": ""}
-    row = level_rows.get(level) or {}
-    return {
-        "cefr": level,
-        "unlocked": bool(row.get("unlocked")),
-        "hint": row.get("hint") or f"Набор откроется после уровня {level}",
+def _frequency_set_progress(db: Session, pid: int, developer: bool = False) -> dict[str, dict]:
+    """Процент выученного в наборе и цепочка замков по 80% предыдущего набора."""
+    from app.english_vocab import SET_LIMIT, THEMATIC_SETS
+
+    known_ids = {
+        c.word_id
+        for c in db.query(CardProgress).filter_by(pilot_id=pid or 0).all()
+        if c.known or c.bin == "learned" or c.interval >= 21
     }
-
-
-@router.get("/sets")
-def list_sets(db: Session = Depends(get_db), pilot: Pilot | None = Depends(get_optional_pilot)) -> list[dict]:
-    from app.english_vocab import SET_LIMIT, THEMATIC_SETS, in_set, sets_catalog
-
-    _ensure_seeded_for(db, max(SET_LIMIT.values()), need_dev=True)
-    pid = pilot.id if pilot else 0
-    dev = is_developer(pilot)
-    level_rows = {r["id"]: r for r in _cefr_level_info(db, pid, warm_only=True, developer=dev)}
-    cards = {c.word_id: c for c in db.query(CardProgress).filter_by(pilot_id=pid).all()}
-    known_ids = {wid for wid, c in cards.items() if c.known or c.bin == "learned" or c.interval >= 21}
-    out = []
-    for s in sets_catalog():
-        sid = s["id"]
+    progress: dict[str, dict] = {}
+    prev_id = None
+    prev_ok = True
+    prev_pct = 0
+    for sid in FREQUENCY_SET_CHAIN:
         if sid in THEMATIC_SETS:
-            q = db.query(VocabWord).filter(
-                (VocabWord.slug.like("dev:%")) | (VocabWord.slug.like("dev-%")) | (VocabWord.word.ilike("dev:%"))
+            rows = db.query(VocabWord).filter(
+                (VocabWord.slug.like("dev:%"))
+                | (VocabWord.slug.like("dev-%"))
+                | (VocabWord.word.ilike("dev:%"))
             )
-            # fallback: meta.sets содержит dev-interview (через JSON — позже; пока slug)
-            counted = q.count()
-            cat_lim = max(1, int(s.get("limit") or 0) or 579)
-            total = counted if counted > 0 else cat_lim
-            known = sum(1 for w in q.limit(2000).all() if w.id in known_ids) if counted else 0
+            counted = rows.count()
+            total = counted or max(1, int(SET_LIMIT.get(sid) or 0) or 579)
+            known = sum(1 for w in rows.limit(2000).all() if w.id in known_ids) if counted else 0
         else:
-            lim = SET_LIMIT[sid]
+            lim = int(SET_LIMIT.get(sid) or 0)
             counted = db.query(VocabWord).filter(VocabWord.rank > 0, VocabWord.rank <= lim).count()
-            # пока сид/repair не закончен — показываем каталожный лимит (как desktop)
             total = lim if counted < lim else counted
             known = (
                 db.query(VocabWord)
@@ -1206,7 +1187,58 @@ def list_sets(db: Session = Depends(get_db), pilot: Pilot | None = Depends(get_o
                 if known_ids
                 else 0
             )
-        out.append({**s, "total": total, "known": known, **_set_access(level_rows, sid, dev)})
+        pct = int(100 * known / total) if total else 0
+        unlocked = bool(prev_ok or developer)
+        hint = ""
+        if prev_id and not unlocked:
+            hint = (
+                f"{sid} откроется, когда пройдёшь {packs.UNLOCK_PCT}% набора {prev_id} "
+                f"(сейчас {prev_pct}%)"
+            )
+        progress[sid] = {
+            "prev": prev_id,
+            "total": total,
+            "known": known,
+            "pct": pct,
+            "unlocked": unlocked,
+            "hint": hint,
+        }
+        prev_ok = unlocked and pct >= packs.UNLOCK_PCT
+        prev_id = sid
+        prev_pct = pct
+    return progress
+
+
+def _set_access(progress: dict[str, dict], set_id: str, developer: bool) -> dict:
+    """Замок набора решает сервер: цепочка частотных наборов, не CEFR."""
+    row = progress.get(set_id) or {}
+    unlocked = True if developer else bool(row.get("unlocked"))
+    return {
+        "prev": row.get("prev"),
+        "unlocked": unlocked,
+        "hint": "" if unlocked else (row.get("hint") or "set locked"),
+    }
+
+
+@router.get("/sets")
+def list_sets(db: Session = Depends(get_db), pilot: Pilot | None = Depends(get_optional_pilot)) -> list[dict]:
+    from app.english_vocab import SET_LIMIT, in_set, sets_catalog
+
+    _ensure_seeded_for(db, max(SET_LIMIT.values()), need_dev=True)
+    pid = pilot.id if pilot else 0
+    dev = is_developer(pilot)
+    progress = _frequency_set_progress(db, pid, dev)
+    out = []
+    for s in sets_catalog():
+        sid = s["id"]
+        row = progress.get(sid) or {}
+        out.append({
+            **s,
+            "total": row.get("total", s.get("limit", 0)),
+            "known": row.get("known", 0),
+            "pct": row.get("pct", 0),
+            **_set_access(progress, sid, dev),
+        })
     return out
 
 
@@ -1387,11 +1419,7 @@ def words_in_set(
 
     dev = is_developer(pilot)
     pid = pilot.id if pilot else 0
-    access = _set_access(
-        {r["id"]: r for r in _cefr_level_info(db, pid, warm_only=True, developer=dev)},
-        set_id,
-        dev,
-    )
+    access = _set_access(_frequency_set_progress(db, pid, dev), set_id, dev)
     if not access["unlocked"]:
         raise HTTPException(403, access["hint"] or "set locked")
 

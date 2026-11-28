@@ -114,6 +114,24 @@ def test_set_page_limit_in_sql() -> None:
     assert short.json()["total"] == 0
 
 
+def test_frequency_sets_unlock_by_previous_set_not_cefr() -> None:
+    """Наборы открываются цепочкой top-1000 → top-3000 → …, без значков A1…C2."""
+    client.cookies.clear()
+    sets = {s["id"]: s for s in client.get("/api/english/sets").json()}
+    first = sets["top-1000"]
+    second = sets["top-3000"]
+    assert first["unlocked"] is True
+    assert first.get("prev") is None
+    assert second["prev"] == "top-1000"
+    assert second["unlocked"] is False
+    assert "top-1000" in second["hint"]
+    assert "80%" in second["hint"]
+    assert "cefr" not in second
+    locked = client.get("/api/english/set/top-3000")
+    assert locked.status_code == 403
+    assert "top-1000" in locked.json()["detail"]
+
+
 def test_warehouse_run_flow() -> None:
     cs = f"W-{uuid.uuid4().hex[:8]}"
     reg = client.post("/api/pilots/register", json={"callsign": cs, "pin": "1234"})
