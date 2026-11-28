@@ -20,6 +20,7 @@ from app.pilots import Pilot
 from app import english_warehouse as whm
 from app import english_packs as packs
 from app import english_quality as qeng
+from app import grammar_data as gdata
 
 router = APIRouter(prefix="/api/english", tags=["english"])
 
@@ -2287,6 +2288,53 @@ def hub_stats(db: Session = Depends(get_db), pilot: Pilot | None = Depends(get_o
         "verbs": {"total": len(verbs), "known": len(v_known), "ready": bool(verbs)},
         "book": {"ready": True},
     }
+
+
+# ---------- грамматика Мёрфи: уроки основного проекта, только чтение ----------
+@router.get("/grammar/index")
+def grammar_index() -> dict:
+    """251 урок без тяжёлого тела — списки для телефона."""
+    rows = gdata.index()
+    return {
+        "total": len(rows),
+        "levels": sorted({row["level"] for row in rows if row["level"]}),
+        "lessons": rows,
+    }
+
+
+@router.get("/grammar/lessons/{unit_id}")
+def grammar_lesson(unit_id: str, db: Session = Depends(get_db)) -> dict:
+    try:
+        data = gdata.lesson(unit_id)
+    except ValueError as exc:
+        raise HTTPException(400, "unit_id") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(404, "lesson not found") from exc
+    if not data.get("vocabulary"):
+        # Как в десктопе: слова урока собираются из примеров, но перевод берём
+        # из общего словаря БД — второй копии данных в мобильном клиенте нет.
+        import re
+
+        tokens: list[str] = []
+        for ex in data.get("examples") or []:
+            tokens.extend(re.findall(r"[A-Za-z']+", str(ex.get("en") or "")))
+        for trap in data.get("traps") or []:
+            tokens.extend(re.findall(r"[A-Za-z']+", str(trap.get("good") or "")))
+        needles = list(dict.fromkeys(t.lower() for t in tokens if len(t) > 2))[:120]
+        rows = []
+        if needles:
+            rows = (
+                db.query(VocabWord)
+                .filter(func.lower(VocabWord.word).in_(needles))
+                .order_by(VocabWord.rank.asc())
+                .limit(12)
+                .all()
+            )
+        data["vocabulary"] = [
+            {"id": w.id, "word": w.word, "slug": w.slug, "ru": w.translation}
+            for w in rows
+        ]
+    return data
 
 
 @router.get("/cefr/counts")
