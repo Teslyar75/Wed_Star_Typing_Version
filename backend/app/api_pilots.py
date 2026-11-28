@@ -96,6 +96,7 @@ class PilotOut(BaseModel):
     accent: str = "cyan"
     avatar_data: str = ""
     is_guest: bool = False
+    is_developer: bool = False  # серверное право видеть все разделы сразу
 
     model_config = {"from_attributes": True}
 

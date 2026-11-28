@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import os
 import random
+import shutil
+import subprocess
 import threading
 from datetime import date, datetime, timedelta
 
@@ -14,9 +16,9 @@ from sqlalchemy import Date, DateTime, Float, Integer, String, Text, UniqueConst
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column, Session
 
-from app.auth_deps import get_optional_pilot
+from app.auth_deps import get_current_pilot, get_optional_pilot
 from app.db import Base, get_db
-from app.pilots import Pilot
+from app.pilots import Pilot, is_developer
 from app import english_warehouse as whm
 from app import english_packs as packs
 from app import english_quality as qeng
@@ -394,6 +396,11 @@ class WarehouseQualityIn(BaseModel):
 class WarehouseGoalIn(BaseModel):
     word_id: int
     goal: int = Field(ge=1, le=20)
+
+
+class WarehouseQualityGoalIn(BaseModel):
+    word_id: int
+    goal: int = Field(ge=5, le=20)
 
 
 class ListCreateIn(BaseModel):
@@ -994,33 +1001,57 @@ def review(
     }
 
 
+def _record_speech_attempt(
+    db: Session, pilot: Pilot | None, word_id: int, mode: str, score: int
+) -> tuple[bool, int]:
+    """One attempt row and XP, shared by /attempt and /asr."""
+    pid = pilot.id if pilot else 0
+    ok = 1 if score >= 60 else 0
+    db.add(SpeechAttempt(pilot_id=pid, word_id=word_id, mode=mode, score=score, ok=ok))
+    # XP as desktop scanner speaking: 5 / 3 / 0
+    xp = 5 if score >= 85 else (3 if score >= 60 else 0)
+    if xp and word_id:
+        card = _card(db, pid, word_id)
+        card.english_xp = (card.english_xp or 0) + xp
+    if xp and pilot is not None:
+        pilot.xp += xp
+    db.commit()
+    return bool(ok), xp
+
+
 @router.post("/attempt")
 def record_attempt(
     body: AttemptIn,
     db: Session = Depends(get_db),
     pilot: Pilot | None = Depends(get_optional_pilot),
 ) -> dict:
-    """Как progress.record_attempt на десктопе — для журнала «точность по режимам»."""
-    pid = pilot.id if pilot else 0
-    ok = 1 if body.score >= 60 else 0
-    db.add(
-        SpeechAttempt(
-            pilot_id=pid,
-            word_id=body.word_id,
-            mode=body.mode,
-            score=body.score,
-            ok=ok,
+    """Desktop progress.record_attempt port: accuracy journal."""
+    ok, xp = _record_speech_attempt(db, pilot, body.word_id, body.mode, body.score)
+    return {"ok": ok, "score": body.score, "xp": xp}
+
+
+def _asr_wav(raw: bytes) -> bytes:
+    """WAV as-is; phone recordings (m4a/webm) go through ffmpeg when present."""
+    if raw[:4] == b"RIFF" and raw[8:12] == b"WAVE":
+        return raw
+    if not shutil.which('ffmpeg'):
+        raise HTTPException(status_code=422, detail="audio needs WAV; ffmpeg not installed")
+    try:
+        done = subprocess.run(
+            [
+                "ffmpeg", "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
+                "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", "-f", "wav", "pipe:1",
+            ],
+            input=raw,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=30,
         )
-    )
-    # XP как scanner speaking: 5 / 3 / 0
-    xp = 5 if body.score >= 85 else (3 if body.score >= 60 else 0)
-    if xp and body.word_id:
-        card = _card(db, pid, body.word_id)
-        card.english_xp = (card.english_xp or 0) + xp
-    if xp and pilot is not None:
-        pilot.xp += xp
-    db.commit()
-    return {"ok": bool(ok), "score": body.score, "xp": xp}
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise HTTPException(status_code=422, detail=f"audio conversion failed: {exc}") from exc
+    if done.returncode != 0 or not done.stdout:
+        raise HTTPException(status_code=422, detail="audio conversion failed")
+    return done.stdout
 
 
 @router.get("/asr/status")
@@ -1036,12 +1067,19 @@ async def english_asr(
     audio: UploadFile = File(...),
     expected: str = Form(...),
     target_word: str = Form(""),
+    mode: str = Form("sentence"),
+    word_id: int = Form(0),
+    sounds_like: str = Form(""),
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
 ) -> dict:
     """
-    Браузер шлёт WAV 16-bit PCM; сервер гоняет Vosk + score_sentence (как десктоп).
+    Server ASR for browser and phone. WAV 16-bit PCM is preferred; m4a/webm
+    are transcoded with ffmpeg when available. word mode uses score_word,
+    sentence mode uses score_best - same scoring as the desktop service.
     """
     from app.english_asr import asr_status, recognize_wav
-    from app.english_score import score_best
+    from app.english_score import score_best, score_word, tokens, verdict, word_forms
 
     st = asr_status()
     if not st.get("ok"):
@@ -1050,23 +1088,43 @@ async def english_asr(
     raw = await audio.read()
     if not raw or len(raw) < 44:
         raise HTTPException(status_code=400, detail="empty audio")
-    if len(raw) > 8_000_000:
+    if len(raw) > 12_000_000:
         raise HTTPException(status_code=413, detail="audio too large")
 
     try:
-        alts = recognize_wav(raw)
+        wav = _asr_wav(raw)
+        alts = recognize_wav(wav)
+    except HTTPException:
+        raise
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=422, detail=f"recognize failed: {exc}") from exc
 
-    score, marks, heard = score_best(expected, alts, target_word.strip() or None)
+    target = target_word.strip() or None
+    if mode == "word":
+        forms = word_forms(expected.strip())
+        heard = next((a for a in alts if any(t in forms for t in tokens(a))), alts[0] if alts else "")
+        like = [s.strip() for s in sounds_like.split(',') if s.strip()]
+        score = score_word(expected.strip(), alts, like)
+        marks = [(expected.strip(), score >= 80)]
+    else:
+        score, marks, heard = score_best(expected, alts, target)
+
+    label, color = verdict(score)
+    _record_speech_attempt(db, pilot, word_id, 'speaking', score)
     return {
         "ok": True,
         "engine": "vosk-server",
+        "mode": mode,
+        "passed": score >= 80,
+        "need": 80,
         "transcript": heard,
         "alternatives": alts,
         "score": score,
         "marks": [{"word": w, "ok": ok} for w, ok in marks],
-        "error": None if heard else ("no-words" if alts == [] else "empty"),
+        "error": None if heard else ("no-words" if not alts else "empty"),
+        "verdict": label,
+        "color": color,
+        "xp": 5 if score >= 85 else (3 if score >= 60 else 0),
     }
 
 
@@ -1090,12 +1148,38 @@ def _settings(db: Session, pid: int) -> dict:
     return data
 
 
+# Частотные наборы открываются той же лестницей, что и CEFR-уровни.
+# Разработчику (DEV_PILOTS) сервер сразу отдаёт unlocked=true.
+FREQUENCY_SET_LEVEL: dict[str, str] = {
+    "top-1000": "A1",
+    "top-3000": "A2",
+    "top-10000": "B2.1",
+    "top-20000": "C1",
+    "dev-interview": "C2",
+}
+
+
+def _set_access(level_rows: dict[str, dict], set_id: str, developer: bool) -> dict:
+    """Замок набора: только сервер решает, можно ли его открыть."""
+    level = FREQUENCY_SET_LEVEL.get(set_id, "")
+    if developer or not level:
+        return {"cefr": level, "unlocked": True, "hint": ""}
+    row = level_rows.get(level) or {}
+    return {
+        "cefr": level,
+        "unlocked": bool(row.get("unlocked")),
+        "hint": row.get("hint") or f"Набор откроется после уровня {level}",
+    }
+
+
 @router.get("/sets")
 def list_sets(db: Session = Depends(get_db), pilot: Pilot | None = Depends(get_optional_pilot)) -> list[dict]:
     from app.english_vocab import SET_LIMIT, THEMATIC_SETS, in_set, sets_catalog
 
     _ensure_seeded_for(db, max(SET_LIMIT.values()), need_dev=True)
     pid = pilot.id if pilot else 0
+    dev = is_developer(pilot)
+    level_rows = {r["id"]: r for r in _cefr_level_info(db, pid, warm_only=True, developer=dev)}
     cards = {c.word_id: c for c in db.query(CardProgress).filter_by(pilot_id=pid).all()}
     known_ids = {wid for wid, c in cards.items() if c.known or c.bin == "learned" or c.interval >= 21}
     out = []
@@ -1122,7 +1206,7 @@ def list_sets(db: Session = Depends(get_db), pilot: Pilot | None = Depends(get_o
                 if known_ids
                 else 0
             )
-        out.append({**s, "total": total, "known": known})
+        out.append({**s, "total": total, "known": known, **_set_access(level_rows, sid, dev)})
     return out
 
 
@@ -1301,6 +1385,16 @@ def words_in_set(
     """Фильтры как desktop vocab.filtered — до пагинации, страница в SQL."""
     from app.english_vocab import SET_LIMIT, THEMATIC_SETS
 
+    dev = is_developer(pilot)
+    pid = pilot.id if pilot else 0
+    access = _set_access(
+        {r["id"]: r for r in _cefr_level_info(db, pid, warm_only=True, developer=dev)},
+        set_id,
+        dev,
+    )
+    if not access["unlocked"]:
+        raise HTTPException(403, access["hint"] or "set locked")
+
     if set_id in THEMATIC_SETS:
         if db.query(VocabWord).filter(VocabWord.slug.like("dev:%")).count() == 0:
             _ensure_seeded_for(db, 20000, need_dev=True)
@@ -1311,7 +1405,6 @@ def words_in_set(
     status_n = (status or "all").lower()
     length_n = (length or "all").lower()
     sort_n = (sort or "freq").lower()
-    pid = pilot.id if pilot else 0
     query = _set_word_query(
         db,
         set_id,
@@ -1333,7 +1426,7 @@ def words_in_set(
             .all()
         }
     page = [serialize_word(r, cards.get(r.id)) for r in rows]
-    return {"set_id": set_id, "total": total, "offset": offset, "items": page}
+    return {"set_id": set_id, "total": total, "offset": offset, "items": page, **access}
 
 
 @router.post("/known")
@@ -1620,6 +1713,33 @@ def warehouse_quality(
         "avg": float(card.wh_avg or 0),
         "state": card.wh_state,
         "cap": qeng.daily_cap(qp),
+    }
+
+
+@router.post("/warehouse/quality/goal")
+def warehouse_quality_goal(
+    body: WarehouseQualityGoalIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Число качественных повторений на карточке склада: 5/10/15/20 как на десктопе."""
+    w = db.get(VocabWord, body.word_id)
+    if w is None:
+        raise HTTPException(404, "word not found")
+    pid = pilot.id if pilot else 0
+    card = _card(db, pid, body.word_id)
+    settings = _settings(db, pid)
+    qp, slug = _qp_from_card(card, settings)
+    goal = qeng.set_goal(qp, slug, body.goal, n_sents=len(_card_sents(w)))
+    _q_flush(card, qp, slug)
+    db.commit()
+    cnt = qeng.counts(qp, slug, n_sents=len(_card_sents(w)))
+    return {
+        "ok": True,
+        "goal": goal,
+        "filled": int(cnt["filled"]),
+        "hint": qeng.hint(qp, slug, n_sents=len(_card_sents(w))),
+        "complete": bool(qeng.is_complete(qp, slug, n_sents=len(_card_sents(w)))),
     }
 
 
@@ -2217,7 +2337,13 @@ def _pilot_known_slugs(db: Session, pid: int | None) -> set[str]:
     return out
 
 
-def _cefr_level_info(db: Session, pid: int | None, stop_at: str | None = None, warm_only: bool = False) -> list[dict]:
+def _cefr_level_info(
+    db: Session,
+    pid: int | None,
+    stop_at: str | None = None,
+    warm_only: bool = False,
+    developer: bool = False,
+) -> list[dict]:
     known = _pilot_known_slugs(db, pid)
     prev_ok = True
     rows = []
@@ -2228,7 +2354,7 @@ def _cefr_level_info(db: Session, pid: int | None, stop_at: str | None = None, w
             slugs = packs.cefr_slugs(lv)
         if slugs is None:
             # холодный уровень: A1 открыт, остальные ждут прогресс — без разбора JSON
-            unlocked = bool(exists) and (not rows)
+            unlocked = (bool(exists) and (not rows)) or developer
             rows.append({
                 "id": lv, "title": title, "total": 0, "known": 0, "pct": 0,
                 "unlocked": unlocked, "ready": bool(exists),
@@ -2240,7 +2366,7 @@ def _cefr_level_info(db: Session, pid: int | None, stop_at: str | None = None, w
         kn = sum(1 for s in slugs if s.lower() in known)
         total = len(slugs)
         pct = int(100 * kn / total) if total else 0
-        unlocked = prev_ok
+        unlocked = prev_ok or developer
         rows.append({
             "id": lv, "title": title, "total": total, "known": kn, "pct": pct,
             "unlocked": unlocked, "ready": True,
@@ -2248,6 +2374,15 @@ def _cefr_level_info(db: Session, pid: int | None, stop_at: str | None = None, w
         prev_ok = unlocked and pct >= packs.UNLOCK_PCT
         if stop_at and lv == stop_at:
             break
+    # Underlining the real chain: every next level needs the previous one at 80%.
+    for i, row in enumerate(rows):
+        prev = rows[i - 1] if i else None
+        row["prev"] = prev["id"] if prev else None
+        if prev and not row["unlocked"]:
+            row["hint"] = (
+                f"{row['id']} откроется, когда пройдёшь "
+                f"{packs.UNLOCK_PCT}% уровня {prev['id']} (сейчас {prev['pct']}%)"
+            )
     return rows
 
 
@@ -2347,12 +2482,14 @@ def cefr_counts() -> dict:
 def cefr_levels(db: Session = Depends(get_db), pilot: Pilot | None = Depends(get_optional_pilot)) -> dict:
     """Чипы уровней: без разбора холодных JSON (счётчики — когда набор уже в кэше)."""
     pid = pilot.id if pilot else None
-    rows = _cefr_level_info(db, pid, warm_only=True)
+    dev = is_developer(pilot)
+    rows = _cefr_level_info(db, pid, warm_only=True, developer=dev)
     return {
         "total": sum(r["total"] for r in rows),
         "known": sum(r["known"] for r in rows),
         "levels": rows,
         "ready": True,
+        "developer": dev,
     }
 
 
@@ -2392,16 +2529,15 @@ def cefr_level(
     if not packs.cefr_path(level).exists():
         raise HTTPException(404, "cefr_level")
     pid = pilot.id if pilot else None
-    rows = _cefr_level_info(db, pid, stop_at=level, warm_only=False)
+    dev = is_developer(pilot)
+    rows = _cefr_level_info(db, pid, stop_at=level, warm_only=False, developer=dev)
     info = next((r for r in rows if r["id"] == level), None)
     if info and not info["unlocked"]:
-        prev = next((r["id"] for r in rows if r["id"] != level), "")
-        hint = f"{level} откроется, когда пройдёшь {packs.UNLOCK_PCT}% предыдущего уровня"
-        if prev:
-            hint = f"{level} откроется, когда пройдёшь {packs.UNLOCK_PCT}% уровня {prev}"
+        hint = info.get("hint") or f"{level} откроется, когда пройдёшь {packs.UNLOCK_PCT}% предыдущего уровня"
         return {
-            "level": level, "unlocked": False, "hint": hint,
+            "level": level, "unlocked": False, "developer": dev,
             "block": 0, "blocks": 0, "page": 0, "pages": 0, "words": [], **info,
+            "hint": hint,
         }
     data = packs.cefr_page(level, block, page, page_size)
     chunk = data["words"]
@@ -2415,6 +2551,7 @@ def cefr_level(
         "level": level,
         "title": packs.LEVEL_TITLE.get(level, level),
         "unlocked": True,
+        "developer": dev,
         "block": data["block"],
         "blocks": data["blocks"],
         "page": data["page"],
@@ -2440,3 +2577,298 @@ def verb_detail(lemma: str) -> dict:
     if v is None:
         raise HTTPException(404, "verb")
     return {"verb": packs.summarize_verb(v), "tenses": packs.verb_tenses(v)}
+
+
+# ---------------------------------------------------------------------------
+# Корзина заданий. Один конструктор: пилот собирает себе то же, что
+# преподаватель назначает ученику. Слова выбираются из общих наборов, а
+# «качественное повторение» — это оценка ≥ FLIP_OK (как прогон склада).
+# ---------------------------------------------------------------------------
+
+
+class PracticeTask(Base):
+    __tablename__ = "practice_tasks"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    creator_id: Mapped[int] = mapped_column(Integer, index=True)
+    pilot_id: Mapped[int] = mapped_column(Integer, index=True)
+    title: Mapped[str] = mapped_column(String(120), default="")
+    note: Mapped[str] = mapped_column(String(400), default="")
+    set_id: Mapped[str] = mapped_column(String(48), default="")
+    goal: Mapped[int] = mapped_column(Integer, default=2)
+    deadline: Mapped[str] = mapped_column(String(10), default="")
+    word_ids: Mapped[str] = mapped_column(Text, default="[]")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class PracticeRep(Base):
+    __tablename__ = "practice_reps"
+    __table_args__ = (
+        UniqueConstraint("task_id", "pilot_id", "word_id", name="uq_practice_rep"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    task_id: Mapped[int] = mapped_column(Integer, index=True)
+    pilot_id: Mapped[int] = mapped_column(Integer, index=True)
+    word_id: Mapped[int] = mapped_column(Integer, index=True)
+    good: Mapped[int] = mapped_column(Integer, default=0)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    last_score: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class PracticeTaskIn(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    note: str = Field(default="", max_length=400)
+    pilot_id: int | None = None  # без поля — задание себе
+    set_id: str = ""
+    word_ids: list[int] = Field(default_factory=list, max_length=50)
+    goal: int = Field(default=2, ge=1, le=20)
+    deadline: str = Field(default="", max_length=10)
+
+
+class PracticeAttemptIn(BaseModel):
+    word_id: int
+    score: int = Field(ge=0, le=100)
+
+
+def _practice_ids(task: PracticeTask) -> list[int]:
+    try:
+        ids = json.loads(task.word_ids or "[]")
+    except (ValueError, TypeError):
+        return []
+    if not isinstance(ids, list):
+        return []
+    return [int(x) for x in ids if isinstance(x, int) or str(x).isdigit()][:50]
+
+
+def _practice_task_in(db: Session, body: PracticeTaskIn) -> tuple[list[int], int]:
+    ids: list[int] = []
+    for raw in body.word_ids:
+        if int(raw) not in ids:
+            ids.append(int(raw))
+    if ids and db.query(VocabWord.id).filter(VocabWord.id.in_(ids)).count() != len(ids):
+        raise HTTPException(400, "word not found")
+    target = int(body.pilot_id or 0) or 0
+    if body.deadline:
+        try:
+            date.fromisoformat(body.deadline)
+        except ValueError as exc:
+            raise HTTPException(400, "bad deadline") from exc
+    return ids, target
+
+
+def _practice_view(db: Session, task: PracticeTask, me: int) -> dict:
+    ids = _practice_ids(task)
+    rows = db.query(VocabWord).filter(VocabWord.id.in_(ids)).all() if ids else []
+    by_id = {w.id: w.word for w in rows}
+    reps = {
+        r.word_id: r
+        for r in db.query(PracticeRep)
+        .filter_by(task_id=task.id, pilot_id=task.pilot_id)
+        .all()
+    }
+    goal = max(1, int(task.goal or 1))
+    words = []
+    for wid in ids:
+        rep = reps.get(wid)
+        good = int(rep.good or 0) if rep else 0
+        words.append(
+            {
+                "word_id": wid,
+                "word": by_id.get(wid, f"#{wid}"),
+                "good": good,
+                "attempts": int(rep.attempts or 0) if rep else 0,
+                "done": good >= goal,
+            }
+        )
+    done_words = sum(1 for w in words if w["done"])
+    if task.creator_id == task.pilot_id == me:
+        role = "own"
+    elif task.creator_id == me:
+        role = "created"
+    else:
+        role = "assigned"
+    return {
+        "id": task.id,
+        "title": task.title,
+        "note": task.note,
+        "set_id": task.set_id,
+        "pilot_id": task.pilot_id,
+        "creator_id": task.creator_id,
+        "goal": goal,
+        "deadline": task.deadline,
+        "role": role,
+        "created_at": task.created_at.isoformat() if task.created_at else None,
+        "words": words,
+        "total_words": len(words),
+        "done_words": done_words,
+        "good_total": sum(min(w["good"], goal) for w in words),
+        "need_total": goal * len(words),
+        "complete": bool(words) and done_words == len(words),
+        "pct": int(100 * done_words / len(words)) if words else 0,
+    }
+
+
+def _practice_task(db: Session, task_id: int, pilot: Pilot) -> PracticeTask:
+    task = db.get(PracticeTask, task_id)
+    if task is None:
+        raise HTTPException(404, "task not found")
+    if pilot.id not in (task.creator_id, task.pilot_id):
+        raise HTTPException(403, "forbidden")
+    return task
+
+
+@router.post("/practice/tasks")
+def practice_task_create(
+    body: PracticeTaskIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot = Depends(get_current_pilot),
+) -> dict:
+    """Собрать корзину заданий: себе или ученику — одни и те же поля."""
+    ids, target = _practice_task_in(db, body)
+    if target and db.get(Pilot, target) is None:
+        raise HTTPException(404, "pilot not found")
+    task = PracticeTask(
+        creator_id=pilot.id,
+        pilot_id=target or pilot.id,
+        title=body.title.strip(),
+        note=body.note.strip(),
+        set_id=body.set_id.strip(),
+        goal=int(body.goal),
+        deadline=body.deadline.strip(),
+        word_ids=json.dumps(ids),
+    )
+    db.add(task)
+    db.commit()
+    db.refresh(task)
+    return _practice_view(db, task, pilot.id)
+
+
+@router.get("/practice/tasks")
+def practice_tasks_list(
+    db: Session = Depends(get_db),
+    pilot: Pilot = Depends(get_current_pilot),
+) -> dict:
+    rows = (
+        db.query(PracticeTask)
+        .filter(
+            or_(PracticeTask.creator_id == pilot.id, PracticeTask.pilot_id == pilot.id)
+        )
+        .order_by(PracticeTask.created_at.desc())
+        .limit(100)
+        .all()
+    )
+    return {"tasks": [_practice_view(db, t, pilot.id) for t in rows]}
+
+
+@router.get("/practice/tasks/{task_id}")
+def practice_task_detail(
+    task_id: int,
+    db: Session = Depends(get_db),
+    pilot: Pilot = Depends(get_current_pilot),
+) -> dict:
+    return _practice_view(db, _practice_task(db, task_id, pilot), pilot.id)
+
+
+@router.put("/practice/tasks/{task_id}")
+def practice_task_update(
+    task_id: int,
+    body: PracticeTaskIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot = Depends(get_current_pilot),
+) -> dict:
+    task = _practice_task(db, task_id, pilot)
+    if task.creator_id != pilot.id:
+        raise HTTPException(403, "only the author can edit")
+    ids, target = _practice_task_in(db, body)
+    if target and db.get(Pilot, target) is None:
+        raise HTTPException(404, "pilot not found")
+    task.title = body.title.strip()
+    task.note = body.note.strip()
+    task.set_id = body.set_id.strip()
+    task.goal = int(body.goal)
+    task.deadline = body.deadline.strip()
+    task.pilot_id = target or pilot.id
+    task.word_ids = json.dumps(ids)
+    db.commit()
+    db.refresh(task)
+    return _practice_view(db, task, pilot.id)
+
+
+@router.delete("/practice/tasks/{task_id}")
+def practice_task_delete(
+    task_id: int,
+    db: Session = Depends(get_db),
+    pilot: Pilot = Depends(get_current_pilot),
+) -> dict:
+    task = _practice_task(db, task_id, pilot)
+    if task.creator_id != pilot.id:
+        raise HTTPException(403, "only the author can delete")
+    db.query(PracticeRep).filter_by(task_id=task.id).delete()
+    db.delete(task)
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/practice/tasks/{task_id}/attempt")
+def practice_attempt(
+    task_id: int,
+    body: PracticeAttemptIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot = Depends(get_current_pilot),
+) -> dict:
+    """Зачесть попытку как качественную, только если оценка ≥ 80%.
+
+    XP и общий журнал уже пишет /api/english/asr, здесь ведётся только
+    счётчик задания — иначе повторение начислялось бы дважды.
+    """
+    from app import english_warehouse as whm
+
+    task = _practice_task(db, task_id, pilot)
+    ids = _practice_ids(task)
+    if body.word_id not in ids:
+        raise HTTPException(400, "word is not in this task")
+    rep = (
+        db.query(PracticeRep)
+        .filter_by(task_id=task.id, pilot_id=pilot.id, word_id=body.word_id)
+        .first()
+    )
+    if rep is None:
+        rep = PracticeRep(task_id=task.id, pilot_id=pilot.id, word_id=body.word_id)
+        db.add(rep)
+    rep.attempts = int(rep.attempts or 0) + 1
+    rep.last_score = int(body.score)
+    counted = int(body.score) >= whm.FLIP_OK
+    if counted:
+        rep.good = int(rep.good or 0) + 1
+    rep.updated_at = datetime.utcnow()
+    db.add(
+        SpeechAttempt(
+            pilot_id=pilot.id,
+            word_id=body.word_id,
+            mode="practice",
+            score=int(body.score),
+            ok=1 if counted else 0,
+        )
+    )
+    db.commit()
+    view = _practice_view(db, task, pilot.id)
+    word = next(w for w in view["words"] if w["word_id"] == body.word_id)
+    return {
+        "ok": True,
+        "counted": counted,
+        "need": whm.FLIP_OK,
+        "goal": view["goal"],
+        "word_id": body.word_id,
+        "good": word["good"],
+        "attempts": word["attempts"],
+        "done": word["done"],
+        "complete": view["complete"],
+        "task": {
+            "id": view["id"],
+            "done_words": view["done_words"],
+            "total_words": view["total_words"],
+            "pct": view["pct"],
+        },
+    }

@@ -30,6 +30,25 @@ class Pilot(Base):
     is_guest: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
+    @property
+    def is_developer(self) -> bool:
+        """Право открывать все разделы сразу проверяет сервер, не клиент."""
+        return developer_callsign(self.callsign, self.id)
+
+
+def developer_callsign(callsign: str, pilot_id: int | None = None) -> bool:
+    """DEV_PILOTS: callsign или id через запятую. Пусто — режим разработчика выключен."""
+    names = {x.strip().lower() for x in settings.dev_pilots.split(",") if x.strip()}
+    return bool(names) and (
+        (callsign or "").strip().lower() in names
+        or (pilot_id is not None and str(pilot_id) in names)
+    )
+
+
+def is_developer(pilot: "Pilot | None") -> bool:
+    """Единая проверка прав на сервере: из JWT-пилота, не из клиента."""
+    return bool(pilot and developer_callsign(pilot.callsign, pilot.id))
+
 
 def hash_pin(pin: str) -> str:
     return bcrypt.hashpw(pin.encode(), bcrypt.gensalt(rounds=10)).decode()

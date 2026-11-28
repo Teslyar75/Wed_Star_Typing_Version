@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     orion_opencode_token: str = ""
     orion_opencode_timeout: float = 180.0
     orion_opencode_model: str = "opencode/deepseek-v4.1-flash-free"
+    # Разработчик видит все разделы и наборы сразу; остальным доступ открывается
+    # постепенно по прогрессу. Список callsign/id через запятую, пусто = никого.
+    dev_pilots: str = "George Orwell"
     # Runtime-файл моста (порт после автовыбора). В Docker: /runtime/opencode_bridge.json
     orion_opencode_runtime: str = "/runtime/opencode_bridge.json"
     web_update_url: str = "http://host.docker.internal:8766"
