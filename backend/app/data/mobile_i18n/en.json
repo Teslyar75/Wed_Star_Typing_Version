@@ -385,5 +385,13 @@
   "Нажмите слово, чтобы отработать его": "Tap a word to practise it",
   "В наборе пока нет слов.": "This set has no words yet.",
   "Не удалось загрузить слова набора.": "Could not load the set words.",
-  "Набор ещё закрыт.": "The set is still locked."
+  "Набор ещё закрыт.": "The set is still locked.",
+  "Грамматика языка": "Language grammar",
+  "Не удалось загрузить уроки.": "Failed to load lessons.",
+  "Склад пока доступен только для английского.": "Warehouse is currently available for English only.",
+  "Проверка произношения пока доступна только для английского.": "Pronunciation check is currently available for English only.",
+  "СКЛАД ТОЛЬКО ДЛЯ EN": "WAREHOUSE: EN ONLY",
+  "Уроки с теорией, таблицами и упражнениями.": "Lessons with theory, tables and exercises.",
+  "Уровни от A1 до C2. Слова приходят из плагина выбранного языка.": "Levels from A1 to C2. Words come from the selected language plugin.",
+  "Частотные наборы выбранного языка. Слова приходят из плагина.": "Frequency sets of the selected language. Words come from the plugin."
 }
