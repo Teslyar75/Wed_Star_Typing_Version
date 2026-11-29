@@ -54,6 +54,8 @@ Actions: [https://github.com/Teslyar75/Wed_Star_Typing_Version/actions](https://
 | 30.11 | PR #40 (общий API плагинов) **merged** → master `cb39582` по прямому разрешению пилота: backend/frontend/Docker зелёные, e2e красный на 4 тестах `alt-starmaps` — тот же набор падает на master `f9b51ec` (run `46211171797`). |
 | 30.11 CI | PR #40 HEAD `ee1475a`: backend pass, frontend pass, Docker 2/2 pass, e2e 4 failed + 49 passed (run `46247751921`, rerun `141301240432`). Локально после merge: `pytest tests/test_language_learning.py tests/test_language_settings.py -q` — 11 passed. |
 
+| 30.11 | Ветка gent/pickle/task-status-history (не слита): таблицы practice_task_events и course_item_progress, отметки «проработано» для слов/глаголов/уроков/упражнений, /api/teacher/coverage, сортировка непроработанных первыми, /api/english/grammar/check. Локально: targeted pytest 24 passed, compileall чисто; переводы мобильных фраз добавлены в 7 файлов mobile_i18n. |
+
 ## Локальные прогоны vs CI
 
 В отчёте всегда разделять:
