@@ -22,6 +22,7 @@
 | NAV_ZONES.md нет в web-репо | Канон: `frontend/src/shell/zones.ts`. |
 | Исторические WEB_PLAN / PARITY_PLAN / WEB_PORT_PLAN | Описывают уже сделанные фазы 0–8, P1–P8, alt/orion. Очередь — WEB_PARITY_STAGES.md. |
 | «Эфир» = радио | Снято сверкой 3.8.3: зона ЭФИР = `comm`. Радиорубка/подстраница air — другое. |
+| E2E `alt-starmaps`: 4 падения (`en-sm-tile` не находится) | Воспроизводится и на master `f9b51ec` (run `46211171797`), и в PR #40 (run `46247751921`, rerun); 49 passed. Это baseline CI, не регрессия PR; merge #40 разрешён пилотом 30.11. Починка — отдельная задача. |
 | Полный паритет Документов | Не блокер этапа: учтено в [DOCUMENTS_PARITY.md](./DOCUMENTS_PARITY.md); крупные пробелы отложены. |
 | Вложения в Эфире | Roadmap-заметка; реализация не сейчас. |
 
