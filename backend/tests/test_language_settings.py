@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import uuid
 from pathlib import Path
@@ -59,6 +60,38 @@ def test_default_interface_language_is_ukrainian() -> None:
     pilot = _register()
     assert pilot["interface_language"] == "uk"
     assert pilot["learning_language"] == ""
+
+
+@pytest.mark.skipif(not DESKTOP.is_dir(), reason="desktop catalog not available")
+def test_all_interface_languages_translate_mobile_phrases() -> None:
+    """Слой мобильных фраз живёт на сервере и полон для каждого языка интерфейса."""
+    overlay = Path(__file__).resolve().parents[1] / "app" / "data" / "mobile_i18n"
+    tables = {
+        path.stem: json.loads(path.read_text(encoding="utf-8"))
+        for path in overlay.glob("*.json")
+    }
+    codes = {"ru", "uk", "en", "de", "es", "fr", "it"}
+    assert codes <= set(tables)
+    source_keys = set(tables["ru"])
+    assert len(source_keys) > 300  # это все подписи экранов, а не горсточка флаголов
+    for code in codes:
+        assert set(tables[code]) == source_keys, f"неполный слой: {code}"
+        assert all(isinstance(value, str) and value.strip() for value in tables[code].values())
+        if code != "ru":
+            assert tables[code]["Продолжить"] != "Продолжить", f"не переведено: {code}"
+
+    known = {
+        "uk": "Виберіть прапором мову навчання та мову інтерфейсу.",
+        "en": "Tap a flag to choose your learning language and interface language.",
+        "de": "Wählen Sie per Flagge die Lernsprache und die Sprache der Oberfläche.",
+    }
+    for code, expected in known.items():
+        data = client.get(f"/api/i18n/{code}").json()
+        assert data["strings"]["Выберите флагом язык в работе и язык интерфейса."] == expected
+        # Фрагменты корзины заданий: динамические числа остаются вне перевода.
+        assert data["strings"]["Качество: "]
+        assert data["strings"][" · цель "]
+        assert data["strings"][" на слот"]
 
 
 @pytest.mark.skipif(not DESKTOP.is_dir(), reason="desktop catalog not available")
