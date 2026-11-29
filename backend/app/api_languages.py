@@ -92,14 +92,12 @@ def languages() -> dict:
     except Exception:
         return {"languages": []}
     rows = []
+    from app.api_language_learning import _sections
+
     for plugin in plugins:
-        sections = []
-        if getattr(plugin, "cefr_levels", None):
-            sections.append("cefr")
-        if getattr(plugin, "freq_sets", None):
-            sections.append("frequency")
-        if getattr(plugin, "thematic_sets", None):
-            sections.append("thematic")
+        # Разделы считаются по фактически доступному контенту плагина,
+        # а не по списку заявленных возможностей.
+        sections = _sections(plugin)
         rows.append(
             {
                 "code": plugin.code,

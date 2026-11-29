@@ -25,6 +25,7 @@ from app.api_portal import router as portal_router
 from app.api_teacher import router as teacher_router
 from app.api_quotes import router as quotes_router
 from app.api_languages import router as languages_router
+from app.api_language_learning import router as language_learning_router
 from app.api_lounge import router as lounge_router
 from app.api_radio import router as radio_router
 from app.api_slideshow import router as slideshow_router
@@ -104,6 +105,7 @@ app.include_router(lab_router)
 app.include_router(portal_router)
 app.include_router(teacher_router)
 app.include_router(languages_router)
+app.include_router(language_learning_router)
 
 
 @app.get("/api/health")
