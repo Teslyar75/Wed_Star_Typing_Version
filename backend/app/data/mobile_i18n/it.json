@@ -380,5 +380,18 @@
   "Ученики видят назначенные задания в своём плане. Здесь показано, как у них идёт выполнение и качество повторений.": "Gli studenti vedono le attività assegnate nel loro piano. Questo mostra come si stanno comportando e la qualità delle loro ripetizioni.",
   "Качество: ": "Qualità: ",
   " · цель ": " · obiettivo ",
-  " на слот": " per slot"
+  " на слот": " per slot",
+  "Слова набора": "Parole del set",
+  "Нажмите слово, чтобы отработать его": "Tocca una parola per esercitarla",
+  "В наборе пока нет слов.": "Questo set non contiene ancora parole.",
+  "Не удалось загрузить слова набора.": "Impossibile caricare le parole del set.",
+  "Набор ещё закрыт.": "Il set è ancora bloccato.",
+  "Грамматика языка": "Grammatica della lingua",
+  "Не удалось загрузить уроки.": "Impossibile caricare le lezioni.",
+  "Склад пока доступен только для английского.": "Il magazzino è disponibile solo per l'inglese.",
+  "Проверка произношения пока доступна только для английского.": "Il controllo della pronuncia è disponibile solo per l'inglese.",
+  "СКЛАД ТОЛЬКО ДЛЯ EN": "MAGAZZINO SOLO PER EN",
+  "Уроки с теорией, таблицами и упражнениями.": "Lezioni con teoria, tabelle ed esercizi.",
+  "Уровни от A1 до C2. Слова приходят из плагина выбранного языка.": "Livelli da A1 a C2. Le parole provengono dal plugin della lingua selezionata.",
+  "Частотные наборы выбранного языка. Слова приходят из плагина.": "Insiemi di frequenza della lingua selezionata. Le parole provengono dal plugin."
 }
