@@ -7,6 +7,7 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
@@ -90,7 +91,7 @@ class GutenbergBiImportIn(BaseModel):
     lang_b: str = "de"
 
 
-def _get_json(url: str) -> dict:
+def _get_json(url: str) -> Any:
     try:
         assert_safe_url(url, allow_http=True)
     except ValueError as exc:
@@ -108,11 +109,12 @@ def _get_json(url: str) -> dict:
         raise
     except urllib.error.HTTPError as exc:
         raise HTTPException(400, f"catalog HTTP {exc.code}") from exc
-    except urllib.error.URLError as exc:
+    except (urllib.error.URLError, OSError) as exc:
+        # socket timeout приходит как TimeoutError, а не URLError — клиенту нужен JSON 503.
         raise HTTPException(503, "catalog unreachable") from exc
 
 
-def _get_bytes(url: str) -> bytes:
+def _get_bytes(url: str, timeout: int = TIMEOUT) -> bytes:
     try:
         assert_safe_url(url, allow_http=True)
     except ValueError as exc:
@@ -120,7 +122,7 @@ def _get_bytes(url: str) -> bytes:
     limit = min(MAX_BYTES, int(settings.upload_max_book_bytes))
     req = urllib.request.Request(url, headers={"User-Agent": UA})
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:  # noqa: S310
+        with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310
             final = r.geturl() if hasattr(r, "geturl") else url
             try:
                 assert_safe_url(final, allow_http=True)
@@ -129,7 +131,7 @@ def _get_bytes(url: str) -> bytes:
             data = r.read(limit + 1)
     except HTTPException:
         raise
-    except urllib.error.URLError as exc:
+    except (urllib.error.URLError, OSError) as exc:
         raise HTTPException(503, "download unreachable") from exc
     if len(data) > limit:
         raise HTTPException(413, f"file too large (max {limit} bytes)")
@@ -203,7 +205,7 @@ def _fetch_by_ids(ids: list[int], *, languages: str | None, cefr: str | None = N
     def one(gid: int) -> CatalogBook | None:
         try:
             item = _get_json(f"{GUTENDEX}{gid}")
-        except HTTPException:
+        except Exception:  # один недоступный id не должен ронять всю полку
             return None
         book = _normalize(item, cefr=cefr)
         if not book:
@@ -241,6 +243,75 @@ def _strip_boilerplate(text: str) -> str:
     if end:
         text = text[: end.start()]
     return text.strip()
+
+
+def _looks_like_book(raw: bytes) -> bool:
+    """Gutenberg во время обслуживания отдаёт HTML-страницу вместо книги."""
+    head = raw[:200].lstrip().lower()
+    return len(raw) > 200 and not head.startswith((b"<!doctype", b"<html", b"<?xml"))
+
+
+def _gitenberg_bytes(gid: int, errors: list[str]) -> bytes | None:
+    """Зеркало PD-книг на GitHub: выручает, когда www.gutenberg.org недоступен."""
+    query = urllib.parse.urlencode({"q": f"org:GITenberg {gid} in:name", "per_page": 10})
+    try:
+        found = _get_json(f"https://api.github.com/search/repositories?{query}")
+        repos = found.get("items") or [] if isinstance(found, dict) else []
+        repo = next(
+            (r for r in repos if str(r.get("name") or "").endswith(f"_{gid}")),
+            None,
+        )
+        if not repo:
+            errors.append("gitenberg: repo not found")
+            return None
+        full = str(repo.get("full_name") or "")
+        files = _get_json(f"https://api.github.com/repos/{full}/contents")
+        candidates = [
+            f for f in files
+            if isinstance(f, dict)
+            and f.get("type") == "file"
+            and str(f.get("name") or "").lower().endswith(".txt")
+        ] if isinstance(files, list) else []
+        candidates.sort(
+            key=lambda f: (
+                0 if str(f.get("name") or "") in (f"{gid}.txt", f"{gid}-0.txt") else 1,
+                len(str(f.get("name") or "")),
+            )
+        )
+        for file in candidates[:2]:
+            url = file.get("download_url")
+            if not url:
+                continue
+            try:
+                raw = _get_bytes(str(url))
+            except HTTPException as exc:
+                errors.append(f"gitenberg: {exc.detail}")
+                continue
+            if _looks_like_book(raw):
+                return raw
+    except HTTPException as exc:
+        errors.append(f"gitenberg: {exc.detail}")
+    return None
+
+
+def _download_book(gid: int) -> tuple[bytes, str]:
+    errors: list[str] = []
+    for url in (
+        f"https://www.gutenberg.org/cache/epub/{gid}/pg{gid}.txt",
+        f"https://www.gutenberg.org/ebooks/{gid}.txt.utf-8",
+    ):
+        try:
+            raw = _get_bytes(url, timeout=12)
+        except HTTPException as exc:
+            errors.append(f"gutenberg: {exc.detail}")
+            continue
+        if _looks_like_book(raw):
+            return raw, "gutenberg"
+        errors.append("gutenberg: not a text file")
+    raw = _gitenberg_bytes(gid, errors)
+    if raw is not None:
+        return raw, "gitenberg"
+    raise HTTPException(503, "book sources unavailable: " + "; ".join(errors[-3:]))
 
 
 @router.get("/gutenberg/search", response_model=CatalogPage)
@@ -288,13 +359,15 @@ def cefr_gutenberg(
         ids = list(CEFR_IDS_EN.get(lv) or []) if lang in (None, "", "en") else []
         id_pages = max(1, (len(ids) + CEFR_PAGE - 1) // CEFR_PAGE) if ids else 0
 
+        topic_page = page - id_pages if ids else page
         if ids and page <= id_pages:
             chunk = ids[(page - 1) * CEFR_PAGE : page * CEFR_PAGE]
             results = _fetch_by_ids(chunk, languages=lang, cefr=lv)
-            has_more = page < id_pages or bool(CEFR_TOPICS.get(lv))
-            return CatalogPage(results=results, count=len(ids), query=query, next=has_more)
-
-        topic_page = page - id_pages if ids else page
+            if results:
+                has_more = page < id_pages or bool(CEFR_TOPICS.get(lv))
+                return CatalogPage(results=results, count=len(ids), query=query, next=has_more)
+            # Все кураторские id не ответили — добираем тематической лентой вместо 503.
+            topic_page = page
         topic = CEFR_TOPICS.get(lv) or "fiction"
         params: dict[str, str] = {"topic": topic, "sort": "popular"}
         if lang:
@@ -322,11 +395,9 @@ def import_gutenberg(
     db: Session = Depends(get_db),
     pilot: Pilot = Depends(get_current_pilot),
 ) -> dict:
-    data = _get_json(f"{GUTENDEX}{body.gutenberg_id}")
-    book = _normalize(data)
-    if book is None or not book.text_url:
-        raise HTTPException(404, "book or text_url not found")
-    raw = _get_bytes(book.text_url)
+    # Не дёргаем Gutendex перед скачиванием: при его таймауте импорт падал,
+    # хотя сама книга доступна с канонического URL или зеркала GITenberg.
+    raw, source = _download_book(body.gutenberg_id)
     text = None
     for enc in ("utf-8-sig", "utf-8", "latin-1", "cp1252"):
         try:
@@ -341,9 +412,9 @@ def import_gutenberg(
         raise HTTPException(400, "downloaded text too short")
     if len(text) > 500_000:
         text = text[:500_000]
-    title = body.title or book.title or f"Gutenberg {body.gutenberg_id}"
+    title = body.title or f"Gutenberg {body.gutenberg_id}"
     doc = import_text(
-        db, title=title, lang=body.lang, content=text, source="gutenberg", is_public=True
+        db, title=title, lang=body.lang, content=text, source=f"gutenberg:{source}", is_public=True
     )
     link_pilot_text(db, pilot, doc.id)
     return {"text_id": doc.id, "title": doc.title, "chars": len(text)}

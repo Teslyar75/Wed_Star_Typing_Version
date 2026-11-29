@@ -9,7 +9,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Response, UploadFile
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session
 
 from app.auth_deps import COOKIE, get_current_pilot, get_optional_pilot
@@ -96,9 +96,37 @@ class PilotOut(BaseModel):
     accent: str = "cyan"
     avatar_data: str = ""
     is_guest: bool = False
-    is_developer: bool = False  # серверное право видеть все разделы сразу
+    is_developer: bool = False
+    is_teacher: bool = False  # серверное право видеть все разделы сразу
+    learning_language: str = ""
+    interface_language: str = ""
 
     model_config = {"from_attributes": True}
+
+    @model_validator(mode="before")
+    @classmethod
+    def _effective_teacher(cls, data):
+        try:
+            from app.pilots import Pilot as _Pilot, is_teacher as _is_teacher
+            if isinstance(data, _Pilot):
+                # Build dict to avoid from_attributes reading raw column for is_teacher
+                return {
+                    "id": data.id,
+                    "callsign": data.callsign,
+                    "display_name": data.display_name,
+                    "skin": data.skin,
+                    "xp": data.xp,
+                    "accent": data.accent,
+                    "avatar_data": data.avatar_data,
+                    "is_guest": data.is_guest,
+                    "is_developer": data.is_developer,
+                    "is_teacher": _is_teacher(data),
+                    "learning_language": data.learning_language or "",
+                    "interface_language": data.interface_language or "",
+                }
+        except Exception:
+            pass
+        return data
 
 
 class AuthOut(PilotOut):
@@ -257,6 +285,8 @@ class ProfilePatch(BaseModel):
     skin: str | None = None
     accent: str | None = None
     avatar: str | None = Field(default=None, max_length=8)
+    learning_language: str | None = Field(default=None, max_length=16)
+    interface_language: str | None = Field(default=None, max_length=16)
 
 
 @router.patch("/me", response_model=PilotOut)
@@ -280,6 +310,19 @@ def patch_me(
         pilot.avatar_data = f"emoji:{body.avatar}"
     if body.display_name is not None and body.display_name.strip():
         pilot.display_name = body.display_name.strip()
+    # Языки проверяем по спискам основного сервиса: телефон не присылает свои коды.
+    if body.learning_language is not None:
+        from app.api_languages import learnable_codes
+        code = body.learning_language.strip().lower()
+        if code and code not in set(learnable_codes()):
+            raise HTTPException(400, "unknown learning language")
+        pilot.learning_language = code
+    if body.interface_language is not None:
+        from app.api_languages import interface_codes
+        code = body.interface_language.strip().lower()
+        if code and code not in set(interface_codes()):
+            raise HTTPException(400, "unknown interface language")
+        pilot.interface_language = code
     db.commit()
     db.refresh(pilot)
     return pilot

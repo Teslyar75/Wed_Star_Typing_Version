@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import random
@@ -2626,23 +2627,38 @@ class PracticeTask(Base):
     goal: Mapped[int] = mapped_column(Integer, default=2)
     deadline: Mapped[str] = mapped_column(String(10), default="")
     word_ids: Mapped[str] = mapped_column(Text, default="[]")
+    # Универсальные пункты задания: слово, пример предложения, урок, карточка и т.д.
+    items: Mapped[str] = mapped_column(Text, default="[]")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 
 class PracticeRep(Base):
     __tablename__ = "practice_reps"
     __table_args__ = (
-        UniqueConstraint("task_id", "pilot_id", "word_id", name="uq_practice_rep"),
+        UniqueConstraint("task_id", "pilot_id", "item_key", name="uq_practice_item_rep"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     task_id: Mapped[int] = mapped_column(Integer, index=True)
     pilot_id: Mapped[int] = mapped_column(Integer, index=True)
-    word_id: Mapped[int] = mapped_column(Integer, index=True)
+    word_id: Mapped[int] = mapped_column(Integer, index=True, default=0)
+    item_key: Mapped[str] = mapped_column(String(64), default="", index=True)
     good: Mapped[int] = mapped_column(Integer, default=0)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     last_score: Mapped[int] = mapped_column(Integer, default=0)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class PracticeItemIn(BaseModel):
+    """Один пункт корзины: слово, пример, урок грамматики, карточка склада, глагол."""
+
+    type: str = Field(default="word", max_length=20)
+    word_id: int | None = None
+    sentence_index: int | None = None
+    source_id: str = Field(default="", max_length=48)
+    label: str = Field(min_length=1, max_length=160)
+    detail: str = Field(default="", max_length=240)
+    meta: dict[str, str | int | float | bool | None] = Field(default_factory=dict)
 
 
 class PracticeTaskIn(BaseModel):
@@ -2651,13 +2667,19 @@ class PracticeTaskIn(BaseModel):
     pilot_id: int | None = None  # без поля — задание себе
     set_id: str = ""
     word_ids: list[int] = Field(default_factory=list, max_length=50)
+    items: list[PracticeItemIn] = Field(default_factory=list, max_length=100)
     goal: int = Field(default=2, ge=1, le=20)
     deadline: str = Field(default="", max_length=10)
 
 
 class PracticeAttemptIn(BaseModel):
-    word_id: int
+    word_id: int | None = None
+    item_key: str | None = Field(default=None, max_length=64)
+    sentence_index: int | None = None
     score: int = Field(ge=0, le=100)
+
+
+_PRACTICE_TYPES = {"word", "sentence", "cefr", "grammar", "warehouse", "verb"}
 
 
 def _practice_ids(task: PracticeTask) -> list[int]:
@@ -2670,46 +2692,197 @@ def _practice_ids(task: PracticeTask) -> list[int]:
     return [int(x) for x in ids if isinstance(x, int) or str(x).isdigit()][:50]
 
 
-def _practice_task_in(db: Session, body: PracticeTaskIn) -> tuple[list[int], int]:
+def _practice_item_key(item: dict) -> str:
+    """Стабильный ключ слота качества: слово и каждый пример считаются отдельно."""
+    typ = str(item.get("type") or "word")
+    wid = int(item.get("word_id") or 0)
+    src = str(item.get("source_id") or "").strip()
+    label = str(item.get("label") or "").strip()
+    if typ == "word":
+        base = f"w:{wid}"
+    elif typ == "sentence":
+        base = f"s:{wid}:{int(item.get('sentence_index') or 0)}"
+    elif typ == "cefr":
+        base = f"cefr:{src}:{wid or label}"
+    elif typ == "grammar":
+        base = f"grammar:{src}:{wid or label}"
+    elif typ == "warehouse":
+        base = f"wh:{wid}"
+    else:
+        base = f"verb:{src}:{label}"
+    if len(base) <= 64:
+        return base
+    return f"{base[:51]}-{hashlib.md5(base.encode('utf-8')).hexdigest()[:12]}"
+
+
+def _practice_items(db: Session, task: PracticeTask) -> list[dict]:
+    """Пункты задания. Старые задания читаются из word_ids как обычные слова."""
+    try:
+        raw = json.loads(task.items or "[]")
+    except (ValueError, TypeError):
+        raw = []
+    if isinstance(raw, list) and raw:
+        out = []
+        for row in raw:
+            if not isinstance(row, dict):
+                continue
+            item = dict(row)
+            item["key"] = str(item.get("key") or _practice_item_key(item))
+            out.append(item)
+        return out
+    ids = _practice_ids(task)
+    rows = db.query(VocabWord).filter(VocabWord.id.in_(ids)).all() if ids else []
+    by_id = {w.id: w.word for w in rows}
+    return [
+        {
+            "key": f"w:{wid}",
+            "type": "word",
+            "word_id": wid,
+            "label": by_id.get(wid, f"#{wid}"),
+            "detail": "",
+            "source_id": task.set_id or "",
+            "sentence_index": None,
+        }
+        for wid in ids
+    ]
+
+
+def _practice_task_in(
+    db: Session, body: PracticeTaskIn, pilot: Pilot
+) -> tuple[list[int], list[dict], int]:
+    raw_items = [row.model_dump() for row in body.items]
+    if not raw_items:
+        raw_items = [
+            {"type": "word", "word_id": wid, "label": f"#{wid}"}
+            for wid in body.word_ids
+        ]
+    if len(raw_items) > 100:
+        raise HTTPException(400, "too many items")
+
+    wids = {int(r["word_id"]) for r in raw_items if int(r.get("word_id") or 0) > 0}
+    words_by_id = {}
+    if wids:
+        rows = db.query(VocabWord).filter(VocabWord.id.in_(wids)).all()
+        words_by_id = {w.id: w.word for w in rows}
+        if len(words_by_id) != len(wids):
+            raise HTTPException(400, "word not found")
+
+    levels = None
+    if any(str(r.get("type")) == "cefr" for r in raw_items):
+        levels = {
+            row["id"]: row
+            for row in _cefr_level_info(
+                db, pilot.id, warm_only=False, developer=is_developer(pilot)
+            )
+        }
+    lessons = None
+    if any(str(r.get("type")) == "grammar" for r in raw_items):
+        lessons = {row["id"] for row in gdata.index()}
+    verbs = None
+    if any(str(r.get("type")) == "verb" for r in raw_items):
+        verbs = {row["lemma"].lower() for row in packs.all_verbs()}
+
+    items: list[dict] = []
+    seen: set[str] = set()
     ids: list[int] = []
-    for raw in body.word_ids:
-        if int(raw) not in ids:
-            ids.append(int(raw))
-    if ids and db.query(VocabWord.id).filter(VocabWord.id.in_(ids)).count() != len(ids):
-        raise HTTPException(400, "word not found")
+    for raw in raw_items:
+        typ = str(raw.get("type") or "word").strip().lower()
+        if typ not in _PRACTICE_TYPES:
+            raise HTTPException(400, "bad item type")
+        wid = int(raw.get("word_id") or 0) or None
+        idx = int(raw.get("sentence_index")) if raw.get("sentence_index") is not None else None
+        src = str(raw.get("source_id") or "").strip()
+        if typ == "sentence" and (not wid or idx is None):
+            raise HTTPException(400, "sentence needs word_id and sentence_index")
+        if typ == "cefr":
+            if src not in [row[0] for row in packs.LEVELS]:
+                raise HTTPException(400, "bad cefr level")
+            info = (levels or {}).get(src) or {}
+            if not info.get("unlocked"):
+                raise HTTPException(403, info.get("hint") or "level is locked")
+        if typ == "grammar" and lessons is not None and src and src not in lessons:
+            raise HTTPException(400, "lesson not found")
+        if typ == "verb" and verbs is not None and src.lower() not in verbs:
+            raise HTTPException(400, "verb not found")
+        label = (
+            str(raw.get("label") or "").strip()
+            or (words_by_id.get(wid) if wid else "")
+            or src
+            or typ
+        )[:160]
+        meta = raw.get("meta") if isinstance(raw.get("meta"), dict) else {}
+        item = {
+            "type": typ,
+            "word_id": wid,
+            "sentence_index": idx,
+            "source_id": src[:48],
+            "label": label,
+            "detail": str(raw.get("detail") or "")[:240],
+            "meta": {str(k): v for k, v in list(meta.items())[:12]},
+        }
+        item["key"] = _practice_item_key(item)
+        if item["key"] in seen:
+            continue
+        seen.add(item["key"])
+        items.append(item)
+        if wid and wid not in ids:
+            ids.append(wid)
+
     target = int(body.pilot_id or 0) or 0
     if body.deadline:
         try:
             date.fromisoformat(body.deadline)
         except ValueError as exc:
             raise HTTPException(400, "bad deadline") from exc
-    return ids, target
+    return ids[:50], items, target
 
 
 def _practice_view(db: Session, task: PracticeTask, me: int) -> dict:
-    ids = _practice_ids(task)
-    rows = db.query(VocabWord).filter(VocabWord.id.in_(ids)).all() if ids else []
-    by_id = {w.id: w.word for w in rows}
+    items = _practice_items(db, task)
     reps = {
-        r.word_id: r
+        str(r.item_key or f"w:{r.word_id}"): r
         for r in db.query(PracticeRep)
         .filter_by(task_id=task.id, pilot_id=task.pilot_id)
         .all()
     }
     goal = max(1, int(task.goal or 1))
-    words = []
-    for wid in ids:
-        rep = reps.get(wid)
+    view_items = []
+    for item in items:
+        rep = reps.get(str(item["key"]))
         good = int(rep.good or 0) if rep else 0
-        words.append(
+        view_items.append(
             {
-                "word_id": wid,
-                "word": by_id.get(wid, f"#{wid}"),
+                **item,
                 "good": good,
                 "attempts": int(rep.attempts or 0) if rep else 0,
                 "done": good >= goal,
             }
         )
+
+    # Старое поле words[] оставляем: сканер и старые клиенты работают со словом.
+    words = []
+    by_word: dict[int, list[dict]] = {}
+    for item in view_items:
+        if item.get("word_id"):
+            by_word.setdefault(int(item["word_id"]), []).append(item)
+    for wid, group in by_word.items():
+        good = min(int(i["good"]) for i in group)
+        words.append(
+            {
+                "word_id": wid,
+                "word": next(
+                    (i["label"] for i in group if i.get("type") == "word"),
+                    group[0]["label"],
+                ),
+                "good": good,
+                "attempts": sum(int(i["attempts"]) for i in group),
+                "done": all(i["done"] for i in group),
+            }
+        )
+    word_ids = [wid for wid in _practice_ids(task) if wid in by_word]
+    words.sort(key=lambda w: word_ids.index(w["word_id"]) if w["word_id"] in word_ids else 999)
+
+    done_items = sum(1 for i in view_items if i["done"])
     done_words = sum(1 for w in words if w["done"])
     if task.creator_id == task.pilot_id == me:
         role = "own"
@@ -2729,12 +2902,15 @@ def _practice_view(db: Session, task: PracticeTask, me: int) -> dict:
         "role": role,
         "created_at": task.created_at.isoformat() if task.created_at else None,
         "words": words,
+        "items": view_items,
         "total_words": len(words),
         "done_words": done_words,
-        "good_total": sum(min(w["good"], goal) for w in words),
-        "need_total": goal * len(words),
-        "complete": bool(words) and done_words == len(words),
-        "pct": int(100 * done_words / len(words)) if words else 0,
+        "total_items": len(view_items),
+        "done_items": done_items,
+        "good_total": sum(min(i["good"], goal) for i in view_items),
+        "need_total": goal * len(view_items),
+        "complete": bool(view_items) and done_items == len(view_items),
+        "pct": int(100 * done_items / len(view_items)) if view_items else 0,
     }
 
 
@@ -2754,18 +2930,25 @@ def practice_task_create(
     pilot: Pilot = Depends(get_current_pilot),
 ) -> dict:
     """Собрать корзину заданий: себе или ученику — одни и те же поля."""
-    ids, target = _practice_task_in(db, body)
+    ids, items, target = _practice_task_in(db, body, pilot)
+    target_id = target or pilot.id
     if target and db.get(Pilot, target) is None:
         raise HTTPException(404, "pilot not found")
+    from app.pilots import is_teacher as _is_teacher
+    if _is_teacher(pilot) and target_id != pilot.id:
+        from app.teacher_access import teacher_student_ids
+        if target_id not in teacher_student_ids(db, pilot.id):
+            raise HTTPException(403, "target is not in your students")
     task = PracticeTask(
         creator_id=pilot.id,
-        pilot_id=target or pilot.id,
+        pilot_id=target_id,
         title=body.title.strip(),
         note=body.note.strip(),
         set_id=body.set_id.strip(),
         goal=int(body.goal),
         deadline=body.deadline.strip(),
         word_ids=json.dumps(ids),
+        items=json.dumps(items, ensure_ascii=False),
     )
     db.add(task)
     db.commit()
@@ -2809,16 +2992,23 @@ def practice_task_update(
     task = _practice_task(db, task_id, pilot)
     if task.creator_id != pilot.id:
         raise HTTPException(403, "only the author can edit")
-    ids, target = _practice_task_in(db, body)
+    ids, items, target = _practice_task_in(db, body, pilot)
+    target_id = target or pilot.id
     if target and db.get(Pilot, target) is None:
         raise HTTPException(404, "pilot not found")
+    from app.pilots import is_teacher as _is_teacher
+    if _is_teacher(pilot) and target_id != pilot.id:
+        from app.teacher_access import teacher_student_ids
+        if target_id not in teacher_student_ids(db, pilot.id):
+            raise HTTPException(403, "target is not in your students")
     task.title = body.title.strip()
     task.note = body.note.strip()
     task.set_id = body.set_id.strip()
     task.goal = int(body.goal)
     task.deadline = body.deadline.strip()
-    task.pilot_id = target or pilot.id
+    task.pilot_id = target_id
     task.word_ids = json.dumps(ids)
+    task.items = json.dumps(items, ensure_ascii=False)
     db.commit()
     db.refresh(task)
     return _practice_view(db, task, pilot.id)
@@ -2848,22 +3038,47 @@ def practice_attempt(
 ) -> dict:
     """Зачесть попытку как качественную, только если оценка ≥ 80%.
 
+    Слот качества — отдельно слово и отдельно каждый пример предложения.
     XP и общий журнал уже пишет /api/english/asr, здесь ведётся только
     счётчик задания — иначе повторение начислялось бы дважды.
     """
-    from app import english_warehouse as whm
-
     task = _practice_task(db, task_id, pilot)
-    ids = _practice_ids(task)
-    if body.word_id not in ids:
-        raise HTTPException(400, "word is not in this task")
+    items = _practice_items(db, task)
+    chosen = None
+    if body.item_key:
+        chosen = next((i for i in items if i.get("key") == body.item_key), None)
+    elif body.word_id and body.sentence_index is not None:
+        chosen = next(
+            (
+                i
+                for i in items
+                if i.get("word_id") == body.word_id
+                and i.get("sentence_index") == body.sentence_index
+            ),
+            None,
+        )
+    elif body.word_id:
+        candidates = [i for i in items if i.get("word_id") == body.word_id]
+        chosen = next(
+            (i for i in candidates if i.get("type") == "word"),
+            candidates[0] if candidates else None,
+        )
+    if chosen is None:
+        raise HTTPException(400, "item is not in this task")
+
+    item_key = str(chosen["key"])
     rep = (
         db.query(PracticeRep)
-        .filter_by(task_id=task.id, pilot_id=pilot.id, word_id=body.word_id)
+        .filter_by(task_id=task.id, pilot_id=pilot.id, item_key=item_key)
         .first()
     )
     if rep is None:
-        rep = PracticeRep(task_id=task.id, pilot_id=pilot.id, word_id=body.word_id)
+        rep = PracticeRep(
+            task_id=task.id,
+            pilot_id=pilot.id,
+            item_key=item_key,
+            word_id=int(chosen.get("word_id") or 0),
+        )
         db.add(rep)
     rep.attempts = int(rep.attempts or 0) + 1
     rep.last_score = int(body.score)
@@ -2874,7 +3089,7 @@ def practice_attempt(
     db.add(
         SpeechAttempt(
             pilot_id=pilot.id,
-            word_id=body.word_id,
+            word_id=int(chosen.get("word_id") or 0),
             mode="practice",
             score=int(body.score),
             ok=1 if counted else 0,
@@ -2882,19 +3097,22 @@ def practice_attempt(
     )
     db.commit()
     view = _practice_view(db, task, pilot.id)
-    word = next(w for w in view["words"] if w["word_id"] == body.word_id)
+    row = next(i for i in view["items"] if i["key"] == item_key)
     return {
         "ok": True,
         "counted": counted,
         "need": whm.FLIP_OK,
         "goal": view["goal"],
-        "word_id": body.word_id,
-        "good": word["good"],
-        "attempts": word["attempts"],
-        "done": word["done"],
+        "item_key": item_key,
+        "word_id": chosen.get("word_id"),
+        "good": row["good"],
+        "attempts": row["attempts"],
+        "done": row["done"],
         "complete": view["complete"],
         "task": {
             "id": view["id"],
+            "done_items": view["done_items"],
+            "total_items": view["total_items"],
             "done_words": view["done_words"],
             "total_words": view["total_words"],
             "pct": view["pct"],

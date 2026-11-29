@@ -68,6 +68,7 @@ def init_db() -> None:
     from app import api_docs as _docs  # noqa: F401
     from app import api_comm as _comm  # noqa: F401
     from app import api_monkeytype as _mt  # noqa: F401
+    from app import teacher_access as _teacher  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
     _ensure_columns()
@@ -80,6 +81,9 @@ def _ensure_columns() -> None:
         ("card_progress", "english_xp", "INTEGER DEFAULT 0"),
         ("pilots", "avatar_data", "TEXT DEFAULT ''"),
         ("pilots", "is_guest", "BOOLEAN DEFAULT FALSE" if not _engine_url().startswith("sqlite") else "BOOLEAN DEFAULT 0"),
+        ("pilots", "is_teacher", "BOOLEAN DEFAULT FALSE" if not _engine_url().startswith("sqlite") else "BOOLEAN DEFAULT 0"),
+        ("pilots", "learning_language", "VARCHAR(16) DEFAULT ''"),
+        ("pilots", "interface_language", "VARCHAR(16) DEFAULT 'uk'"),
         ("texts", "prepared", "TEXT DEFAULT ''"),
         ("texts", "prep_opts", "VARCHAR(256) DEFAULT ''"),
         ("texts", "is_public", "BOOLEAN DEFAULT FALSE" if not _engine_url().startswith("sqlite") else "BOOLEAN DEFAULT 0"),
@@ -102,6 +106,8 @@ def _ensure_columns() -> None:
         ("comm_messages", "images_json", "TEXT DEFAULT '[]'"),
         ("orion_messages", "kind", "VARCHAR(24) DEFAULT ''"),
         ("orion_messages", "clip_id", "VARCHAR(40) DEFAULT ''"),
+        ("practice_tasks", "items", "TEXT DEFAULT '[]'"),
+        ("practice_reps", "item_key", "VARCHAR(48) DEFAULT ''"),
     ]
     url = _engine_url()
     with engine.begin() as conn:
@@ -123,6 +129,7 @@ def _ensure_columns() -> None:
                 )
             except Exception:  # noqa: BLE001 — таблица texts ещё может отсутствовать
                 pass
+            _ensure_practice_rep_index(conn, sqlite=True)
             return
 
         # Postgres
@@ -143,4 +150,86 @@ def _ensure_columns() -> None:
                 "WHERE is_public IS NOT TRUE AND ("
                 "source LIKE 'gutenberg%' OR source LIKE 'bilingu%' OR source LIKE 'bilingual%')"
             )
+        )
+        _ensure_practice_rep_index(conn, sqlite=False)
+
+
+def _ensure_practice_rep_index(conn, *, sqlite: bool) -> None:
+    """Повторения заданий ключуются по item_key: слово и предложения — разные слоты."""
+    if sqlite:
+        cols = {r[1] for r in conn.execute(text("PRAGMA table_info(practice_reps)")).fetchall()}
+        if "item_key" not in cols:
+            return
+        names = [r[1] for r in conn.execute(text("PRAGMA index_list(practice_reps)")).fetchall()]
+        # Старый UNIQUE(task,pilot,word) жил прямо в CREATE TABLE как autoindex —
+        # его нельзя снять DROP INDEX, поэтому пересобираем маленькую таблицу.
+        if any(str(name).startswith("sqlite_autoindex_practice_reps_") for name in names):
+            conn.execute(text("ALTER TABLE practice_reps RENAME TO practice_reps_old"))
+            conn.execute(
+                text(
+                    "CREATE TABLE practice_reps ("
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                    "task_id INTEGER, pilot_id INTEGER, word_id INTEGER DEFAULT 0, "
+                    "item_key VARCHAR(64) DEFAULT '', good INTEGER DEFAULT 0, "
+                    "attempts INTEGER DEFAULT 0, last_score INTEGER DEFAULT 0, "
+                    "updated_at DATETIME)"
+                )
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO practice_reps "
+                    "(id, task_id, pilot_id, word_id, item_key, good, attempts, last_score, updated_at) "
+                    "SELECT id, task_id, pilot_id, word_id, "
+                    "COALESCE(NULLIF(item_key, ''), 'w:' || word_id), "
+                    "good, attempts, last_score, updated_at FROM practice_reps_old"
+                )
+            )
+            conn.execute(text("DROP TABLE practice_reps_old"))
+        else:
+            conn.execute(
+                text("UPDATE practice_reps SET item_key = 'w:' || word_id "
+                     "WHERE item_key IS NULL OR item_key = ''")
+            )
+            if "uq_practice_rep" in names:
+                conn.execute(text("DROP INDEX uq_practice_rep"))
+        conn.execute(
+            text("CREATE UNIQUE INDEX IF NOT EXISTS uq_practice_item_rep "
+                 "ON practice_reps(task_id, pilot_id, item_key)")
+        )
+        conn.execute(
+            text("CREATE INDEX IF NOT EXISTS ix_practice_reps_task_id ON practice_reps(task_id)")
+        )
+        conn.execute(
+            text("CREATE INDEX IF NOT EXISTS ix_practice_reps_pilot_id ON practice_reps(pilot_id)")
+        )
+        conn.execute(
+            text("CREATE INDEX IF NOT EXISTS ix_practice_reps_word_id ON practice_reps(word_id)")
+        )
+        return
+
+    exists = conn.execute(
+        text(
+            "SELECT 1 FROM information_schema.columns "
+            "WHERE table_name = 'practice_reps' AND column_name = 'item_key'"
+        )
+    ).fetchone()
+    if not exists:
+        return
+    conn.execute(
+        text("UPDATE practice_reps SET item_key = 'w:' || CAST(word_id AS TEXT) "
+             "WHERE item_key IS NULL OR item_key = ''")
+    )
+    names = {
+        r[0]
+        for r in conn.execute(
+            text("SELECT indexname FROM pg_indexes WHERE tablename = 'practice_reps'")
+        ).fetchall()
+    }
+    if "uq_practice_rep" in names:
+        conn.execute(text("DROP INDEX IF EXISTS uq_practice_rep"))
+    conn.execute(text("ALTER TABLE practice_reps DROP CONSTRAINT IF EXISTS uq_practice_rep"))
+    if "uq_practice_item_rep" not in names:
+        conn.execute(
+            text("CREATE UNIQUE INDEX uq_practice_item_rep "
+                 "ON practice_reps(task_id, pilot_id, item_key)")
         )

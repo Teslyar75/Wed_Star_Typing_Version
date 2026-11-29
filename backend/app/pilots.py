@@ -28,6 +28,11 @@ class Pilot(Base):
     xp: Mapped[int] = mapped_column(Integer, default=0)
     avatar_data: Mapped[str] = mapped_column(Text, default="")  # data:image/...;base64,...
     is_guest: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_teacher: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Один рабочий язык в каждый момент и язык интерфейса: выбор живёт в профиле,
+    # поэтому переживает выход из приложения и одинаков на телефоне и в вебе.
+    learning_language: Mapped[str] = mapped_column(String(16), default="")
+    interface_language: Mapped[str] = mapped_column(String(16), default="uk")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     @property
@@ -48,6 +53,10 @@ def developer_callsign(callsign: str, pilot_id: int | None = None) -> bool:
 def is_developer(pilot: "Pilot | None") -> bool:
     """Единая проверка прав на сервере: из JWT-пилота, не из клиента."""
     return bool(pilot and developer_callsign(pilot.callsign, pilot.id))
+
+def is_teacher(pilot: "Pilot | None") -> bool:
+    """Teacher access: explicit flag or developer."""
+    return bool(pilot and (bool(pilot.is_teacher) or is_developer(pilot)))
 
 
 def hash_pin(pin: str) -> str:
