@@ -70,6 +70,7 @@ def init_db() -> None:
     from app import api_comm as _comm  # noqa: F401
     from app import api_monkeytype as _mt  # noqa: F401
     from app import teacher_access as _teacher  # noqa: F401
+    from app import course_progress as _course  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
     _ensure_columns()

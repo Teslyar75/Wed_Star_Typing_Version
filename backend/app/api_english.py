@@ -24,6 +24,7 @@ from app import english_warehouse as whm
 from app import english_packs as packs
 from app import english_quality as qeng
 from app import grammar_data as gdata
+from app import course_progress as course
 
 router = APIRouter(prefix="/api/english", tags=["english"])
 
@@ -194,6 +195,7 @@ class WordOut(BaseModel):
     q_by: dict = Field(default_factory=dict)
     q_done_keys: list[str] = Field(default_factory=list)
     difficulty_n: int = 0
+    worked: bool = False
 
     model_config = {"from_attributes": True}
 
@@ -1378,7 +1380,15 @@ def _set_word_query(db: Session, set_id: str, q: str, pos: str, difficulty: str,
     return query
 
 
-def _ordered_set_page(query, sort: str, seed: int, offset: int, limit: int, db: Session) -> tuple[int, list[VocabWord]]:
+def _ordered_set_page(
+    query,
+    sort: str,
+    seed: int,
+    offset: int,
+    limit: int,
+    db: Session,
+    worked_ids: set[int] | None = None,
+) -> tuple[int, list[VocabWord]]:
     if sort == "random":
         ids = [row[0] for row in query.with_entities(VocabWord.id).all()]
         random.Random(max(1, int(seed) or 1)).shuffle(ids)
@@ -1395,6 +1405,10 @@ def _ordered_set_page(query, sort: str, seed: int, offset: int, limit: int, db: 
         query = query.order_by(func.lower(VocabWord.word), VocabWord.id)
     elif sort == "difficulty":
         query = query.order_by(diff_rank, VocabWord.rank, VocabWord.id)
+    elif sort == "todo":
+        # Непроработанные слова первыми; внутри группы — частотный порядок.
+        done = case((VocabWord.id.in_(worked_ids or ()), 1), else_=0)
+        query = query.order_by(done, VocabWord.rank, VocabWord.id)
     else:
         query = query.order_by(VocabWord.rank, VocabWord.id)
     return total, query.offset(offset).limit(limit).all()
@@ -1410,7 +1424,7 @@ def words_in_set(
     difficulty: str = "",
     status: str = "all",
     length: str = "all",
-    sort: str = "freq",
+    sort: str = "todo",
     seed: int = 1,
     db: Session = Depends(get_db),
     pilot: Pilot | None = Depends(get_optional_pilot),
@@ -1444,7 +1458,9 @@ def words_in_set(
         length_n,
         pid,
     )
-    total, rows = _ordered_set_page(query, sort_n, seed, offset, limit, db)
+    worked_words = course.worked_keys(db, pid, "en", "word")
+    worked_ids = {int(k[2:]) for k in worked_words if k.startswith("w:") and k[2:].isdigit()}
+    total, rows = _ordered_set_page(query, sort_n, seed, offset, limit, db, worked_ids)
     ids = [r.id for r in rows]
     cards = {}
     if pid and ids:
@@ -1455,6 +1471,8 @@ def words_in_set(
             .all()
         }
     page = [serialize_word(r, cards.get(r.id)) for r in rows]
+    for row in page:
+        row.worked = row.id in worked_ids
     return {"set_id": set_id, "total": total, "offset": offset, "items": page, **access}
 
 
@@ -2467,7 +2485,11 @@ def grammar_index() -> dict:
 
 
 @router.get("/grammar/lessons/{unit_id}")
-def grammar_lesson(unit_id: str, db: Session = Depends(get_db)) -> dict:
+def grammar_lesson(
+    unit_id: str,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
     try:
         data = gdata.lesson(unit_id)
     except ValueError as exc:
@@ -2498,7 +2520,75 @@ def grammar_lesson(unit_id: str, db: Session = Depends(get_db)) -> dict:
             {"id": w.id, "word": w.word, "slug": w.slug, "ru": w.translation}
             for w in rows
         ]
+    worked = course.worked_keys(db, pilot.id if pilot else 0, "en")
+    for i, ex in enumerate(data.get("exercises") or [], 1):
+        ex["id"] = str(ex.get("id") or f"e{i}")
+        ex["worked"] = course.exercise_key(unit_id, ex["id"]) in worked
+    data["worked"] = course.lesson_key(unit_id) in worked
     return data
+
+
+class GrammarCheckIn(BaseModel):
+    lesson_id: str
+    drill_id: str
+    answer: str
+
+
+def _grammar_answer_correct(exercise: dict, answer: str) -> tuple[bool, list[str]]:
+    """Сверка ответа Мёрфи: индекс кнопки или один из эталонных вариантов."""
+    expected = exercise.get("a")
+    options = list(exercise.get("options") or [])
+    if isinstance(expected, int):
+        words = [str(options[expected])] if 0 <= expected < len(options) else []
+        given = answer.strip().casefold()
+        return (given == str(expected) or (bool(words) and given == words[0].casefold()), words)
+    words = [str(item) for item in expected] if isinstance(expected, list) else [str(expected or "")]
+    words = [w for w in words if w]
+    norm = lambda value: "".join(ch for ch in value.casefold().strip() if ch.isalnum() or ch.isspace())
+    given = norm(answer)
+    return (any(given == norm(w) for w in words), words)
+
+
+@router.post("/grammar/check")
+def grammar_check_en(
+    body: GrammarCheckIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Проверка упражнения Мёрфи и отметка «проработано» в общей базе."""
+    try:
+        data = gdata.lesson(body.lesson_id)
+    except (ValueError, FileNotFoundError) as exc:
+        raise HTTPException(404, "lesson not found") from exc
+    exercises = list(data.get("exercises") or [])
+    ex = next(
+        (item for i, item in enumerate(exercises, 1)
+         if str(item.get("id") or f"e{i}") == body.drill_id),
+        None,
+    )
+    if ex is None:
+        raise HTTPException(404, "drill not found")
+    correct, answers = _grammar_answer_correct(ex, body.answer)
+    lesson_id = str(data.get("id") or body.lesson_id).lower()
+    drill_id = body.drill_id.lower()
+    if correct and pilot:
+        course.mark_worked(
+            db, pilot.id, "en", "exercise", course.exercise_key(lesson_id, drill_id)
+        )
+        course.finish_lesson(
+            db,
+            pilot.id,
+            "en",
+            lesson_id,
+            [str(item.get("id") or f"e{i}") for i, item in enumerate(exercises, 1)],
+        )
+    return {
+        "correct": correct,
+        "score": 1.0 if correct else 0.0,
+        "feedback": "" if correct else str(ex.get("why") or ""),
+        "correct_answer": answers[0] if answers else "",
+        "answers": answers,
+    }
 
 
 @router.get("/cefr/counts")
@@ -2595,9 +2685,25 @@ def cefr_level(
 
 
 @router.get("/verbs")
-def verbs_list(q: str = "", limit: int = 80) -> dict:
+def verbs_list(
+    q: str = "",
+    limit: int = 80,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Глаголы: непроработанные первыми, отмеченные уходят в конец списка."""
+    pid = pilot.id if pilot else 0
+    worked = course.worked_keys(db, pid, "en", "verb")
     rows = packs.search_verbs(q, max(1, min(int(limit), 200)))
-    return {"total": len(packs.all_verbs()), "items": [packs.summarize_verb(v) for v in rows]}
+    rows = course.unworked_first(
+        rows, lambda v: course.verb_key(str(v.get("lemma") or "")), worked
+    )
+    items = []
+    for verb in rows:
+        row = packs.summarize_verb(verb)
+        row["worked"] = course.verb_key(str(row.get("lemma") or "")) in worked
+        items.append(row)
+    return {"total": len(packs.all_verbs()), "items": items}
 
 
 @router.get("/verbs/{lemma}")
@@ -2647,6 +2753,55 @@ class PracticeRep(Base):
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     last_score: Mapped[int] = mapped_column(Integer, default=0)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class PracticeTaskEvent(Base):
+    """История статусов задания: назначено / начато / выполнено / просрочено.
+
+    Один аккаунт и одна база: события пишутся рядом с заданием, а не в копии
+    данных преподавателя. Уникальность по (задание, ученик, статус) делает
+    повторные записи при пересмотре прогресса безопасными.
+    """
+
+    __tablename__ = "practice_task_events"
+    __table_args__ = (
+        UniqueConstraint("task_id", "pilot_id", "kind", name="uq_practice_task_event"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    task_id: Mapped[int] = mapped_column(Integer, index=True)
+    pilot_id: Mapped[int] = mapped_column(Integer, index=True)
+    actor_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    kind: Mapped[str] = mapped_column(String(16), index=True)
+    detail: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)
+
+
+def _task_event(
+    db: Session,
+    task: PracticeTask,
+    kind: str,
+    *,
+    actor_id: int | None = None,
+    detail: str = "",
+) -> PracticeTaskEvent:
+    """Одно событие на статус: повторные запросы не создают дубликатов."""
+    row = (
+        db.query(PracticeTaskEvent)
+        .filter_by(task_id=task.id, pilot_id=task.pilot_id, kind=kind)
+        .first()
+    )
+    if row is None:
+        row = PracticeTaskEvent(
+            task_id=task.id,
+            pilot_id=task.pilot_id,
+            actor_id=actor_id,
+            kind=kind,
+            detail=(detail or "")[:200],
+        )
+        db.add(row)
+        db.commit()
+    return row
 
 
 class PracticeItemIn(BaseModel):
@@ -2953,6 +3108,13 @@ def practice_task_create(
     db.add(task)
     db.commit()
     db.refresh(task)
+    _task_event(
+        db,
+        task,
+        "assigned",
+        actor_id=pilot.id,
+        detail=task.title or f"Задание #{task.id}",
+    )
     return _practice_view(db, task, pilot.id)
 
 
@@ -3024,6 +3186,7 @@ def practice_task_delete(
     if task.creator_id != pilot.id:
         raise HTTPException(403, "only the author can delete")
     db.query(PracticeRep).filter_by(task_id=task.id).delete()
+    db.query(PracticeTaskEvent).filter_by(task_id=task.id).delete()
     db.delete(task)
     db.commit()
     return {"ok": True}
@@ -3098,6 +3261,37 @@ def practice_attempt(
     db.commit()
     view = _practice_view(db, task, pilot.id)
     row = next(i for i in view["items"] if i["key"] == item_key)
+
+    # Отметки курса: закрытый пункт задания = проработанный слово/глагол/урок.
+    if task.pilot_id == pilot.id:
+        goal = max(1, int(view["goal"]))
+        for item in view["items"]:
+            if not item.get("done"):
+                continue
+            typ = str(item.get("type") or "word")
+            if typ in {"word", "sentence", "cefr", "warehouse"}:
+                ref = item.get("word_id") or item.get("label")
+                course.mark_worked(
+                    db, pilot.id, "en", "word", course.word_key(ref),
+                    progress=int(item.get("good") or 0), total=goal,
+                )
+            elif typ == "verb":
+                course.mark_worked(
+                    db, pilot.id, "en", "verb",
+                    course.verb_key(str(item.get("source_id") or item.get("label") or "")),
+                    progress=int(item.get("good") or 0), total=goal,
+                )
+            elif typ == "grammar":
+                course.mark_worked(
+                    db, pilot.id, "en", "lesson",
+                    course.lesson_key(str(item.get("source_id") or item.get("label") or "")),
+                    progress=int(item.get("good") or 0), total=goal,
+                )
+        if rep.attempts == 1:
+            _task_event(db, task, "started", actor_id=pilot.id)
+        if view["complete"]:
+            _task_event(db, task, "completed", actor_id=pilot.id)
+
     return {
         "ok": True,
         "counted": counted,
@@ -3117,4 +3311,33 @@ def practice_attempt(
             "total_words": view["total_words"],
             "pct": view["pct"],
         },
+    }
+
+
+@router.get("/practice/tasks/{task_id}/events")
+def practice_task_events(
+    task_id: int,
+    db: Session = Depends(get_db),
+    pilot: Pilot = Depends(get_current_pilot),
+) -> dict:
+    """История статусов задания: автор и ученик видят одну и ту же ленту."""
+    task = _practice_task(db, task_id, pilot)
+    rows = (
+        db.query(PracticeTaskEvent)
+        .filter_by(task_id=task.id)
+        .order_by(PracticeTaskEvent.created_at.asc(), PracticeTaskEvent.id.asc())
+        .limit(100)
+        .all()
+    )
+    return {
+        "task_id": task.id,
+        "events": [
+            {
+                "kind": r.kind,
+                "actor_id": r.actor_id,
+                "detail": r.detail,
+                "created_at": r.created_at.isoformat() if r.created_at else "",
+            }
+            for r in rows
+        ],
     }

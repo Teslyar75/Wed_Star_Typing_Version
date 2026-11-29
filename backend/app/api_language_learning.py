@@ -22,6 +22,7 @@ from app.api_languages import _ensure_repo_path
 from app.auth_deps import get_current_pilot, get_optional_pilot
 from app.db import Base, get_db
 from app.pilots import Pilot
+from app import course_progress as course
 
 router = APIRouter(prefix="/api/languages/{code}", tags=["language-learning"])
 
@@ -169,7 +170,12 @@ def _accepted_answers(code: str, answers: list[str], typ: str) -> list[str]:
     return out
 
 
-def _serialize(entry, code: str, known: set[str] | None = None) -> dict[str, Any]:
+def _serialize(
+    entry,
+    code: str,
+    known: set[str] | None = None,
+    worked: set[str] | None = None,
+) -> dict[str, Any]:
     ru = list(entry.translations.get("ru") or [])
     en = list(entry.translations.get("en") or [])
     gloss = ru or en
@@ -204,6 +210,7 @@ def _serialize(entry, code: str, known: set[str] | None = None) -> dict[str, Any
         "notes": [],
         "guide": "",
         "known": slug in (known or set()),
+        "worked": course.word_key(slug) in (worked or set()),
         "wh_state": "",
         "sentences": examples,
         "sets": [entry.frequency_band] if entry.frequency_band else [],
@@ -306,15 +313,18 @@ def language_set_words(
     slugs = source.get_slugs_by_freq_band(set_id)
     if not slugs:
         raise HTTPException(404, "unknown set")
-    known = _known_slugs(db, code, pilot.id if pilot else 0)
+    pid = pilot.id if pilot else 0
+    known = _known_slugs(db, code, pid)
+    worked = course.worked_keys(db, pid, code, "word")
     needle = q.strip().casefold()
     if needle:
         slugs = [s for s in slugs if needle in s.casefold()]
+    slugs = course.unworked_first(slugs, course.word_key, worked)
     items = []
     for slug in slugs[max(0, offset) : max(0, offset) + limit]:
         entry = source.get_word(slug)
         if entry:
-            items.append(_serialize(entry, code, known))
+            items.append(_serialize(entry, code, known, worked))
     return {"set_id": set_id, "total": len(slugs), "offset": offset, "items": items, "unlocked": True}
 
 
@@ -361,16 +371,19 @@ def language_cefr_words(
     slugs = source.get_slugs_by_cefr(level.upper())
     if not slugs:
         raise HTTPException(404, "unknown level")
-    known = _known_slugs(db, code, pilot.id if pilot else 0)
+    pid = pilot.id if pilot else 0
+    known = _known_slugs(db, code, pid)
+    worked = course.worked_keys(db, pid, code, "word")
     needle = q.strip().casefold()
     if needle:
         slugs = [s for s in slugs if needle in s.casefold()]
+    slugs = course.unworked_first(slugs, course.word_key, worked)
     start = max(0, page) * page_size
     items = []
     for slug in slugs[start : start + page_size]:
         entry = source.get_word(slug)
         if entry:
-            items.append(_serialize(entry, code, known))
+            items.append(_serialize(entry, code, known, worked))
     return {
         "level": level.upper(),
         "title": level.upper(),
@@ -469,7 +482,12 @@ def grammar_levels(code: str) -> list[dict[str, Any]]:
 
 
 @router.get("/grammar/lessons")
-def grammar_lesson_list(code: str, level: str = "") -> dict[str, Any]:
+def grammar_lesson_list(
+    code: str,
+    level: str = "",
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict[str, Any]:
     engine = _grammar_engine(code)
     summaries = engine.lesson_summaries(level.upper()) if level and hasattr(engine, "lesson_summaries") else []
     if not summaries and engine:
@@ -492,11 +510,22 @@ def grammar_lesson_list(code: str, level: str = "") -> dict[str, Any]:
             }
             for i, row in enumerate(summaries, 1)
         ]
+    worked = course.worked_keys(db, pilot.id if pilot else 0, code, "lesson")
+    summaries = course.unworked_first(
+        summaries, lambda row: course.lesson_key(str(row.get("id") or "")), worked
+    )
+    for row in summaries:
+        row["worked"] = course.lesson_key(str(row.get("id") or "")) in worked
     return {"total": len(summaries), "levels": [row["level"] for row in summaries], "lessons": summaries}
 
 
 @router.get("/grammar/lessons/{lesson_id}")
-def grammar_lesson_detail(code: str, lesson_id: str) -> dict[str, Any]:
+def grammar_lesson_detail(
+    code: str,
+    lesson_id: str,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict[str, Any]:
     engine = _grammar_engine(code)
     lesson = engine.lesson(lesson_id)
     if not lesson:
@@ -544,8 +573,13 @@ def grammar_lesson_detail(code: str, lesson_id: str) -> dict[str, Any]:
         )
     trap = bridge.get("trap")
     can_do = bridge.get("can_do")
+    pid = pilot.id if pilot else 0
+    worked = course.worked_keys(db, pid, code)
+    for drill in drills:
+        drill["worked"] = course.exercise_key(lesson_id, str(drill.get("id") or "")) in worked
     return {
         **_lesson_row(code, lesson, int(lesson.get("order") or 0)),
+        "worked": course.lesson_key(lesson_id) in worked,
         "can_do": [can_do] if isinstance(can_do, str) else list(can_do or []),
         "bridge": bridge.get("bridge", ""),
         "traps": [{"bad": "", "good": "", "why": trap}] if trap else [],
@@ -562,7 +596,12 @@ def grammar_tables(code: str, level: str = "") -> list[dict[str, Any]]:
 
 
 @router.post("/grammar/check")
-def grammar_check(code: str, body: GrammarCheckIn) -> dict[str, Any]:
+def grammar_check(
+    code: str,
+    body: GrammarCheckIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict[str, Any]:
     """Проверка ответа по данным движка языка.
 
     Кнопки сверяются точно (ä ≠ ae, ß ≠ ss); вписанный ответ допускает
@@ -599,6 +638,18 @@ def grammar_check(code: str, body: GrammarCheckIn) -> dict[str, Any]:
     expected_strings = [str(a) for a in expected]
     accepted = _accepted_answers(code, expected_strings, typ)
     correct = body.answer.strip() in accepted
+    if correct and pilot:
+        course.mark_worked(
+            db, pilot.id, code, "exercise",
+            course.exercise_key(body.lesson_id, str(drill.get("id") or body.drill_id)),
+        )
+        course.finish_lesson(
+            db,
+            pilot.id,
+            code,
+            body.lesson_id,
+            [str(d.get("id") or "") for d in lesson.get("drills") or [] if d.get("id")],
+        )
     return {
         "correct": correct,
         "score": 1.0 if correct else 0.0,

@@ -279,6 +279,30 @@ def teacher_tasks(
     return {"tasks": _teacher_tasks(db, teacher, group_id)}
 
 
+@router.get("/coverage")
+def teacher_coverage(
+    system: str = "cefr",
+    ref: str = "",
+    language: str = "en",
+    group_id: int | None = None,
+    student_id: int | None = None,
+    db: Session = Depends(get_db),
+    teacher: Pilot = Depends(require_teacher),
+) -> dict:
+    """Покрытие курса уровня: назначено учителем и проработано учеником."""
+    from app.course_coverage import coverage_report
+
+    return coverage_report(
+        db,
+        teacher,
+        system=system,
+        ref=ref,
+        language=language,
+        group_id=group_id,
+        student_id=student_id,
+    )
+
+
 @router.get("/overview")
 def teacher_overview(
     group_id: int | None = None,
