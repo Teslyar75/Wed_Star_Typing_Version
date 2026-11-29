@@ -56,6 +56,9 @@ Actions: [https://github.com/Teslyar75/Wed_Star_Typing_Version/actions](https://
 
 | 30.11 | Ветка gent/pickle/task-status-history (не слита): таблицы practice_task_events и course_item_progress, отметки «проработано» для слов/глаголов/уроков/упражнений, /api/teacher/coverage, сортировка непроработанных первыми, /api/english/grammar/check. Локально: targeted pytest 24 passed, compileall чисто; переводы мобильных фраз добавлены в 7 файлов mobile_i18n. |
 
+| 30.11 | PR [#41](https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/41) **merged** → master `9985495` по прямому разрешению пилота; мобильный PR [#2](https://github.com/Teslyar75/MyLingoStar/pull/2) → main `c278d59`. После merge локально: targeted pytest 24 passed, `tsc` чисто, `npm test` 3 passed. |
+| 30.11 CI | PR #41 HEAD `9985495`: backend **failure** — 3 новых теста `test_course_progress` опирались на внешний каталог десктопа и на набор больше 120 слов; frontend pass, Docker 2/2 pass, e2e — известный красный baseline `alt-starmaps`. Исправление в ветке `agent/pickle/ci-course-progress-fix`: локально 5 passed, в режиме без каталога 3 passed + 2 skip. |
+
 ## Локальные прогоны vs CI
 
 В отчёте всегда разделять:
