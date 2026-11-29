@@ -380,5 +380,10 @@
   "Ученики видят назначенные задания в своём плане. Здесь показано, как у них идёт выполнение и качество повторений.": "Les étudiants voient les tâches assignées dans leur plan. Cela montre comment ils performent et la qualité de leurs répétitions.",
   "Качество: ": "Qualité : ",
   " · цель ": " · objectif ",
-  " на слот": " par emplacement"
+  " на слот": " par emplacement",
+  "Слова набора": "Mots du lot",
+  "Нажмите слово, чтобы отработать его": "Touchez un mot pour l’exercer",
+  "В наборе пока нет слов.": "Ce lot ne contient pas encore de mots.",
+  "Не удалось загрузить слова набора.": "Impossible de charger les mots du lot.",
+  "Набор ещё закрыт.": "Le lot est encore verrouillé."
 }

@@ -380,5 +380,10 @@
   "Ученики видят назначенные задания в своём плане. Здесь показано, как у них идёт выполнение и качество повторений.": "Gli studenti vedono le attività assegnate nel loro piano. Questo mostra come si stanno comportando e la qualità delle loro ripetizioni.",
   "Качество: ": "Qualità: ",
   " · цель ": " · obiettivo ",
-  " на слот": " per slot"
+  " на слот": " per slot",
+  "Слова набора": "Parole del set",
+  "Нажмите слово, чтобы отработать его": "Tocca una parola per esercitarla",
+  "В наборе пока нет слов.": "Questo set non contiene ancora parole.",
+  "Не удалось загрузить слова набора.": "Impossibile caricare le parole del set.",
+  "Набор ещё закрыт.": "Il set è ancora bloccato."
 }
