@@ -53,6 +53,9 @@ def test_advanced_index_has_twenty_units_and_two_levels() -> None:
     assert body["levels"] == ["C1", "C2"]
     assert sum(row["level"] == "C1" for row in rows) == 10
     assert sum(row["level"] == "C2" for row in rows) == 10
+    # Видимый номер идёт с начала каждого уровня, а не по ключу advNNN.
+    assert [row["number"] for row in rows if row["level"] == "C1"] == list(range(1, 11))
+    assert [row["number"] for row in rows if row["level"] == "C2"] == list(range(1, 11))
     assert all("theory" not in row and "exercises" not in row for row in rows)
     assert all(row["source"] == "advanced" for row in rows)
 
