@@ -1,5 +1,5 @@
 /**
- * АНГЛИЙСКИЙ — 10 подвкладок + хаб-связи (см. docs/web/ENGLISH_LINK_MAP.md).
+ * АНГЛИЙСКИЙ — 11 подвкладок + хаб-связи (см. docs/web/ENGLISH_LINK_MAP.md).
  */
 import { useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
@@ -10,6 +10,7 @@ import { registerGoHandler, setDeepRoute, setZoneScreens } from "../shell/routeS
 import { isAbortError } from "../shell/requestEpoch";
 import EnglishOverview from "./EnglishOverview";
 import FromBookPage from "./FromBookPage";
+import GrammarPage from "./GrammarPage";
 import ListsPage from "./ListsPage";
 import LogPage from "./LogPage";
 import MissionsPage from "./MissionsPage";
@@ -28,6 +29,7 @@ const EN_LABEL: Record<EnPage, string> = {
   review: "en_systems_check",
   warehouse: "en_warehouse",
   book: "en_from_book_tab",
+  grammar: "en_grammar_tab",
   lists: "en_lists",
   log: "en_log",
   settings: "en_settings",
@@ -47,6 +49,7 @@ export const EN_SURFACE: Record<EnPage, string> = {
   review: ".en-review",
   warehouse: ".en-warehouse",
   book: ".en-from-book",
+  grammar: ".en-grammar",
   lists: ".en-lists",
   log: ".en-log",
   settings: ".en-settings",
@@ -486,6 +489,8 @@ export default function EnglishPanel() {
       {page === "book" && (
         <FromBookPage onPractice={() => startMission({ mode: "speaking", source: "book", autoStart: true })} />
       )}
+
+      {page === "grammar" && <GrammarPage />}
 
       {page === "lists" && (
         <ListsPage

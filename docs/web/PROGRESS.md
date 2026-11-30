@@ -58,6 +58,21 @@ Actions: [https://github.com/Teslyar75/Wed_Star_Typing_Version/actions](https://
 
 | 30.11 | PR [#41](https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/41) **merged** → master `9985495` по прямому разрешению пилота; мобильный PR [#2](https://github.com/Teslyar75/MyLingoStar/pull/2) → main `c278d59`. После merge локально: targeted pytest 24 passed, `tsc` чисто, `npm test` 3 passed. |
 | 30.11 CI | PR #41 HEAD `9985495`: backend **failure** — 3 новых теста `test_course_progress` опирались на внешний каталог десктопа и на набор больше 120 слов; frontend pass, Docker 2/2 pass, e2e — известный красный baseline `alt-starmaps`. Исправление в ветке `agent/pickle/ci-course-progress-fix`: локально 5 passed, в режиме без каталога 3 passed + 2 skip. |
+| 30.11 | Цепочка переноса: **десктоп → веб → мобильный**. Advanced C1/C2 сначала доводится на десктопе, веб повторяет его контент и правила проверки через общий API, мобильный потом использует веб как референс. Слияния PR и деплоя без явного разрешения Сергея не делать. |
+
+## В работе (локально, без PR/CI)
+
+| Задача | Ветка | Что сделано | Проверки |
+| --- | --- | --- | --- |
+| Advanced Grammar in Use C1/C2 (зеркало десктопа; следующий референс для мобильного) | `agent/pickle/advanced-grammar-web` от `master bd2731d` | два источника в API и на экране (`murphy`, `advanced`), 20 уроков `adv001`…`adv020`, уровни C1/C2 по 10, проверка ответов по десктопным `normalize/answer_ok/lesson_answers`, новая вкладка «Грамматика» с правилами/таблицами и упражнениями | локально: backend targeted **9 passed**, full **287 passed / 1 pre-existing failure**; frontend **229 passed** (56 файлов), `npm run build` OK. CI/PR — после завершения |
+
+Источник контента — десктоп `agent/pickle/advanced-grammar-c2` (`7252a27`), оттуда же Rules/check. В вебе лежит только компактный снимок 20 JSON в `backend/app/data/english/grammar/advanced` (для Docker); `GRAMMAR_ADVANCED_LESSONS_DIR` переопределяет путь на актуальный десктоп. Команда `docker-compose.yml` монтирует `backend/app/data/english` в `/english-data`, поэтому снимок доступен без соседнего клона десктопа.
+
+Локальные оговорки (не являются следствием этой правки):
+
+- `python -m pytest -q`: 1 failed — `tests/test_opencode_bridge_port.py::test_pick_listening_server_skips_busy_port` (Windows разрешает bind `0.0.0.0` поверх занятого `127.0.0.1`). Проверено на чистом `master bd2731d` в отдельном worktree: падает так же.
+- Playwright локально не запускать: порты 8000/5173 уже заняты старыми серверами; при `CI=1` webServer отказывается их переиспользовать, а без `CI` тот же базовый `e2e/english-hub.spec.ts` падает на экране входа. Новый `e2e/english-grammar.spec.ts` добавлен для прогона в CI.
+- `npm run build` печатает пять унаследованных CSS-предупреждений (в том числе `.en-nav .btn , uppercase */` до строки 8075 `index.css`); сборка завершается успешно.
 
 ## Локальные прогоны vs CI
 

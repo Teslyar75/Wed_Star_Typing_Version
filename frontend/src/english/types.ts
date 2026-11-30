@@ -8,6 +8,7 @@ export type EnPage =
   | "review"
   | "warehouse"
   | "book"
+  | "grammar"
   | "lists"
   | "log"
   | "settings";
