@@ -11,6 +11,7 @@ Actions: [https://github.com/Teslyar75/Wed_Star_Typing_Version/actions](https://
 | --- | --- | --- | --- | --- | --- | --- |
 | Лаборатория (LOD) | `119eb90` | `cursor/laboratory-compartment-dd72` | [#33](https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/33) | local OK · CI pending | pending | visual/work/full; Ctrl+0; +master `ff6f694` (guide); merge PR не делали |
 | Орион guide jokes/facts full port | `aafe84f` | `cursor/orion-guide-content-648e` | [#32](https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/32) | **5/5 SUCCESS** | **SUCCESS** | **merged** → `ff6f694`; desktop guide_idle 60+60; remember kind; ONLINE ambient |
+| Advanced Grammar in Use C1/C2 | `eb2b3b3` | `agent/pickle/advanced-grammar-web` | [#44](https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/44) | local OK · CI pending | pending | 20 уроков из десктопа `7252a27`; снимок для Docker + `GRAMMAR_ADVANCED_LESSONS_DIR`; merge/deploy — только по разрешению Сергея |
 | master | `cb39582` | `master` | — | — | — | + PR #40 languages API (`cb39582`), 30.11 |
 | Общий API языков плагинов (мобильный паритет) | `ee1475a` | `agent/pickle/set-words-i18n` | [#40](https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/40) | backend pass · frontend pass · e2e fail (4× `alt-starmaps`, как на master) | 2/2 pass | **merged** → `cb39582`; локально 11 passed |
 | OpenCode автопорт (10013) | `580e9b4` | `cursor/opencode-port-auto-06a2` | [#27](https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/27) | **5/5 SUCCESS** | **SUCCESS** | **merged** → `33ec4cf`; автопорт + `ORION_SILENT_SAY=1` |
@@ -64,7 +65,7 @@ Actions: [https://github.com/Teslyar75/Wed_Star_Typing_Version/actions](https://
 
 | Задача | Ветка | Что сделано | Проверки |
 | --- | --- | --- | --- |
-| Advanced Grammar in Use C1/C2 (зеркало десктопа; следующий референс для мобильного) | `agent/pickle/advanced-grammar-web` от `master bd2731d` | два источника в API и на экране (`murphy`, `advanced`), 20 уроков `adv001`…`adv020`, уровни C1/C2 по 10, проверка ответов по десктопным `normalize/answer_ok/lesson_answers`, новая вкладка «Грамматика» с правилами/таблицами и упражнениями | локально: backend targeted **9 passed**, full **287 passed / 1 pre-existing failure**; frontend **229 passed** (56 файлов), `npm run build` OK. CI/PR — после завершения |
+| Advanced Grammar in Use C1/C2 (зеркало десктопа; следующий референс для мобильного) | PR [#44](https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/44), `eb2b3b3` от `master bd2731d` | два источника в API и на экране (`murphy`, `advanced`), 20 уроков `adv001`…`adv020`, уровни C1/C2 по 10, проверка ответов по десктопным `normalize/answer_ok/lesson_answers`, новая вкладка «Грамматика» с правилами/таблицами и упражнениями | локально: backend targeted **9 passed**, full **287 passed / 1 pre-existing failure**; frontend **229 passed** (56 файлов), `npm run build` OK. GitHub CI — pending |
 
 Источник контента — десктоп `agent/pickle/advanced-grammar-c2` (`7252a27`), оттуда же Rules/check. В вебе лежит только компактный снимок 20 JSON в `backend/app/data/english/grammar/advanced` (для Docker); `GRAMMAR_ADVANCED_LESSONS_DIR` переопределяет путь на актуальный десктоп. Команда `docker-compose.yml` монтирует `backend/app/data/english` в `/english-data`, поэтому снимок доступен без соседнего клона десктопа.
 
