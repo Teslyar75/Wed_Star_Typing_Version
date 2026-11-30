@@ -332,7 +332,7 @@ DEFAULT_EN_SETTINGS = {
     "auto_speak": False,
     "asr": True,
     "self_score": True,
-    "current_set": "top-3000",
+    "current_set": "top-1000",
     "daily_goal": 30,
     "new_per_day": 20,
     "mission_len": 10,
@@ -2472,14 +2472,35 @@ def hub_stats(db: Session = Depends(get_db), pilot: Pilot | None = Depends(get_o
     }
 
 
-# ---------- грамматика Мёрфи: уроки основного проекта, только чтение ----------
+# ---------- грамматика десктопа: Мёрфи и Advanced, только чтение ----------
 @router.get("/grammar/index")
-def grammar_index() -> dict:
-    """251 урок без тяжёлого тела — списки для телефона."""
-    rows = gdata.index()
+def grammar_index(source: str | None = Query(None)) -> dict:
+    """Списки уроков без тяжёлого тела:sources + levels + lessons."""
+    if source is not None:
+        src = str(source).strip().lower()
+        if src not in gdata.SOURCES:
+            raise HTTPException(400, "source")
+        rows = gdata.index(src)
+        module_rows = gdata.modules(src)
+    else:
+        rows = gdata.all_index()
+        module_rows = gdata.modules("murphy") + gdata.modules("advanced")
+    sources = [
+        {
+            "id": sid,
+            "total": len(gdata.index(sid)),
+            "levels": sorted(
+                {str(row["level"]) for row in gdata.index(sid) if row["level"]},
+                key=str.lower,
+            ),
+        }
+        for sid in gdata.SOURCES
+    ]
     return {
         "total": len(rows),
-        "levels": sorted({row["level"] for row in rows if row["level"]}),
+        "levels": sorted({row["level"] for row in rows if row["level"]}, key=str.lower),
+        "sources": sources,
+        "modules": module_rows,
         "lessons": rows,
     }
 
@@ -2487,18 +2508,21 @@ def grammar_index() -> dict:
 @router.get("/grammar/lessons/{unit_id}")
 def grammar_lesson(
     unit_id: str,
+    source: str | None = Query(None),
     db: Session = Depends(get_db),
     pilot: Pilot | None = Depends(get_optional_pilot),
 ) -> dict:
+    if source is not None and str(source).strip().lower() not in gdata.SOURCES:
+        raise HTTPException(400, "source")
     try:
-        data = gdata.lesson(unit_id)
+        data = gdata.lesson(unit_id, source)
     except ValueError as exc:
         raise HTTPException(400, "unit_id") from exc
     except FileNotFoundError as exc:
         raise HTTPException(404, "lesson not found") from exc
     if not data.get("vocabulary"):
-        # Как в десктопе: слова урока собираются из примеров, но перевод берём
-        # из общего словаря БД — второй копии данных в мобильном клиенте нет.
+        # Как в десктопе: слова урока собираются из примеров, заданий и ловушек,
+        # а перевод берём из общего словаря БД — второй копии в клиенте нет.
         import re
 
         tokens: list[str] = []
@@ -2506,6 +2530,14 @@ def grammar_lesson(
             tokens.extend(re.findall(r"[A-Za-z']+", str(ex.get("en") or "")))
         for trap in data.get("traps") or []:
             tokens.extend(re.findall(r"[A-Za-z']+", str(trap.get("good") or "")))
+        for ex in data.get("exercises") or []:
+            tokens.extend(re.findall(r"[A-Za-z']+", str(ex.get("q") or "")))
+            for opt in ex.get("options") or []:
+                tokens.extend(re.findall(r"[A-Za-z']+", str(opt)))
+            answers = ex.get("a")
+            answers = answers if isinstance(answers, list) else [answers]
+            for answer in answers:
+                tokens.extend(re.findall(r"[A-Za-z']+", str(answer or "")))
         needles = list(dict.fromkeys(t.lower() for t in tokens if len(t) > 2))[:120]
         rows = []
         if needles:
@@ -2520,11 +2552,12 @@ def grammar_lesson(
             {"id": w.id, "word": w.word, "slug": w.slug, "ru": w.translation}
             for w in rows
         ]
+    lesson_id = str(data.get("id") or unit_id).lower()
     worked = course.worked_keys(db, pilot.id if pilot else 0, "en")
     for i, ex in enumerate(data.get("exercises") or [], 1):
         ex["id"] = str(ex.get("id") or f"e{i}")
-        ex["worked"] = course.exercise_key(unit_id, ex["id"]) in worked
-    data["worked"] = course.lesson_key(unit_id) in worked
+        ex["worked"] = course.exercise_key(lesson_id, ex["id"]) in worked
+    data["worked"] = course.lesson_key(lesson_id) in worked
     return data
 
 
@@ -2532,21 +2565,7 @@ class GrammarCheckIn(BaseModel):
     lesson_id: str
     drill_id: str
     answer: str
-
-
-def _grammar_answer_correct(exercise: dict, answer: str) -> tuple[bool, list[str]]:
-    """Сверка ответа Мёрфи: индекс кнопки или один из эталонных вариантов."""
-    expected = exercise.get("a")
-    options = list(exercise.get("options") or [])
-    if isinstance(expected, int):
-        words = [str(options[expected])] if 0 <= expected < len(options) else []
-        given = answer.strip().casefold()
-        return (given == str(expected) or (bool(words) and given == words[0].casefold()), words)
-    words = [str(item) for item in expected] if isinstance(expected, list) else [str(expected or "")]
-    words = [w for w in words if w]
-    norm = lambda value: "".join(ch for ch in value.casefold().strip() if ch.isalnum() or ch.isspace())
-    given = norm(answer)
-    return (any(given == norm(w) for w in words), words)
+    source: str | None = None
 
 
 @router.post("/grammar/check")
@@ -2555,10 +2574,15 @@ def grammar_check_en(
     db: Session = Depends(get_db),
     pilot: Pilot | None = Depends(get_optional_pilot),
 ) -> dict:
-    """Проверка упражнения Мёрфи и отметка «проработано» в общей базе."""
+    """Проверка урока десктопа и отметка «проработано» в общей базе."""
+    src = str(body.source).strip().lower() if body.source else gdata.source_of(body.lesson_id)
+    if src not in gdata.SOURCES:
+        raise HTTPException(400, "source")
     try:
-        data = gdata.lesson(body.lesson_id)
-    except (ValueError, FileNotFoundError) as exc:
+        data = gdata.lesson(body.lesson_id, src)
+    except ValueError as exc:
+        raise HTTPException(400, "lesson not found") from exc
+    except FileNotFoundError as exc:
         raise HTTPException(404, "lesson not found") from exc
     exercises = list(data.get("exercises") or [])
     ex = next(
@@ -2568,7 +2592,8 @@ def grammar_check_en(
     )
     if ex is None:
         raise HTTPException(404, "drill not found")
-    correct, answers = _grammar_answer_correct(ex, body.answer)
+    # Старый web-API Мёрфи принимал и номер кнопки; Advanced — только текст, как десктоп.
+    correct, answers = gdata.answer_verdict(ex, body.answer, allow_index=(src == "murphy"))
     lesson_id = str(data.get("id") or body.lesson_id).lower()
     drill_id = body.drill_id.lower()
     if correct and pilot:
@@ -2932,7 +2957,7 @@ def _practice_task_in(
         }
     lessons = None
     if any(str(r.get("type")) == "grammar" for r in raw_items):
-        lessons = {row["id"] for row in gdata.index()}
+        lessons = {row["id"] for row in gdata.all_index()}
     verbs = None
     if any(str(r.get("type")) == "verb" for r in raw_items):
         verbs = {row["lemma"].lower() for row in packs.all_verbs()}

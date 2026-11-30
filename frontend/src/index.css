@@ -9442,3 +9442,158 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
   body.en-sc-focus .en-sc-tr { font-size: 0.95rem; }
   body.en-sc-focus .en-sc-tr input { font-size: 1.25rem; }
 }
+
+/* ── Грамматика EN: Мёрфи A1–B2 + Advanced Grammar in Use C1/C2 ── */
+.en-grammar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  gap: 0.45rem;
+}
+.en-grammar .gram-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+  flex: 0 0 auto;
+}
+.en-grammar .gram-source-tabs,
+.en-grammar .gram-level-tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.en-grammar .gram-source { font-size: 0.68rem; }
+.en-grammar .gram-level { font-size: 0.68rem; padding: 0.15rem 0.5rem; }
+.en-grammar .gram-loading,
+.en-grammar .gram-error { margin: 0; font-size: 0.75rem; }
+.en-grammar .gram-error { color: var(--st-error, #d96a5f); }
+.en-grammar .gram-grid {
+  display: grid;
+  grid-template-columns: minmax(205px, 280px) minmax(0, 1fr);
+  gap: 0.55rem;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.en-grammar .gram-sidebar,
+.en-grammar .gram-work { min-height: 0; overflow: auto; }
+.en-grammar .gram-sidebar { padding-right: 0.1rem; }
+.en-grammar .gram-list,
+.en-grammar .gram-card { padding: 0.6rem 0.7rem; }
+.en-grammar .gram-list h3,
+.en-grammar .gram-card-title,
+.en-grammar .gram-ex-head h3 {
+  margin: 0 0 0.45rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--st-cyan);
+}
+.en-grammar .gram-module { margin-bottom: 0.5rem; }
+.en-grammar .gram-module h4 {
+  margin: 0 0 0.25rem;
+  font-size: 0.68rem;
+  color: var(--st-muted);
+  letter-spacing: 0.02em;
+}
+.en-grammar .gram-lesson {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.3rem 0.35rem;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--st-text);
+  cursor: pointer;
+  text-align: left;
+}
+.en-grammar .gram-lesson:hover { border-color: var(--st-line); }
+.en-grammar .gram-lesson.on {
+  border-color: var(--st-amber, #f0b429);
+  background: color-mix(in srgb, var(--st-amber, #f0b429) 9%, transparent);
+}
+.en-grammar .gram-num { color: var(--st-amber, #f0b429); font-family: var(--st-font-mono, Consolas, monospace); }
+.en-grammar .gram-row-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.en-grammar .gram-row-title { font-size: 0.78rem; line-height: 1.2; }
+.en-grammar .gram-row-meta { font-size: 0.62rem; color: var(--st-muted); }
+.en-grammar .gram-done { color: var(--st-ok, #3dffa8); }
+.en-grammar .gram-work { display: flex; flex-direction: column; gap: 0.5rem; padding-right: 0.15rem; }
+.en-grammar .gram-empty { padding: 1rem; text-align: center; color: var(--st-muted); }
+.en-grammar .gram-head-row { display: flex; align-items: flex-start; gap: 0.6rem; }
+.en-grammar .gram-big-num {
+  font-family: var(--st-font-mono, Consolas, monospace);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--st-amber, #f0b429);
+  line-height: 1;
+}
+.en-grammar .gram-head-text { flex: 1; min-width: 0; }
+.en-grammar .gram-head-text h2 { margin: 0; font-size: 1rem; line-height: 1.25; }
+.en-grammar .gram-en { margin: 0.1rem 0 0; color: var(--st-cyan); font-size: 0.72rem; }
+.en-grammar .gram-level-badge {
+  border: 1px solid var(--st-line);
+  padding: 0.1rem 0.3rem;
+  font-size: 0.62rem;
+  color: var(--st-muted);
+}
+.en-grammar .gram-summary { margin: 0.5rem 0 0; font-size: 0.82rem; line-height: 1.4; }
+.en-grammar .gram-actions { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.55rem; align-items: center; }
+.en-grammar .gram-actions .hud-btn { font-size: 0.64rem; }
+.en-grammar .gram-done-label { font-size: 0.68rem; color: var(--st-ok, #3dffa8); }
+.en-grammar .gram-attribution { margin: 0; font-size: 0.68rem; line-height: 1.35; }
+.en-grammar .gram-goals { margin: 0; padding-left: 1.1rem; font-size: 0.8rem; line-height: 1.45; }
+.en-grammar .gram-theory { padding: 0.35rem 0 0.5rem; border-top: 1px solid var(--st-line); }
+.en-grammar .gram-theory h4 { margin: 0.2rem 0 0.25rem; font-size: 0.78rem; color: var(--st-amber, #f0b429); }
+.en-grammar .gram-theory p { margin: 0 0 0.3rem; font-size: 0.8rem; line-height: 1.45; }
+.en-grammar .gram-formula { color: var(--st-cyan); font-family: var(--st-font-mono, Consolas, monospace); }
+.en-grammar .gram-table-wrap { overflow-x: auto; }
+.en-grammar .gram-table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
+.en-grammar .gram-table th,
+.en-grammar .gram-table td { border: 1px solid var(--st-line); padding: 0.25rem 0.35rem; text-align: left; }
+.en-grammar .gram-table th { color: var(--st-muted); font-weight: 600; }
+.en-grammar .gram-example,
+.en-grammar .gram-trap { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.2rem 0; font-size: 0.8rem; }
+.en-grammar .gram-example-en { font-weight: 600; }
+.en-grammar .gram-trap .ok { color: var(--st-ok, #3dffa8); }
+.en-grammar .gram-trap .bad { color: var(--st-error, #d96a5f); }
+.en-grammar .gram-ex-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+.en-grammar .gram-ex-head h3 { margin: 0; }
+.en-grammar .gram-exercise { padding: 0.55rem 0.7rem; }
+.en-grammar .gram-ex-top { display: flex; gap: 0.4rem; align-items: flex-start; }
+.en-grammar .gram-ex-num { color: var(--st-amber, #f0b429); font-family: var(--st-font-mono, Consolas, monospace); }
+.en-grammar .gram-ex-top p { margin: 0; font-size: 0.82rem; line-height: 1.4; }
+.en-grammar .gram-instruction { margin: 0.2rem 0 0 1.3rem; font-size: 0.7rem; }
+.en-grammar .gram-options { display: flex; flex-direction: column; gap: 0.2rem; margin: 0.4rem 0 0 1.3rem; }
+.en-grammar .gram-option {
+  display: block;
+  width: 100%;
+  padding: 0.3rem 0.4rem;
+  border: 1px solid var(--st-line);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--st-text);
+  cursor: pointer;
+  text-align: left;
+  font-size: 0.8rem;
+}
+.en-grammar .gram-option span { color: var(--st-amber, #f0b429); margin-right: 0.35rem; }
+.en-grammar .gram-option.right { border-color: var(--st-ok, #3dffa8); color: var(--st-ok, #3dffa8); }
+.en-grammar .gram-option.wrong { border-color: var(--st-error, #d96a5f); color: var(--st-error, #d96a5f); }
+.en-grammar .gram-answer-row { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.4rem 0 0 1.3rem; }
+.en-grammar .gram-answer {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 0.3rem 0.45rem;
+  color: var(--st-text);
+  background: var(--st-panel);
+  border: 1px solid var(--st-line);
+}
+.en-grammar .gram-hint { flex: 1 1 100%; font-size: 0.7rem; }
+.en-grammar .gram-verdict { margin: 0.35rem 0 0 1.3rem; font-size: 0.75rem; line-height: 1.4; }
+.en-grammar .gram-verdict.ok { color: var(--st-ok, #3dffa8); }
+.en-grammar .gram-verdict.bad { color: var(--st-error, #d96a5f); }
+.en-grammar .gram-finish { margin: 0; color: var(--st-ok, #3dffa8); font-size: 0.75rem; }
+.en-grammar .gram-finish.again { color: var(--st-amber, #f0b429); }
+@media (max-width: 900px) {
+  .en-grammar .gram-grid { grid-template-columns: 1fr; }
+  .en-grammar .gram-sidebar { max-height: 32vh; }
+}

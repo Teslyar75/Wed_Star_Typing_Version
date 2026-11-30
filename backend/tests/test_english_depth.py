@@ -114,6 +114,18 @@ def test_set_page_limit_in_sql() -> None:
     assert short.json()["total"] == 0
 
 
+def test_default_set_is_unlocked_for_guest() -> None:
+    """Стартовый набор открыт гостю: десктопный дефолт top-1000, не top-3000."""
+    from app.api_english import DEFAULT_EN_SETTINGS
+
+    client.cookies.clear()
+    default = DEFAULT_EN_SETTINGS["current_set"]
+    assert default == "top-1000"
+    sets = {s["id"]: s for s in client.get("/api/english/sets").json()}
+    assert sets[default]["unlocked"] is True
+    assert client.get(f"/api/english/set/{default}").status_code == 200
+
+
 def test_frequency_sets_unlock_by_previous_set_not_cefr() -> None:
     """Наборы открываются цепочкой top-1000 → top-3000 → …, без значков A1…C2."""
     client.cookies.clear()

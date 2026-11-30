@@ -15,6 +15,7 @@ import errno
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import threading
@@ -170,6 +171,21 @@ def existing_bridge_port(token: str = "") -> int | None:
 
 
 def bind_server(host: str, port: int) -> ThreadingHTTPServer:
+    """Отдать порт HTTP-серверу, убедившись, что его реально никто не слушает.
+
+    ThreadingHTTPServer включает SO_REUSEADDR. На Windows два сокета с этим
+    флагом могут слушать один адрес, поэтому занятый порт не вызывает ошибку
+    bind и pick_listening_server возвращает уже используемый порт. Контрольный
+    bind без SO_REUSEADDR детектит такую ситуацию на всех платформах.
+    """
+    if port:
+        probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            probe.bind((host, port))
+        except OSError as exc:
+            raise OSError(errno.EADDRINUSE, f"port {port} already bound") from exc
+        finally:
+            probe.close()
     return ThreadingHTTPServer((host, port), Handler)
 
 

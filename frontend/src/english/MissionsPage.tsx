@@ -40,7 +40,7 @@ export default function MissionsPage({
   onDuck,
   ttsRate = 1,
   defaultLen = 10,
-  defaultSet = "top-3000",
+  defaultSet = "top-1000",
   defaultMode = "random",
   defaultSource = "set",
   listId,

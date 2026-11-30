@@ -10,7 +10,7 @@ const DEFAULTS: EnSettings = {
   auto_speak: false,
   asr: true,
   self_score: true,
-  current_set: "top-3000",
+  current_set: "top-1000",
   daily_goal: 30,
   new_per_day: 20,
   mission_len: 10,

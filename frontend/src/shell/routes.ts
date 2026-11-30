@@ -53,6 +53,7 @@ export const EN_PAGES = [
   "review",
   "warehouse",
   "book",
+  "grammar",
   "lists",
   "log",
   "settings",

@@ -61,7 +61,7 @@ def _lesson_rows(language: str, system: str, ref: str) -> list[dict[str, Any]]:
     lang = (language or "en").lower()
     summaries: list[dict[str, Any]] = []
     if lang == "en":
-        for row in gdata.index():
+        for row in gdata.all_index():
             level = str(row.get("level") or "")
             if system != "frequency" and ref and level.upper() != ref.upper():
                 continue
