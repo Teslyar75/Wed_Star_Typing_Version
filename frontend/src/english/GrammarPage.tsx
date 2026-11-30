@@ -213,6 +213,17 @@ export default function GrammarPage() {
   const prev = currentPos > 0 ? visibleRows[currentPos - 1] : null;
   const next = currentPos >= 0 && currentPos < visibleRows.length - 1 ? visibleRows[currentPos + 1] : null;
 
+  const restart = () => {
+    if (!lesson) return;
+    // Поздний ответ проверки не должен вернуть старый вердикт после «Заново».
+    epoch.current.next();
+    const initial: Record<string, string> = {};
+    for (const ex of arr<GrammarExercise>(lesson.exercises)) initial[ex.id] = "";
+    setDrafts(initial);
+    setVerdicts({});
+    setChecking("");
+  };
+
   const showTheory = () => {
     const el = rulesRef.current;
     if (el && typeof el.scrollIntoView === "function") {
@@ -377,6 +388,9 @@ export default function GrammarPage() {
                   >
                     {t("en_gram_next")}
                   </button>
+                  <button type="button" className="hud-btn" data-gram-restart onClick={restart}>
+                    {t("en_gram_restart")}
+                  </button>
                   {lesson.worked ? <span className="gram-done-label">✓ {t("en_gram_done")}</span> : null}
                 </div>
               </article>
@@ -511,8 +525,12 @@ export default function GrammarPage() {
                     );
                   })}
                   {answered === exercises.length ? (
-                    <p className="gram-finish">
-                      {tr("en_gram_score", correct, exercises.length)}
+                    <p className={`gram-finish ${correct * 5 >= exercises.length * 4 ? "ok" : "again"}`}>
+                      {tr(
+                        correct * 5 >= exercises.length * 4 ? "en_gram_passed" : "en_gram_again",
+                        correct,
+                        exercises.length,
+                      )}
                     </p>
                   ) : null}
                 </div>

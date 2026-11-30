@@ -9592,6 +9592,7 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
 .en-grammar .gram-verdict.ok { color: var(--st-ok, #3dffa8); }
 .en-grammar .gram-verdict.bad { color: var(--st-error, #d96a5f); }
 .en-grammar .gram-finish { margin: 0; color: var(--st-ok, #3dffa8); font-size: 0.75rem; }
+.en-grammar .gram-finish.again { color: var(--st-amber, #f0b429); }
 @media (max-width: 900px) {
   .en-grammar .gram-grid { grid-template-columns: 1fr; }
   .en-grammar .gram-sidebar { max-height: 32vh; }

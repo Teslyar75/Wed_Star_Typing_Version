@@ -175,5 +175,11 @@ describe("GrammarPage — Advanced C1/C2", () => {
       answer: "discussed",
     });
     expect(el.querySelector(".gram-verdict.ok")).not.toBeNull();
+
+    await act(async () => {
+      (el.querySelector("[data-gram-restart]") as HTMLButtonElement).click();
+    });
+    expect(el.querySelector(".gram-verdict")).toBeNull();
+    expect((el.querySelector(".gram-answer") as HTMLInputElement).value).toBe("");
   });
 });
