@@ -155,12 +155,17 @@ def _advanced_index() -> list[dict]:
         return rows
     if not isinstance(data, dict):
         return rows
+    # Номер на экране — счёт внутри уровня (1..50), а key `advNNN` остаётся
+    # стабильным для прогресса. Иначе в C1 после 10-го урока показывался бы 21-й.
+    per_level: dict[str, int] = {}
     for unit in data.get("units") or []:
         if not isinstance(unit, dict):
             continue
         uid = str(unit.get("id") or unit.get("n") or "").strip().lower()
         if not _ADV_ID.fullmatch(uid):
             continue
+        level = str(unit.get("level") or "").upper()
+        per_level[level] = per_level.get(level, 0) + 1
         theory_count = 0
         exercise_count = 0
         try:
@@ -173,7 +178,7 @@ def _advanced_index() -> list[dict]:
         rows.append({
             "id": uid,
             "n": uid,
-            "number": int(unit.get("unit") or 0),
+            "number": per_level[level],
             "level": str(unit.get("level") or ""),
             "module": str(unit.get("module") or ""),
             "title": str(unit.get("title") or uid),
