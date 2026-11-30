@@ -78,7 +78,7 @@ const POS_OPTS = [
 ] as const;
 
 export default function StarMapsPage({
-  currentSet = "top-3000",
+  currentSet = "top-1000",
   onOpenScanner,
   onStartMission,
   onLearnCards,

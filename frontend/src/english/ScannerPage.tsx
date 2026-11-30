@@ -63,7 +63,7 @@ export default function ScannerPage({
   initialQuery = "",
   onDuck,
   ttsRate = 1,
-  currentSet = "top-3000",
+  currentSet = "top-1000",
   onBack,
   onNeighborWord,
   onStartMission,

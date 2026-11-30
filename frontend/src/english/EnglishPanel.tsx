@@ -121,7 +121,7 @@ export default function EnglishPanel() {
   const [bookTitle, setBookTitle] = useState("");
   const [bookSegments, setBookSegments] = useState(0);
   const [settings, setSettings] = useState<EnSettings | null>(null);
-  const [missionSet, setMissionSet] = useState("top-3000");
+  const [missionSet, setMissionSet] = useState("top-1000");
   const [hubTab, setHubTab] = useState<"std" | "cefr" | "verbs" | "book">("std");
   const setDuck = useRadio((s) => s.setDuck);
   const duckOnType = useRadio((s) => s.duckOnType);

@@ -332,7 +332,7 @@ DEFAULT_EN_SETTINGS = {
     "auto_speak": False,
     "asr": True,
     "self_score": True,
-    "current_set": "top-3000",
+    "current_set": "top-1000",
     "daily_goal": 30,
     "new_per_day": 20,
     "mission_len": 10,

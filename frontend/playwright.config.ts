@@ -2,8 +2,11 @@ import { defineConfig, devices } from "@playwright/test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const FRONT = "http://127.0.0.1:5173";
-const API = "http://127.0.0.1:8000";
+/** Порты e2e можно сдвинуть, если 5173/8000 заняты локальным стеком. */
+const FRONT_PORT = Number(process.env.E2E_FRONT_PORT || 5173);
+const API_PORT = Number(process.env.E2E_API_PORT || 8000);
+const FRONT = `http://127.0.0.1:${FRONT_PORT}`;
+const API = `http://127.0.0.1:${API_PORT}`;
 const root = path.dirname(fileURLToPath(import.meta.url));
 const backend = path.resolve(root, "../backend");
 const py =
@@ -28,7 +31,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: `${wipeE2eDb} && "${py}" -m uvicorn app.main:app --host 127.0.0.1 --port 8000`,
+      command: `${wipeE2eDb} && "${py}" -m uvicorn app.main:app --host 127.0.0.1 --port ${API_PORT}`,
       cwd: backend,
       url: `${API}/api/health`,
       reuseExistingServer: !process.env.CI,
@@ -37,11 +40,13 @@ export default defineConfig({
         ...process.env,
         TRANSLATE_OFFLINE: "1",
         DATABASE_URL: "sqlite:///./star_typing_web_e2e.db",
+        VITE_API_TARGET: API,
       },
     },
     {
-      command: "npm run dev -- --host 127.0.0.1 --port 5173",
+      command: `npm run dev -- --host 127.0.0.1 --port ${FRONT_PORT}`,
       url: FRONT,
+      env: { ...process.env, VITE_API_TARGET: API },
       reuseExistingServer: !process.env.CI,
       timeout: 90_000,
     },
