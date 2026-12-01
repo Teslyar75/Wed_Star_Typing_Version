@@ -16,7 +16,8 @@ test("advanced grammar: C1/C2 split, rules and exact choice check", async ({ pag
   await page.locator('[data-gram-source="advanced"]').click();
   await expect(page.locator('[data-gram-lesson="adv001"]')).toBeVisible();
   await expect(page.locator(".gram-exercise").first()).toBeVisible();
-  await expect(page.locator("[data-gram-lesson]")).toHaveCount(10);
+  // C1 has 50 lessons: adv001-adv010, adv021-adv050, adv091-adv100
+  await expect(page.locator("[data-gram-lesson]")).toHaveCount(50);
   await expect(page.locator('[data-gram-lesson="adv011"]')).toHaveCount(0);
 
   await page.locator("[data-gram-rule]").click();
@@ -36,5 +37,6 @@ test("advanced grammar: C1/C2 split, rules and exact choice check", async ({ pag
   await page.locator('[data-gram-level="C2"]').click();
   await expect(page.locator('[data-gram-lesson="adv011"]')).toBeVisible();
   await expect(page.locator('[data-gram-lesson="adv001"]')).toHaveCount(0);
-  await expect(page.locator("[data-gram-lesson]")).toHaveCount(10);
+  // C2 has 50 lessons: adv011-adv020, adv051-adv090
+  await expect(page.locator("[data-gram-lesson]")).toHaveCount(50);
 });
