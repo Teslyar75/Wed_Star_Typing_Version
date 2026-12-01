@@ -1,0 +1,254 @@
+/** Обзор ИНОСТРАННЫХ ЯЗЫКОВ — сетка карточек DE/FR/ES/IT. */
+import { useEffect, useState } from "react";
+import { t } from "../i18n";
+import type { LanguagePlugin, LanguageProfile, LanguageProgress } from "./types";
+
+type Props =
+  | {
+      plugins: LanguagePlugin[];
+      onSelectLanguage: (lang: "de" | "fr" | "es" | "it") => void;
+      onScanWord: (word: string) => void;
+    }
+  | {
+      plugin: LanguageProfile;
+      progress: LanguageProgress;
+      settings: LanguageProgress["settings"] | null;
+      whCount: number;
+      onStartLesson: () => void;
+      onQuickMission: () => void;
+      onOpenSet: (setId: string) => void;
+      onScanWord: (word: string) => void;
+      onBack: () => void;
+    };
+
+function isGridMode(props: Props): props is { plugins: LanguagePlugin[]; onSelectLanguage: (lang: "de" | "fr" | "es" | "it") => void; onScanWord: (word: string) => void } {
+  return "plugins" in props;
+}
+
+function AccRingMini({ pct, sub }: { pct: number; sub: string }) {
+  const r = 46;
+  const circ = 2 * Math.PI * r;
+  const frac = Math.max(0, Math.min(1, pct / 100));
+  const col = pct >= 100 ? "var(--st-ok)" : pct >= 50 ? "var(--st-accent)" : "var(--st-cyan)";
+  return (
+    <div className="en-ring">
+      <div className="en-ring-title">{t("daily_goal")}</div>
+      <svg viewBox="0 0 120 120" className="en-ring-svg" aria-hidden>
+        <circle cx="60" cy="60" r={r} fill="none" stroke="color-mix(in srgb, var(--st-cyan) 25%, #061018)" strokeWidth="9" />
+        <circle
+          cx="60"
+          cy="60"
+          r={r}
+          fill="none"
+          stroke={col}
+          strokeWidth="5"
+          strokeDasharray={`${frac * circ} ${circ}`}
+          transform="rotate(-90 60 60)"
+        />
+        <text x="60" y="56" textAnchor="middle" className="en-ring-pct">
+          {pct.toFixed(1)}%
+        </text>
+        <text x="60" y="74" textAnchor="middle" className="en-ring-sub">
+          {sub}
+        </text>
+      </svg>
+    </div>
+  );
+}
+
+export default function LanguagesOverview(props: Props) {
+  const [wod, setWod] = useState<{ word: string; translation: string; example: string; rank: number; pos: string } | null>(null);
+
+  if (isGridMode(props)) {
+    // Режим: выбор языка (сетка 4 карточки)
+    return (
+      <div className="lang-overview-grid">
+        <div className="lang-left-col">
+          <aside className="inst-panel lang-today tone-amber">
+            <h3>{t("lang_course_today")}</h3>
+            <div className="lang-today-body">
+              <p className="muted">{t("lang_select_hint")}</p>
+            </div>
+          </aside>
+
+          <section className="lang-sectors-wrap">
+            <h3 className="lang-sec-title">{t("languages")}</h3>
+            <div className="lang-groups">
+              {props.plugins.map((plugin) => (
+                <button
+                  key={plugin.code}
+                  type="button"
+                  className="lang-sector tone-ready"
+                  onClick={() => props.onSelectLanguage(plugin.code)}
+                >
+                  <div className="lang-sector-flag">{plugin.flag_emoji}</div>
+                  <div className="lang-sector-code">{plugin.code.toUpperCase()}</div>
+                  <div className="lang-sector-name">{plugin.name_target}</div>
+                  <div className="lang-sector-sub">{plugin.name_native}</div>
+                </button>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        <div className="lang-right-col">
+          <aside className="inst-panel lang-info">
+            <h3>{t("lang_info")}</h3>
+            <p className="muted">{t("lang_select_prompt")}</p>
+          </aside>
+        </div>
+      </div>
+    );
+  }
+
+  // Режим: обзор конкретного языка (после выбора)
+  const { plugin, progress, settings, whCount, onStartLesson, onQuickMission, onOpenSet, onScanWord, onBack } = props;
+  const goal = settings?.daily_goal ?? 30;
+  const xpToday = progress.xp.by_day?.[new Date().toISOString().split("T")[0]] ?? 0;
+  const pct = goal > 0 ? Math.min(100, (100 * xpToday) / goal) : 0;
+
+  // Загрузка "слова дня"
+  useEffect(() => {
+    void (async () => {
+      try {
+        const r = await fetch(`/api/languages/${plugin.code}/word-of-day`, { credentials: "include" });
+        if (r.ok) setWod(await r.json());
+      } catch {
+        /* ignore */
+      }
+    })();
+  }, [plugin.code]);
+
+  const speak = (word: string) => {
+    if (word) {
+      fetch(`/api/tts?text=${encodeURIComponent(word)}&lang=${plugin.code}`, { credentials: "include" });
+    }
+  };
+
+  return (
+    <div className="lang-overview-grid" data-lang-overview={plugin.code}>
+      <div className="lang-left-col">
+        <button type="button" className="hud-btn muted lang-back-btn" onClick={onBack}>
+          ← {t("languages")}
+        </button>
+
+        <aside className="inst-panel lang-today tone-amber">
+          <h3>{t("lang_course_today")}</h3>
+          <div className="lang-today-body">
+            <AccRingMini pct={pct} sub={`${xpToday} / ${goal} XP`} />
+            <ul className="tele-list lang-today-stats">
+              <li className="tele-time">
+                <span className="lab">{t("to_review")}</span>
+                <strong>{Object.values(progress.cards || {}).filter((c) => c.due <= Date.now()).length}</strong>
+              </li>
+              <li className="tele-ok">
+                <span className="lab">{t("new_available")}</span>
+                <strong>{settings?.new_per_day ?? 20}</strong>
+              </li>
+            </ul>
+            <div className="lang-today-acts">
+              <button type="button" className="hud-btn amber" onClick={onStartLesson}>
+                ▶ {t("start_lesson")}
+              </button>
+              <button type="button" className="hud-btn" onClick={onQuickMission}>
+                {t("quick_mission")}
+              </button>
+              <p className="muted lang-today-hint">{t("course_hint")}</p>
+            </div>
+          </div>
+        </aside>
+
+        <section className="lang-sectors-wrap">
+          <h3 className="lang-sec-title">{t("sectors_sets")}</h3>
+          <div className="lang-sectors">
+            {plugin.sections.includes("frequency") && plugin.freq_sets?.map((s: any) => (
+              <button
+                key={s.id}
+                type="button"
+                className={`lang-sector tone-${s.known >= s.total ? "done" : s.known > 0 ? "ready" : "idle"}`}
+                onClick={() => onOpenSet(s.id)}
+              >
+                <div className="lang-sector-top">
+                  <span className="lang-sector-code">{s.short_code || s.id.toUpperCase()}</span>
+                  <span className="lang-sector-sub">{s.name_target}</span>
+                </div>
+                <div className="lang-sector-name">{s.name_en || s.name_target}</div>
+                <div className="lang-sector-meta muted">
+                  {s.total > 0 ? `${t("know").replace("{0}", String(s.known)).replace("{1}", String(s.total))}` : t("set_thematic")}
+                </div>
+              </button>
+            ))}
+            {plugin.sections.includes("cefr") && (
+              <button
+                type="button"
+                className="lang-sector tone-ready"
+                onClick={() => onOpenSet("cefr")}
+              >
+                <div className="lang-sector-top">
+                  <span className="lang-sector-code">CEFR</span>
+                  <span className="lang-sector-sub">{t("cefr_levels")}</span>
+                </div>
+                <div className="lang-sector-name">{t("cefr_title")}</div>
+                <div className="lang-sector-meta muted">{t("cefr_preparing")}</div>
+              </button>
+            )}
+          </div>
+        </section>
+
+        <p className="muted lang-sec-note">{t("sectors_note")}</p>
+      </div>
+
+      <div className="lang-right-col">
+        <aside className="inst-panel lang-telemetry">
+          <h3>{t("pilot_telemetry")}</h3>
+          <div className="lang-lvl-row">
+            <strong className="lang-lvl">{Math.floor((progress.xp.total || 0) / 300) + 1}</strong>
+            <div className="lang-lvl-meta">
+              <span className="lab">
+                {t("level_meta")
+                  .replace("{0}", String(progress.xp.total || 0))
+                  .replace("{1}", String(Math.floor((progress.xp.total || 0) / 300) + 2))
+                  .replace("{2}", String(Math.max(0, ((Math.floor((progress.xp.total || 0) / 300) + 1) * 300) - (progress.xp.total || 0))))}
+              </span>
+              <div className="lang-lvl-bar">
+                <div style={{ width: `${Math.min(100, ((progress.xp.total || 0) % 300) / 3) }%` }} />
+              </div>
+            </div>
+          </div>
+          <div className="lang-learned-block">
+            <div className="lab">{t("learned_words")}</div>
+            <div className="lang-lvl-bar green">
+              <div style={{ width: `${Math.min(100, ((Object.keys(progress.words || {}).length) / Math.max(1, plugin.counts.vocab || 1000)) * 100)}%` }} />
+            </div>
+            <span className="muted">
+              {Object.keys(progress.words || {}).length} / {plugin.counts.vocab || "—"}
+            </span>
+          </div>
+        </aside>
+
+        <aside className="inst-panel lang-wod">
+          <h3>{t("word_of_day")}</h3>
+          {wod ? (
+            <>
+              <div className="lang-wod-meta muted">
+                #{wod.rank} · {wod.pos}
+              </div>
+              <div className="lang-wod-word-row">
+                <strong className="lang-wod-word">{wod.word}</strong>
+                <button type="button" className="hud-btn" onClick={() => speak(wod.word)}>
+                  {t("voice")}
+                </button>
+              </div>
+              <p className="lang-wod-def">{wod.translation || wod.example || "—"}</p>
+              <button type="button" className="hud-btn" onClick={() => onScanWord(wod.word)}>
+                {t("scan")}
+              </button>
+            </>
+          ) : (
+            <p className="muted">…</p>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}

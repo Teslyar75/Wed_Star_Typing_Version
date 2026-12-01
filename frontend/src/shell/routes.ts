@@ -20,6 +20,7 @@ const ZONE_SEG: Record<ZoneId, PathSeg> = {
   orion: { slug: "orion", labelKey: "orion_zone", tab: "orion" },
   lab: { slug: "lab", labelKey: "lab", tab: "lab" },
   settings: { slug: "settings", labelKey: "settings", tab: "settings" },
+  languages: { slug: "languages", labelKey: "languages", tab: "languages" },
 };
 
 const BRIDGE_LEAF: Partial<Record<Tab, PathSeg>> = {
@@ -72,6 +73,20 @@ export const SR_PAGES = [
 export const SR_MODALS = ["gutenberg", "bilingual", "pdf", "paste", "rename"] as const;
 
 export const LOUNGE_PAGES = ["lobby", "tetris", "snake", "breakout"] as const;
+
+export const LANGUAGES_PAGES = [
+  "overview",
+  "sets",
+  "practice",
+  "reading",
+  "review",
+  "warehouse",
+  "book",
+  "log",
+  "settings",
+  "grammar",
+  "scanner",
+] as const;
 
 export const RADIO_PAGES = ["air", "rx"] as const;
 

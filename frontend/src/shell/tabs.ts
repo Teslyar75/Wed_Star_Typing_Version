@@ -12,4 +12,5 @@ export type Tab =
   | "docs"
   | "orion"
   | "lab"
-  | "settings";
+  | "settings"
+  | "languages";

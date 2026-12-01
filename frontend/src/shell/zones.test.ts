@@ -15,8 +15,9 @@ describe("S1 zone contract", () => {
       "orion",
       "lab",
       "settings",
+      "languages",
     ]);
-    expect(ZONE_ORDER).toHaveLength(10);
+    expect(ZONE_ORDER).toHaveLength(11);
     expect(ZONE_ORDER.indexOf("comm")).toBeGreaterThan(ZONE_ORDER.indexOf("radio"));
     expect(ZONE_ORDER.indexOf("docs")).toBeLessThan(ZONE_ORDER.indexOf("orion"));
     expect(ZONE_ORDER.indexOf("lab")).toBe(ZONE_ORDER.indexOf("settings") - 1);

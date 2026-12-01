@@ -11,7 +11,8 @@ export type ZoneId =
   | "docs"
   | "orion"
   | "lab"
-  | "settings";
+  | "settings"
+  | "languages";
 
 /** Следующие этапы — не в шапке, не в хоткеях. */
 export const DEFERRED_ZONES = [] as const;
@@ -31,6 +32,7 @@ export const ZONE_ORDER: ZoneId[] = [
   "orion",
   "lab",
   "settings",
+  "languages",
 ];
 
 /** Постоянные хоткеи вне счёта 1…9 — как stamina/nav.FIXED_HOTKEYS. */
@@ -57,6 +59,7 @@ export function zoneOf(tab: Tab): ZoneId {
   ) {
     return "bridge";
   }
+  if (tab === "languages") return "languages";
   return tab;
 }
 
@@ -66,5 +69,6 @@ export function isBridgeZone(tab: Tab): boolean {
 
 /** Клик по зоне в шапке: Мостик всегда «домой» на полёт. */
 export function homeTabForZone(zone: ZoneId): Tab {
+  if (zone === "languages") return "languages" as Tab;
   return zone;
 }
