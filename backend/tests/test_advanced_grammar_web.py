@@ -43,19 +43,19 @@ def _answer_for(ex: dict) -> str:
     return str(a)
 
 
-def test_advanced_index_has_twenty_units_and_two_levels() -> None:
+def test_advanced_index_has_one_hundred_units_and_two_levels() -> None:
     res = client.get("/api/english/grammar/index?source=advanced")
     assert res.status_code == 200, res.text
     body = res.json()
     rows = body["lessons"]
-    assert body["total"] == len(rows) == 20
-    assert [row["id"] for row in rows] == [f"adv{i:03d}" for i in range(1, 21)]
+    assert body["total"] == len(rows) == 100
+    assert [row["id"] for row in rows] == [f"adv{i:03d}" for i in range(1, 101)]
     assert body["levels"] == ["C1", "C2"]
-    assert sum(row["level"] == "C1" for row in rows) == 10
-    assert sum(row["level"] == "C2" for row in rows) == 10
+    assert sum(row["level"] == "C1" for row in rows) == 50
+    assert sum(row["level"] == "C2" for row in rows) == 50
     # Видимый номер идёт с начала каждого уровня, а не по ключу advNNN.
-    assert [row["number"] for row in rows if row["level"] == "C1"] == list(range(1, 11))
-    assert [row["number"] for row in rows if row["level"] == "C2"] == list(range(1, 11))
+    assert [row["number"] for row in rows if row["level"] == "C1"] == list(range(1, 51))
+    assert [row["number"] for row in rows if row["level"] == "C2"] == list(range(1, 51))
     assert all("theory" not in row and "exercises" not in row for row in rows)
     assert all(row["source"] == "advanced" for row in rows)
 

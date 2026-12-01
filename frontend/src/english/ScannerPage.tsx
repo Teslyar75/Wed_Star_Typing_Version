@@ -400,12 +400,12 @@ export default function ScannerPage({
       <header className="en-sm-strip en-sc-strip">
         <div className="en-sm-strip-bar" aria-hidden />
         <div className="en-sm-strip-main">
-          <h2 className="en-sm-title">
+          <h2 className="en-sc-title">
             {t("en_scan_object")}
             {word ? ` · ${word.word.toUpperCase()}` : ""}
           </h2>
           {word && (
-            <p className="en-sm-hint">
+            <p className="en-sc-hint">
               {t("en_scan_meta")
                 .replace("{0}", currentSet)
                 .replace("{1}", String(word.rank || "—"))}
