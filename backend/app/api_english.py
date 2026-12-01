@@ -1308,6 +1308,103 @@ def lookup_word(
     return serialize_word(w, card)
 
 
+class ScanResponse(BaseModel):
+    word: WordOut
+    neighbors: list[str] = []
+    lists: list[dict] = []
+
+
+@router.get("/scan", response_model=ScanResponse)
+def scan_word(
+    q: str = Query(..., min_length=1),
+    set: str = "",
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> ScanResponse:
+    """ScannerPage compact parity: word + neighbors + user lists."""
+    from app.english_vocab import THEMATIC_SETS
+
+    _ensure_seeded_for(db, 500)
+    needle = q.strip().lower()
+    want_dev = (set in THEMATIC_SETS) or needle.startswith("dev:") or needle.startswith("dev-")
+    w = None
+    if needle:
+        w = db.query(VocabWord).filter(VocabWord.slug == needle).first()
+        if w is not None and not want_dev and str(w.slug or "").startswith("dev:"):
+            w = None
+    if w is None and want_dev:
+        slug = needle if needle.startswith("dev:") else f"dev:{needle}"
+        w = db.query(VocabWord).filter(VocabWord.slug == slug).first()
+    if w is None:
+        qn = db.query(VocabWord).filter(func.lower(VocabWord.word) == needle)
+        if not want_dev:
+            qn = qn.filter(~VocabWord.slug.like("dev:%"))
+        w = qn.order_by(VocabWord.rank.asc()).first()
+    packed = None if want_dev else packs.find_cefr_word(needle)
+    if w is None and packed:
+        w = _ensure_vocab_from_pack(db, packed)
+        if w is not None and str(w.slug or "").startswith("dev:"):
+            pid = pilot.id if pilot else 0
+            card = db.query(CardProgress).filter_by(pilot_id=pid, word_id=w.id).first()
+            base = serialize_word(w, card)
+            sents = packed.get("sentences") or []
+            ex = ""
+            if sents and isinstance(sents[0], dict):
+                ex = str(sents[0].get("en") or "")
+            word_out = base.model_copy(update={
+                "word": packed.get("word") or base.word,
+                "translation": packed.get("ru") or base.translation,
+                "definition": packed.get("definition") or "",
+                "ipa": packed.get("ipa") or "",
+                "pos": packed.get("pos") or base.pos,
+                "example": ex,
+                "example_ru": (sents[0].get("ru") if sents and isinstance(sents[0], dict) else "") or "",
+                "sentences": sents,
+                "slug": packed.get("slug") or needle,
+                "rank": int(packed.get("cefr_order") or 0) + 1,
+                "difficulty": packed.get("difficulty") or base.difficulty,
+            })
+            neighbors = []
+            lists = []
+            if pilot:
+                lists = db.query(EnglishList.id, EnglishList.name).filter_by(pilot_id=pilot.id).all()
+                lists = [{"id": l.id, "name": l.name} for l in lists]
+            return ScanResponse(word=word_out, neighbors=neighbors, lists=lists)
+    if w is None:
+        pref = db.query(VocabWord).filter(VocabWord.word.ilike(f"{needle}%"))
+        if not want_dev:
+            pref = pref.filter(~VocabWord.slug.like("dev:%"))
+        w = pref.order_by(VocabWord.rank.asc()).first()
+    if w is None:
+        raise HTTPException(404, "word not found")
+
+    pid = pilot.id if pilot else 0
+    card = db.query(CardProgress).filter_by(pilot_id=pid, word_id=w.id).first()
+    word_out = serialize_word(w, card)
+
+    # Neighbors: previous/next word in the same set (by rank)
+    neighbors = []
+    if set and set in THEMATIC_SETS:
+        set_words = db.query(VocabWord.word).filter(VocabWord.slug.like("dev:%")).order_by(VocabWord.rank).all()
+        words_list = [sw.word for sw in set_words]
+        try:
+            idx = words_list.index(w.word)
+            if idx > 0:
+                neighbors.append(words_list[idx - 1])
+            if idx < len(words_list) - 1:
+                neighbors.append(words_list[idx + 1])
+        except ValueError:
+            pass
+
+    # User lists for "add to list" dropdown
+    lists = []
+    if pilot:
+        lists = db.query(EnglishList.id, EnglishList.name).filter_by(pilot_id=pilot.id).all()
+        lists = [{"id": l.id, "name": l.name} for l in lists]
+
+    return ScanResponse(word=word_out, neighbors=neighbors, lists=lists)
+
+
 @router.get("/words/{word_id}", response_model=WordOut)
 def get_word(
     word_id: int,
