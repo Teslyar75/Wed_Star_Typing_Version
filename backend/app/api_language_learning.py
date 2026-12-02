@@ -9,40 +9,31 @@ from __future__ import annotations
 
 import unicodedata
 import zlib
-from datetime import datetime
 from functools import lru_cache
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import Boolean, DateTime, Integer, String, UniqueConstraint, func
-from sqlalchemy.orm import Mapped, Session, mapped_column
+from sqlalchemy.orm import Session
 
 from app.api_languages import _ensure_repo_path
 from app.auth_deps import get_current_pilot, get_optional_pilot
-from app.db import Base, get_db
+from app.config import settings
+from app.db import get_db
+from app.language_progress import (
+    DEFAULT_SETTINGS,
+    LanguageWordProgress,  # noqa: F401  (регистрация модели на Base)
+    known_slugs,
+    load_progress,
+)
 from app.pilots import Pilot
 from app import course_progress as course
 
 router = APIRouter(prefix="/api/languages/{code}", tags=["language-learning"])
 
-
-class LanguageWordProgress(Base):
-    """Отметки «знаю» по словам языков плагинов — один аккаунт на все устройства."""
-
-    __tablename__ = "language_word_progress"
-    __table_args__ = (
-        UniqueConstraint("pilot_id", "language", "slug", name="uq_lang_word_pilot"),
-    )
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    pilot_id: Mapped[int] = mapped_column(Integer, index=True, nullable=False)
-    language: Mapped[str] = mapped_column(String(8), nullable=False)
-    slug: Mapped[str] = mapped_column(String(256), nullable=False)
-    known: Mapped[bool] = mapped_column(Boolean, default=False)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
-    )
+#: Языки, которые умеет веб-раздел «Иностранные языки». Новый плагин на десктопе
+#: появляется здесь добавлением кода: иначе неизвестный код — честный 404.
+LEARNABLE_CODES = ("de", "fr", "es", "it")
 
 
 class KnownIn(BaseModel):
@@ -72,9 +63,26 @@ def _plugin(code: str):
 
 
 def _require_plugin(code: str):
+    """Плагин языка: 404 — такого языка нет, 503 — движка нет рядом с сервером."""
+    if code.lower() not in LEARNABLE_CODES:
+        raise HTTPException(404, "unknown learning language")
+    if not settings.stamina_available():
+        raise HTTPException(
+            503,
+            detail={
+                "code": "engine_unavailable",
+                "message": "Движок языков (stamina) не найден рядом с веб-сервером.",
+            },
+        )
     plugin = _plugin(code)
     if plugin is None:
-        raise HTTPException(404, "unknown learning language")
+        raise HTTPException(
+            503,
+            detail={
+                "code": "language_plugin_unavailable",
+                "message": f"Плагин языка {code} не загрузился.",
+            },
+        )
     return plugin
 
 
@@ -86,6 +94,16 @@ def _vocab(code: str):
 @lru_cache(maxsize=8)
 def _engine(code: str):
     return _require_plugin(code).get_grammar_engine()
+
+
+def _engine_or_none(code: str):
+    """Движок для справки о разделах: его отсутствие не должно ронять профиль."""
+    try:
+        return _engine(code)
+    except HTTPException:
+        return None
+    except Exception:
+        return None
 
 
 def _sections(plugin) -> list[str]:
@@ -100,7 +118,7 @@ def _sections(plugin) -> list[str]:
         if getattr(plugin, "freq_sets", None):
             sections.append("frequency")
         sections.append("reading")
-    engine = _engine(plugin.code)
+    engine = _engine_or_none(plugin.code)
     if engine and hasattr(engine, "levels") and engine.levels():
         sections.append("grammar")
     if engine and hasattr(engine, "tables") and engine.tables():
@@ -112,14 +130,7 @@ def _sections(plugin) -> list[str]:
 
 
 def _known_slugs(db: Session, code: str, pilot_id: int) -> set[str]:
-    if not pilot_id:
-        return set()
-    rows = (
-        db.query(LanguageWordProgress.slug)
-        .filter(LanguageWordProgress.pilot_id == pilot_id, LanguageWordProgress.language == code)
-        .all()
-    )
-    return {r[0] for r in rows}
+    return known_slugs(db, pilot_id, code)
 
 
 def _word_id(slug: str) -> int:
@@ -439,17 +450,101 @@ def language_known(
     slug = body.slug.strip()
     if not slug:
         raise HTTPException(400, "empty slug")
-    row = (
-        db.query(LanguageWordProgress)
-        .filter_by(pilot_id=pilot.id, language=code, slug=slug)
-        .first()
-    )
-    if row is None:
-        row = LanguageWordProgress(pilot_id=pilot.id, language=code, slug=slug)
-        db.add(row)
-    row.known = bool(body.known)
-    db.commit()
-    return {"ok": True, "known": row.known, "wh_state": "known" if row.known else ""}
+    progress = load_progress(db, pilot.id, code)
+    progress.set_known(slug, bool(body.known))
+    xp = int(progress.data["xp"].get("total", 0) or 0)
+    return {
+        "ok": True,
+        "known": progress.is_known(slug),
+        "wh_state": "known" if progress.is_known(slug) else "",
+        "xp": xp,
+    }
+
+
+class PracticeIn(BaseModel):
+    source: str = "set"
+    set_id: str | None = None
+    length: int = 10
+    slugs: list[str] | None = None
+
+
+class PracticeAnswerIn(BaseModel):
+    slug: str
+    ok: bool = False
+    mode: str = "choice"
+
+
+def _mission_out(mission) -> dict[str, Any]:
+    """Миссия MissionGenerator → карта, которую ждёт фронтенд (choice/fill)."""
+    expected = mission.expected
+    expected_list = [expected] if isinstance(expected, str) else list(expected or [])
+    return {
+        "slug": mission.slug,
+        "mode": mission.mode,
+        "type": "choice" if mission.mode == "choice" else "fill",
+        "prompt": mission.prompt,
+        "options": list(mission.options or []),
+        "answer": expected_list,
+        "why": "",
+        "word": (mission.word.lemma if mission.word else "") or "",
+    }
+
+
+@router.post("/practice")
+def language_practice(
+    code: str,
+    body: PracticeIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot = Depends(get_current_pilot),
+) -> dict[str, Any]:
+    """Миссии практики: источник (set | due | mistakes) → сессия через MissionGenerator."""
+    plugin = _require_plugin(code)
+    progress = load_progress(db, pilot.id, code)
+    vocab = _vocab(code)
+
+    source = body.source if body.source in ("set", "due", "mistakes") else "set"
+    slugs: list[str] = []
+    if source == "set":
+        if not body.set_id:
+            raise HTTPException(422, "set_id is required for source=set")
+        chosen = next((f for f in plugin.freq_sets if f.id == body.set_id), None)
+        if chosen is None:
+            raise HTTPException(404, "set not found")
+        slugs = list(vocab.get_slugs_by_freq_band(body.set_id)[: chosen.size])
+    elif source == "due":
+        slugs = progress.get_due_cards(list(progress.data.get("cards") or {}), 200)
+    elif source == "mistakes":
+        slugs = list(progress.mistakes(7))
+
+    missions: list[dict[str, Any]] = []
+    if slugs:
+        from stamina.languages.core import MissionGenerator
+
+        generator = MissionGenerator(vocab, progress, progress.settings)
+        built = generator.generate_session(slugs, new_limit=body.length, review_limit=body.length)
+        missions = [ _mission_out(m) for m in built[: body.length] ]
+        if not missions:
+            built = generator.cards_session(slugs, body.length)
+            missions = [ _mission_out(m) for m in built[: body.length] ]
+
+    return {"missions": missions, "source": source, "slugs": slugs, "total": len(missions)}
+
+
+@router.post("/practice/answer")
+def language_practice_answer(
+    code: str,
+    body: PracticeAnswerIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot = Depends(get_current_pilot),
+) -> dict[str, Any]:
+    """Отметить попытку практики: true — правильный ответ (XP), false — ошибка (шлейф)."""
+    _require_plugin(code)
+    progress = load_progress(db, pilot.id, code)
+    slug = body.slug.strip()
+    if not slug:
+        raise HTTPException(400, "empty slug")
+    progress.record_attempt(slug, bool(body.ok), body.mode)
+    return {"ok": True, "slug": slug, "correct": bool(body.ok)}
 
 
 # --- Грамматика плагина ----------------------------------------------------
@@ -656,4 +751,217 @@ def grammar_check(
         "feedback": "" if correct else (str(drill.get("why") or "") or verdict.feedback or ""),
         "correct_answer": expected_strings[0] if expected_strings else verdict.correct_answer,
         "answers": expected_strings,
+    }
+
+
+# --- Прогресс и настройки ----------------------------------------------------
+
+@router.get("/progress")
+def language_progress(
+    code: str,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict[str, Any]:
+    """Прогресс языка в форме, которую ждёт фронтенд (xp/cards/words/settings)."""
+    _require_plugin(code)
+    return load_progress(db, pilot.id if pilot else 0, code).to_json()
+
+
+class SettingsIn(BaseModel):
+    settings: dict[str, Any]
+
+
+def _coerce_setting(key: str, value: Any, default: Any) -> Any:
+    """Тип настройки берём с эталона: bool → bool, число → int, строка → str."""
+    if isinstance(default, bool):
+        return bool(value)
+    if isinstance(default, int):
+        try:
+            return max(0, int(value))
+        except (TypeError, ValueError):
+            return default
+    return str(value)
+
+
+@router.post("/settings")
+def language_settings(
+    code: str,
+    body: SettingsIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot = Depends(get_current_pilot),
+) -> dict[str, Any]:
+    """Сохранить настройки языка: только известные ключи, тип — как на десктопе."""
+    _require_plugin(code)
+    progress = load_progress(db, pilot.id, code)
+    for key, value in (body.settings or {}).items():
+        if key in DEFAULT_SETTINGS:
+            progress.data["settings"][key] = _coerce_setting(
+                key, value, DEFAULT_SETTINGS[key]
+            )
+    progress.save()
+    return {"settings": dict(progress.settings)}
+
+
+# --- Чтение вслух (Reading) --------------------------------------------------
+
+def _reading_progress(db: Session, code: str, pilot_id: int):
+    return load_progress(db, pilot_id, code)
+
+
+def _sentence_done(done_keys: set[str], index: int) -> bool:
+    """Пара слотов предложения (b{si}0 и b{si}1) — как в английском складе."""
+    return f"b{index}0" in done_keys and f"b{index}1" in done_keys
+
+
+@router.get("/reading/queue")
+def reading_queue(
+    code: str,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict[str, Any]:
+    """Очередь карточек для чтения: знакомые слова с фразами + первая порция A1."""
+    plugin = _require_plugin(code)
+    vocab = _vocab(code)
+    progress = _reading_progress(db, code, pilot.id if pilot else 0)
+
+    from stamina.languages.core import reading as reading_core
+
+    slugs = reading_core.card_slugs(progress, vocab, plugin)
+    slugs = reading_core.queue(progress, slugs)
+
+    items = []
+    for i, slug in enumerate(slugs):
+        word = vocab.get_word(slug)
+        if not word:
+            continue
+        sents = reading_core.sentences(word)
+        if not sents:
+            continue
+        counts = reading_core.counts(progress, slug, len(sents))
+        mark = "✓" if counts.get("filled", 0) >= counts.get("goal", 0) else "·"
+        items.append(
+            {
+                "index": i,
+                "slug": slug,
+                "word": word.lemma,
+                "pos": word.pos or "",
+                "rank": word.frequency_rank or 0,
+                "sentences_total": len(sents),
+                "quality_filled": counts.get("filled", 0),
+                "quality_goal": counts.get("goal", 0),
+                "mark": mark,
+            }
+        )
+    return {"items": items, "total": len(items)}
+
+
+@router.get("/reading/sentences/{slug}")
+def reading_sentences(
+    code: str,
+    slug: str,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict[str, Any]:
+    """Фразы карточки для чтения: какая уже зачтена и какая следующая незакрытая."""
+    _require_plugin(code)
+    vocab = _vocab(code)
+    word = vocab.get_word(slug)
+    if not word:
+        raise HTTPException(404, "word not found")
+
+    from stamina.languages.core import reading as reading_core
+    from stamina.languages.core.sqlite_vocab import gloss_lang, glosses
+
+    sents = reading_core.sentences(word)
+    progress = _reading_progress(db, code, pilot.id if pilot else 0)
+    counts = reading_core.counts(progress, slug, len(sents))
+    done_keys = set(counts.get("done_keys") or ())
+
+    items = []
+    next_unread = 0
+    for i, sent in enumerate(sents):
+        done = _sentence_done(done_keys, i)
+        if not done and next_unread == 0:
+            next_unread = i
+        items.append(
+            {
+                "index": i,
+                "text": sent.text or "",
+                "translation": sent.translation or "",
+                "quality_done": done,
+            }
+        )
+    return {
+        "slug": slug,
+        "word": word.lemma,
+        "pos": word.pos or "",
+        "rank": word.frequency_rank or 0,
+        "translation": ", ".join(glosses(word, gloss_lang(progress.settings))),
+        "sentences": items,
+        "quality_filled": counts.get("filled", 0),
+        "quality_goal": counts.get("goal", 0),
+        "next_unread_sentence": next_unread,
+    }
+
+
+class ReadingRecordIn(BaseModel):
+    slug: str
+    score: int = 0
+    sentence_index: int = 0
+    total_sentences: int = 0
+    self_rated: bool = False
+    # Распознанные варианты от браузера. Если пришли — балл считает движок
+    # десктопа (stamina.english.textutil.score_sentence), как в настольной версии.
+    alternatives: list[str] = []
+
+
+@router.post("/reading/record")
+def reading_record(
+    code: str,
+    body: ReadingRecordIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot = Depends(get_current_pilot),
+) -> dict[str, Any]:
+    """Засчитать слот чтения (группа B) — тем же правилом, что на десктопе."""
+    _require_plugin(code)
+    vocab = _vocab(code)
+    word = vocab.get_word(body.slug)
+    if not word:
+        raise HTTPException(404, "word not found")
+
+    from stamina.languages.core import reading as reading_core
+
+    sents = reading_core.sentences(word)
+    if not sents:
+        raise HTTPException(404, "no sentences for this word")
+    index = max(0, min(int(body.sentence_index), len(sents) - 1))
+    score = max(0, min(100, int(body.score or 0)))
+    progress = _reading_progress(db, code, pilot.id)
+    if body.alternatives:
+        score, _marks, _heard = reading_core.score_passage(
+            word,
+            sents[index],
+            body.alternatives,
+            strictness=str(progress.settings.get("speech_strictness") or "normal"),
+        )
+
+    res, key = reading_core.record(
+        progress,
+        body.slug,
+        score,
+        index,
+        len(sents),
+        self_rated=bool(body.self_rated),
+    )
+    counts = reading_core.counts(progress, body.slug, len(sents))
+    return {
+        "result": res,
+        "slot_key": key,
+        "score": score,
+        "quality_filled": counts.get("filled", 0),
+        "quality_goal": counts.get("goal", 0),
+        "next_unread_sentence": next(
+            (i for i in range(len(sents)) if not _sentence_done(set(counts.get("done_keys") or ()), i)),
+            0,
+        ),
     }

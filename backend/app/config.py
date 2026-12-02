@@ -55,17 +55,31 @@ class Settings(BaseSettings):
     upload_max_epub_uncompressed: int = 80 * 1024 * 1024
 
     def repo_root(self) -> Path:
-        """Корень с пакетом stamina (соседний клон My_Stamina) или этот репозиторий."""
+        """Корень с пакетом stamina (десктоп) или этот репозиторий.
+
+        Ищем по порядку: явный `STAMINA_REPO_ROOT`, каталог рядом с веб-клоном
+        (`D:\\Star_Typing` при `D:\\Star_Typing\\web_star_typing`), сам веб-клон
+        (если stamina вендорен внутрь), затем прежние имена соседних клонов.
+        Признак корня — пакет `stamina/languages/core`.
+        """
         if self.stamina_repo_root:
             return Path(self.stamina_repo_root)
         here = Path(__file__).resolve()
-        # backend/app → repo root (Wed_Star_Typing_Version)
+        # backend/app → корень веб-клона (Wed_Star_Typing_Version)
         web_root = here.parents[2]
-        # соседний монорепо при локальной разработке рядом
-        sibling = web_root.parent / "My_New_Stamina"
-        if (sibling / "stamina").is_dir():
-            return sibling
+        for candidate in (
+            web_root.parent,
+            web_root,
+            web_root.parent / "My_New_Stamina",
+            web_root.parent / "My_Stamina",
+        ):
+            if (candidate / "stamina" / "languages" / "core").is_dir():
+                return candidate
         return web_root
+
+    def stamina_available(self) -> bool:
+        """Есть ли рядом десктопный движок языков (иначе языковая зона — 503)."""
+        return (self.repo_root() / "stamina" / "languages" / "core").is_dir()
 
 
 settings = Settings()

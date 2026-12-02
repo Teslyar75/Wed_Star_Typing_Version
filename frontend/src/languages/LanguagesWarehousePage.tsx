@@ -12,14 +12,14 @@ type Props = {
   onBack: () => void;
 };
 
-export default function LanguagesWarehousePage({ lang, profile, progress, settings, onDuck, onOpenScanner, onBack }: Props) {
+export default function LanguagesWarehousePage({ onBack }: Props) {
   return (
     <div className="lang-warehouse" data-testid="lang-warehouse">
       <div className="lang-page-header">
         <button type="button" className="hud-btn" onClick={onBack}>
           ← {t("back")}
         </button>
-        <h2>{t("warehouse")}</h2>
+        <h2>{t("lang_warehouse")}</h2>
       </div>
       <div className="lang-coming-soon">
         <p>{t("warehouse_coming_soon")}</p>

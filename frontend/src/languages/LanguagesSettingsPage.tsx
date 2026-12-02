@@ -1,18 +1,19 @@
 /** Страница настроек языка. */
 import { useState } from "react";
 import { t } from "../i18n";
-import type { LanguageProfile, LanguageProgress, LanguageSettings } from "./types";
+import type { LanguageProfile, LanguageProgress } from "./types";
+import { postLanguageSettings } from "./api";
 
 type Props = {
   lang: "de" | "fr" | "es" | "it";
-  profile: LanguageProgress;
+  profile: LanguageProfile;
   progress: LanguageProgress;
   settings: LanguageProgress["settings"] | null;
   onChange: (settings: LanguageProgress["settings"]) => void;
   onBack: () => void;
 };
 
-export default function LanguagesSettingsPage({ lang, profile, progress, settings, onChange, onBack }: Props) {
+export default function LanguagesSettingsPage({ lang, settings, onChange, onBack }: Props) {
   const [dailyGoal, setDailyGoal] = useState(settings?.daily_goal || 30);
   const [newPerDay, setNewPerDay] = useState(settings?.new_per_day || 20);
   const [reviewsPerDay, setReviewsPerDay] = useState(settings?.reviews_per_day || 50);
@@ -26,20 +27,24 @@ export default function LanguagesSettingsPage({ lang, profile, progress, setting
         daily_goal: dailyGoal,
         new_per_day: newPerDay,
         reviews_per_day: reviewsPerDay,
-        session_len: settings?.session_len ?? 30,
-        rate: settings?.rate ?? 1.0,
-        speech_strictness: settings?.speech_strictness ?? "moderate",
-        gloss_lang: settings?.gloss_lang ?? "en",
+        session_len: settings?.session_len ?? 10,
+        rate: settings?.rate ?? 0,
+        speech_strictness: settings?.speech_strictness ?? "normal",
+        gloss_lang: settings?.gloss_lang ?? "ui",
         autoplay: autoplay,
         asr: settings?.asr ?? true,
-        self_assess: true,
+        self_assess: settings?.self_assess ?? true,
         reverse: settings?.reverse ?? false,
-        show_tr: settings?.show_tr ?? true,
+        show_tr: settings?.show_tr ?? false,
         xp_to_rank: settings?.xp_to_rank ?? true,
       };
-      onChange(newSettings);
-    } catch (e) {
-      console.error(e);
+      try {
+        const saved = await postLanguageSettings(lang, newSettings);
+        onChange(saved);
+      } catch (e) {
+        console.error(e);
+        onChange(newSettings);
+      }
     } finally {
       setSaving(false);
     }
@@ -51,7 +56,7 @@ export default function LanguagesSettingsPage({ lang, profile, progress, setting
         <button type="button" className="hud-btn" onClick={onBack}>
           ← {t("back")}
         </button>
-        <h2>{t("settings")}</h2>
+        <h2>{t("lang_settings")}</h2>
       </div>
 
       <div className="lang-settings-form">

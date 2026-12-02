@@ -62,6 +62,7 @@ const DocsPanel = lazy(() => import("./docs/DocsPanel"));
 const CommPanel = lazy(() => import("./comm/CommPanel"));
 const OrionPanel = lazy(() => import("./orion/OrionPanel"));
 const LabPanel = lazy(() => import("./lab/LabPanel"));
+const TerraformerPanel = lazy(() => import("./terraformer/TerraformerPanel"));
 
 function TabFallback() {
   return <p className="muted">…</p>;
@@ -553,7 +554,7 @@ export default function App() {
         <LazyTab when={tab === "english"}>
           <EnglishPanel />
         </LazyTab>
-        <LazyTab when={tab === "speed"}>
+        <LazyTab when={tab === "speedread"}>
           <SpeedReadPanel onOpenBridge={() => setTab("bridge")} />
         </LazyTab>
         <LazyTab when={tab === "lounge"}>
@@ -573,6 +574,9 @@ export default function App() {
         </LazyTab>
         <LazyTab when={tab === "lab"}>
           <LabPanel />
+        </LazyTab>
+        <LazyTab when={tab === "terraformer"}>
+          <TerraformerPanel />
         </LazyTab>
         <LazyTab when={tab === "settings"}>
           <SettingsHub

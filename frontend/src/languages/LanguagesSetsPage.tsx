@@ -2,8 +2,10 @@
 import { useEffect, useState } from "react";
 import { t } from "../i18n";
 import { speakText } from "../english/speak";
-import type { LanguageProfile, LanguageProgress, LanguageSetWordsResponse } from "./types";
+import type { LanguageProfile, LanguageProgress, LanguageSetSummary } from "./types";
 import { fetchLanguageSetWords, fetchLanguageCefrLevels, fetchLanguageCefrWords, postLanguageKnown } from "./api";
+
+type Tab = "freq" | "cefr";
 
 type Props = {
   lang: "de" | "fr" | "es" | "it";
@@ -15,11 +17,11 @@ type Props = {
   onDuck: (on: boolean) => void;
 };
 
-export default function LanguagesSetsPage({ lang, profile, progress, settings, onOpenScanner, onStartMission, onDuck }: Props) {
+export default function LanguagesSetsPage({ lang, profile, onOpenScanner }: Props) {
   const [activeTab, setActiveTab] = useState<Tab>("freq");
-  const [freqData, setFreqData] = useState<LanguageSetWordsResponse[]>([]);
+  const [freqData, setFreqData] = useState<LanguageSetSummary[]>([]);
   const [cefrData, setCefrData] = useState<{ total: number; levels: any[] } | null>(null);
-  const [selectedSet, setSelectedSet] = useState<LanguageSetWordsResponse | null>(null);
+  const [selectedSet, setSelectedSet] = useState<LanguageSetSummary | null>(null);
   const [words, setWords] = useState<any[]>([]);
   const [offset, setOffset] = useState(0);
   const [total, setTotal] = useState(0);
@@ -64,7 +66,6 @@ export default function LanguagesSetsPage({ lang, profile, progress, settings, o
       setWords(data.items);
       setTotal(data.total);
       setOffset(off);
-      setSelectedSet(data);
     } catch (e) {
       console.error(e);
     } finally {
@@ -156,7 +157,7 @@ export default function LanguagesSetsPage({ lang, profile, progress, settings, o
             <button
               key={set.id}
               type="button"
-              className={`lang-set-card ${selectedSet?.set_id === set.id ? "selected" : ""}`}
+              className={`lang-set-card ${selectedSet?.id === set.id ? "selected" : ""}`}
               onClick={() => {
                 setSelectedSet(set);
                 loadSetWords(set.id);
@@ -165,7 +166,7 @@ export default function LanguagesSetsPage({ lang, profile, progress, settings, o
               }}
             >
               <div className="lang-set-header">
-                <span className="lang-set-code">{set.short_code || set.id.toUpperCase()}</span>
+                <span className="lang-set-code">{set.id.toUpperCase()}</span>
                 <span className="lang-set-pct">{set.pct}%</span>
               </div>
               <div className="lang-set-title">{set.title}</div>
@@ -207,7 +208,7 @@ export default function LanguagesSetsPage({ lang, profile, progress, settings, o
           <div className="lang-words-header">
             <h3>
               {selectedSet ? selectedSet.title : `${t("cefr_level")} ${cefrLevel}`}
-              <span className="muted"> — {selectedSet ? `${selectedSet.known}/{selectedSet.total}` : `${cefrTotal} {t("words")}`}</span>
+              <span className="muted"> — {selectedSet ? `${selectedSet.known}/{selectedSet.total}` : `${cefrTotal} ${t("words")}`}</span>
             </h3>
             <div className="lang-words-search">
               <input
@@ -215,7 +216,7 @@ export default function LanguagesSetsPage({ lang, profile, progress, settings, o
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value);
-                  if (selectedSet) loadSetWords(selectedSet.set_id, e.target.value, 0);
+                  if (selectedSet) loadSetWords(selectedSet.id, e.target.value, 0);
                   else if (cefrLevel) loadCefrWords(cefrLevel, e.target.value, 0);
                 }}
                 placeholder={t("search_placeholder")}
@@ -237,7 +238,7 @@ export default function LanguagesSetsPage({ lang, profile, progress, settings, o
                   className="hud-btn"
                   disabled={selectedSet ? offset === 0 : cefrPage === 0}
                   onClick={() => {
-                    if (selectedSet) loadSetWords(selectedSet.set_id, search, Math.max(0, offset - PAGE_SIZE));
+                    if (selectedSet) loadSetWords(selectedSet.id, search, Math.max(0, offset - PAGE_SIZE));
                     else if (cefrLevel) loadCefrWords(cefrLevel, search, Math.max(0, cefrPage - 1));
                   }}
                 >
@@ -253,7 +254,7 @@ export default function LanguagesSetsPage({ lang, profile, progress, settings, o
                   className="hud-btn"
                   disabled={selectedSet ? offset + PAGE_SIZE >= total : cefrPage + 1 >= cefrPages}
                   onClick={() => {
-                    if (selectedSet) loadSetWords(selectedSet.set_id, search, offset + PAGE_SIZE);
+                    if (selectedSet) loadSetWords(selectedSet.id, search, offset + PAGE_SIZE);
                     else if (cefrLevel) loadCefrWords(cefrLevel, search, cefrPage + 1);
                   }}
                 >

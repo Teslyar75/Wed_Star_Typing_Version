@@ -3,29 +3,27 @@ import { useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import { fetchLanguageLookup, fetchLanguageWord, postLanguageKnown } from "./api";
 import type { LanguageWord } from "./types";
+import { speechRecognitionCtor, type LangRecognition } from "./speech";
 
 type Props = {
   lang: "de" | "fr" | "es" | "it";
   initialQuery: string;
-  onDuck: (on: boolean) => void;
+  _onDuck: (on: boolean) => void;
   backPage: "overview" | "sets" | "practice" | "reading" | "review" | "warehouse" | "book" | "log" | "settings" | "grammar" | "scanner";
   onBack: () => void;
-  onNeighborWord: (word: string) => void;
+  _onNeighborWord: (word: string) => void;
   onStartMission: (mode: "random" | "speaking" | "reading" | "questions", word: string) => void;
 };
 
 const VOICES: Record<string, string> = { de: "de-DE", fr: "fr-FR", es: "es-ES", it: "it-IT" };
 
 // Web Speech API support
-const SpeechRecognition = window.SpeechRecognition || (window as any).webkitSpeechRecognition;
+const SpeechRecognition = speechRecognitionCtor();
 
 export default function LanguagesScannerPage({
   lang,
   initialQuery,
-  onDuck,
-  backPage,
   onBack,
-  onNeighborWord,
   onStartMission,
 }: Props) {
   const [query, setQuery] = useState(initialQuery);
@@ -39,11 +37,11 @@ export default function LanguagesScannerPage({
   const [focusMode, setFocusMode] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [listening, setListening] = useState(false);
-  const [recognition, setRecognition] = useState<SpeechRecognition | null>(null);
+  const [recognition, setRecognition] = useState<LangRecognition | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const sentenceRef = useRef<HTMLDivElement>(null);
-  const debounceRef = useRef<number>();
-  const recognitionRef = useRef<SpeechRecognition | null>(null);
+  const debounceRef = useRef<number | undefined>(undefined);
+  const recognitionRef = useRef<LangRecognition | null>(null);
 
   // Загрузка слова
   const loadWord = async (q: string) => {
@@ -103,18 +101,18 @@ export default function LanguagesScannerPage({
 
   // Auto-fit word height on container resize (debounced)
   useEffect(() => {
-    if (sentenceRef.current) {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-      debounceRef.current = window.setTimeout(() => {
-        const container = sentenceRef.current.parentElement?.parentElement;
-        if (container && word) {
-          const fontSize = parseInt(getComputedStyle(container).fontSize);
-          const height = Math.max(1, Math.min(fontSize * 4, container.clientHeight));
-          // Apply proportional font scaling
-          sentenceRef.current.style.fontSize = `${Math.max(12, height / 4 - 4)}px`;
-        }
-      }, 150);
-    }
+    const el = sentenceRef.current;
+    if (!el) return;
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = window.setTimeout(() => {
+      const container = el.parentElement?.parentElement;
+      if (container && word) {
+        const fontSize = parseInt(getComputedStyle(container).fontSize);
+        const height = Math.max(1, Math.min(fontSize * 4, container.clientHeight));
+        // Apply proportional font scaling
+        el.style.fontSize = `${Math.max(12, height / 4 - 4)}px`;
+      }
+    }, 150);
   }, [word?.word, sentenceIndex, sentences]);
 
   // Клавиатура
@@ -205,7 +203,7 @@ export default function LanguagesScannerPage({
     recognition.continuous = false;
     recognitionRef.current = recognition;
 
-    recognition.onresult = (event: SpeechRecognitionEvent) => {
+    recognition.onresult = (event) => {
       const transcript = event.results[0][0].transcript.trim();
       // Простое совпадение с текущим словом или предложением
       setListening(false);
@@ -214,7 +212,7 @@ export default function LanguagesScannerPage({
       console.log("Recognized:", transcript);
     };
 
-    recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
+    recognition.onerror = (event) => {
       setListening(false);
       setSpeaking(false);
       console.error("Speech recognition error:", event.error);

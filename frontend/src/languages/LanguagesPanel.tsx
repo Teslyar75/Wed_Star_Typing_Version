@@ -7,7 +7,6 @@ import { isAbortError } from "../shell/requestEpoch";
 import { LANGUAGES_PAGES } from "../shell/routes";
 import LanguagesOverview from "./LanguagesOverview";
 import LanguagesSetsPage from "./LanguagesSetsPage";
-import LanguagesScannerPage from "./LanguagesScannerPage";
 import LanguagesPracticePage from "./LanguagesPracticePage";
 import LanguagesReadingPage from "./LanguagesReadingPage";
 import LanguagesReviewPage from "./LanguagesReviewPage";
@@ -17,12 +16,11 @@ import LanguagesLogPage from "./LanguagesLogPage";
 import LanguagesSettingsPage from "./LanguagesSettingsPage";
 import LanguagesGrammarPage from "./LanguagesGrammarPage";
 import type { LangCode, LangPage, LanguagePlugin, LanguageProfile, LanguageProgress } from "./types";
-import { fetchLanguages, fetchLanguageProfile } from "./api";
+import { fetchLanguages, fetchLanguageProfile, fetchLanguageProgress } from "./api";
 
 const LANG_LABEL: Record<LangPage, string> = {
   overview: "overview",
   sets: "sets",
-  scanner: "scanner",
   practice: "practice",
   reading: "reading",
   review: "review",
@@ -41,7 +39,6 @@ const PAGES: { id: LangPage; labelKey: string }[] = LANGUAGES_PAGES.map((id) => 
 export const LANG_SURFACE: Record<LangPage, string> = {
   overview: ".lang-overview",
   sets: ".lang-sets",
-  scanner: ".lang-scanner",
   practice: ".lang-practice",
   reading: ".lang-reading",
   review: ".lang-review",
@@ -50,6 +47,16 @@ export const LANG_SURFACE: Record<LangPage, string> = {
   log: ".lang-log",
   settings: ".lang-settings",
   grammar: ".lang-grammar",
+};
+
+const STUB_PROFILE: LanguageProfile = {
+  code: "de",
+  name: "",
+  native_name: "",
+  flag: "",
+  sections: [],
+  counts: { vocab: 0, examples: 0, levels: 0, lessons: 0, drills: 0, tables: 0 },
+  glosses: { ru: 0, en: 0 },
 };
 
 const STUB_PROG: LanguageProgress = {
@@ -104,8 +111,8 @@ export default function LanguagesPanel() {
   const [scanBack, setScanBack] = useState<LangPage>("sets");
   const [prog, setProg] = useState<LanguageProgress>(STUB_PROG);
   const [settings, setSettings] = useState<LanguageProgress["settings"] | null>(null);
-  const [whCount, setWhCount] = useState(0);
-  const [_seedHint, setSeedHint] = useState("");
+  const [_whCount, _setWhCount] = useState(0);
+  const [_seedHint, _setSeedHint] = useState("");
   const [missionLaunch, setMissionLaunch] = useState<{
     mode?: "random" | "speaking" | "reading" | "questions";
     source?: string;
@@ -123,6 +130,8 @@ export default function LanguagesPanel() {
   const onDuck = (on: boolean) => {
     if (duckOnType) setDuck(on);
   };
+
+  const profile = langProfile || STUB_PROFILE;
 
   // Загрузка списка языков при монтировании
   useEffect(() => {
@@ -143,14 +152,23 @@ export default function LanguagesPanel() {
       setLangProfile(null);
       setProg(STUB_PROG);
       setSettings(null);
-      setWhCount(0);
+      _setWhCount(0);
       return;
     }
     let cancelled = false;
     const load = async () => {
       try {
-        const profile = await fetchLanguageProfile(currentLang);
-        if (!cancelled) setLangProfile(profile);
+        const [profile, progress] = await Promise.all([
+          fetchLanguageProfile(currentLang),
+          fetchLanguageProgress(currentLang).catch(() => null),
+        ]);
+        if (!cancelled) {
+          setLangProfile(profile);
+          if (progress) {
+            setProg(progress);
+            setSettings(progress.settings);
+          }
+        }
       } catch (e) {
         if (!isAbortError(e)) console.error(e);
       }
@@ -178,17 +196,11 @@ export default function LanguagesPanel() {
 
   const openScanner = (word: string, back?: LangPage) => {
     const w = word.trim();
-    setScanBack(back ?? (page === "scanner" ? scanBack : page));
+    setScanBack(back ?? page);
     if (w) rememberScan(w);
-    setPage("scanner");
   };
 
   const go = (name: LangPage) => {
-    if (name === "scanner") {
-      const last = scanSeed.trim() || scanQ.trim() || readLastScan();
-      openScanner(last, page === "scanner" ? scanBack : page);
-      return;
-    }
     setPage(name);
   };
 
@@ -225,7 +237,7 @@ export default function LanguagesPanel() {
 
   const runScan = () => {
     const q = scanQ.trim() || scanSeed.trim() || readLastScan();
-    openScanner(q, page === "scanner" ? scanBack : page);
+    openScanner(q, page);
   };
 
   const selectLanguage = (lang: LangCode) => {
@@ -243,7 +255,7 @@ export default function LanguagesPanel() {
       const due = Object.values(prog.cards).filter((c) => c.due <= Date.now()).length;
       if (due > 0) return `${base} (${due})`;
     }
-    if (id === "warehouse" && whCount > 0) return `${base} (${whCount})`;
+    if (id === "warehouse" && _whCount > 0) return `${base} (${_whCount})`;
     return base;
   };
 
@@ -309,12 +321,12 @@ export default function LanguagesPanel() {
         />
       )}
 
-      {currentLang && page === "overview" && langProfile && (
+      {currentLang && page === "overview" && (langProfile || STUB_PROG) && (
         <LanguagesOverview
-          plugin={langProfile}
+          plugin={profile}
           progress={prog}
           settings={settings}
-          whCount={whCount}
+          whCount={_whCount}
           onStartLesson={startReview}
           onQuickMission={() => startMission({ mode: "random", source: "set" })}
           onOpenSet={openSets}
@@ -323,10 +335,10 @@ export default function LanguagesPanel() {
         />
       )}
 
-      {currentLang && page === "sets" && langProfile && (
+      {currentLang && page === "sets" && (langProfile || STUB_PROG) && (
         <LanguagesSetsPage
           lang={currentLang}
-          profile={langProfile}
+          profile={profile}
           progress={prog}
           settings={settings}
           onOpenScanner={(w) => openScanner(w, "sets")}
@@ -335,25 +347,11 @@ export default function LanguagesPanel() {
         />
       )}
 
-      {currentLang && page === "scanner" && langProfile && (
-        <LanguagesScannerPage
-          lang={currentLang}
-          initialQuery={scanSeed}
-          _onDuck={onDuck}
-          backPage={scanBack}
-          onBack={() => go(scanBack || "sets")}
-          _onNeighborWord={(w) => rememberScan(w)}
-          onStartMission={(mode, word) =>
-            startMission({ mode, source: "set", single: word, autoStart: true })
-          }
-        />
-      )}
-
-      {currentLang && page === "practice" && langProfile && (
+      {currentLang && page === "practice" && (langProfile || STUB_PROG) && (
         <LanguagesPracticePage
           key={missionKey}
           lang={currentLang}
-          profile={langProfile}
+          profile={profile}
           progress={prog}
           settings={settings}
           onDuck={onDuck}
@@ -371,50 +369,52 @@ export default function LanguagesPanel() {
         />
       )}
 
-      {currentLang && page === "reading" && langProfile && (
+      {currentLang && page === "reading" && (langProfile || STUB_PROG) && (
         <LanguagesReadingPage
           lang={currentLang}
-          profile={langProfile}
+          profile={profile}
           progress={prog}
+          settings={settings}
           onBack={() => go("overview")}
         />
       )}
 
-      {currentLang && page === "review" && langProfile && (
+      {currentLang && page === "review" && (langProfile || STUB_PROG) && (
         <LanguagesReviewPage
           lang={currentLang}
-          profile={langProfile}
+          profile={profile}
           progress={prog}
           settings={settings}
           onDuck={onDuck}
+          onBack={() => go("overview")}
         />
       )}
 
-      {currentLang && page === "warehouse" && langProfile && (
+      {currentLang && page === "warehouse" && (langProfile || STUB_PROG) && (
         <LanguagesWarehousePage
           lang={currentLang}
-          profile={langProfile}
+          profile={profile}
           progress={prog}
           settings={settings}
           onDuck={onDuck}
-          onOpenScanner={() => go("scanner")}
+          onOpenScanner={(w) => openScanner(w, "warehouse")}
           onBack={() => go("overview")}
         />
       )}
 
-      {currentLang && page === "book" && langProfile && (
+      {currentLang && page === "book" && (langProfile || STUB_PROG) && (
         <LanguagesBookPage
           lang={currentLang}
-          profile={langProfile}
+          profile={profile}
           progress={prog}
           onBack={() => go("overview")}
         />
       )}
 
-      {currentLang && page === "log" && langProfile && (
+      {currentLang && page === "log" && (langProfile || STUB_PROG) && (
         <LanguagesLogPage
           lang={currentLang}
-          profile={langProfile}
+          profile={profile}
           progress={prog}
           onReviewMistakes={startReview}
           onOpenWord={(w) => openScanner(w, "log")}
@@ -422,10 +422,10 @@ export default function LanguagesPanel() {
         />
       )}
 
-      {currentLang && page === "settings" && langProfile && (
+      {currentLang && page === "settings" && (langProfile || STUB_PROG) && (
         <LanguagesSettingsPage
           lang={currentLang}
-          profile={langProfile}
+          profile={profile}
           progress={prog}
           settings={settings}
           onChange={setSettings}
@@ -433,10 +433,10 @@ export default function LanguagesPanel() {
         />
       )}
 
-      {currentLang && page === "grammar" && langProfile && (
+      {currentLang && page === "grammar" && (langProfile || STUB_PROG) && (
         <LanguagesGrammarPage
           lang={currentLang}
-          profile={langProfile}
+          profile={profile}
           progress={prog}
           settings={settings}
           onBack={() => go("overview")}

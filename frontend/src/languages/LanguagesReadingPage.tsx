@@ -12,6 +12,7 @@ import {
   postReadingRecord,
 } from "./api";
 import { speakText } from "../english/speak";
+import { speechRecognitionCtor, type LangRecognition } from "./speech";
 
 type Props = {
   lang: "de" | "fr" | "es" | "it";
@@ -49,6 +50,7 @@ type ReadingSentencesData = {
   sentences: ReadingSentence[];
   quality_filled: number;
   quality_goal: number;
+  next_unread_sentence?: number;
 };
 
 const PASS_THRESHOLD = 80;
@@ -57,8 +59,6 @@ const AUTO_ADVANCE_MS = 900;
 export default function LanguagesReadingPage({
   lang,
   profile,
-  progress,
-  settings,
   onBack,
 }: Props) {
   const [queue, setQueue] = useState<ReadingQueueItem[]>([]);
@@ -70,7 +70,7 @@ export default function LanguagesReadingPage({
   const [feedback, setFeedback] = useState<{ text: string; type: "success" | "error" | "info" } | null>(null);
   const [qualitySlots, setQualitySlots] = useState<{ filled: number; goal: number }>({ filled: 0, goal: 0 });
   const autoAdvanceRef = useRef<number | null>(null);
-  const speechRecognitionRef = useRef<SpeechRecognition | null>(null);
+  const speechRecognitionRef = useRef<LangRecognition | null>(null);
 
   // Load reading queue on mount
   useEffect(() => {
@@ -101,13 +101,14 @@ export default function LanguagesReadingPage({
       .then((data) => {
         setSentencesData(data);
         setQualitySlots({ filled: data.quality_filled, goal: data.quality_goal });
+        setSentenceIndex(data.next_unread_sentence ?? 0);
       })
       .catch(console.error);
   }, [queue, cardIndex, lang]);
 
   // Initialize Speech Recognition
   useEffect(() => {
-    const SpeechRecognition = window.SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const SpeechRecognition = speechRecognitionCtor();
     if (!SpeechRecognition) {
       setFeedback({ text: t("mic_not_supported"), type: "error" });
       return;
@@ -153,7 +154,7 @@ export default function LanguagesReadingPage({
     recognition.start();
   }, [currentSentence, cancelAutoAdvance]);
 
-  const handleSpeechResult = useCallback(async (event: SpeechRecognitionEvent) => {
+  const handleSpeechResult = useCallback(async (event: any) => {
     if (!currentSentence || !sentencesData) return;
 
     const alts: string[] = [];
@@ -161,12 +162,10 @@ export default function LanguagesReadingPage({
       alts.push(event.results[0][i].transcript);
     }
 
-    // Score the passage
+    // Simple local estimate (shown while the server scores with the desktop engine).
     const target = currentSentence.text.trim();
     let bestScore = 0;
-    let bestHeard = "";
 
-    // Simple scoring: check if words match (similar to desktop scoring)
     for (const heard of alts) {
       const heardWords = heard.toLowerCase().split(/\s+/).filter(Boolean);
       const targetWords = target.toLowerCase().split(/\s+/).filter(Boolean);
@@ -175,23 +174,11 @@ export default function LanguagesReadingPage({
         if (targetWords.includes(hw)) matches++;
       }
       const score = targetWords.length > 0 ? Math.round((matches / targetWords.length) * 100) : 0;
-      if (score > bestScore) {
-        bestScore = score;
-        bestHeard = heard;
-      }
+      if (score > bestScore) bestScore = score;
     }
 
-    const passed = bestScore >= PASS_THRESHOLD;
-
-    if (!passed) {
-      setFeedback({
-        text: `${t("match_score").replace("{0}", String(bestScore)).replace("{1}", String(PASS_THRESHOLD))} — ${t("try_again")}`,
-        type: "error",
-      });
-      return;
-    }
-
-    // Record the reading attempt
+    // Record the reading attempt; the server re-scores `alternatives` with the
+    // same rules as the desktop (stamina.english.textutil.score_sentence).
     try {
       const result = await postReadingRecord(lang, {
         slug: sentencesData.slug,
@@ -199,11 +186,22 @@ export default function LanguagesReadingPage({
         sentence_index: sentenceIndex,
         total_sentences: totalSentences,
         self_rated: false,
+        alternatives: alts,
       });
+      const score = result.score ?? bestScore;
+      const accepted = result.result === "ok" || result.result === "self" || result.result === "filled";
+
+      if (!accepted) {
+        setFeedback({
+          text: `${t("match_score").replace("{0}", String(score)).replace("{1}", String(PASS_THRESHOLD))} — ${t("try_again")}`,
+          type: "error",
+        });
+        return;
+      }
 
       setFeedback({
-        text: result.result === "ok"
-          ? `${t("pass_score").replace("{0}", String(bestScore))} · ${t("quality_slot_plus")}`
+        text: accepted && result.result === "ok"
+          ? `${t("pass_score").replace("{0}", String(score))} · ${t("quality_slot_plus")}`
           : `${t("self_assessment_recorded")} · ${t("quality_slot_plus")}`,
         type: "success",
       });
@@ -220,40 +218,36 @@ export default function LanguagesReadingPage({
           : item
       ));
 
-      // Auto-advance
+      // Auto-advance: first to the sentence the server names as unread, else next
+      // unclosed sentence, else the next card.
       cancelAutoAdvance();
       autoAdvanceRef.current = window.setTimeout(() => {
         autoAdvanceRef.current = null;
-        advanceToNext();
+        advanceToNext(updated);
       }, AUTO_ADVANCE_MS);
     } catch (e) {
       setFeedback({ text: t("record_error"), type: "error" });
     }
   }, [lang, currentSentence, sentenceIndex, totalSentences, sentencesData, cardIndex, cancelAutoAdvance]);
 
-  const advanceToNext = useCallback(() => {
-    if (!sentencesData) return;
+  const advanceToNext = useCallback((data?: ReadingSentencesData) => {
+    const cur = data ?? sentencesData;
+    if (!cur) return;
+    const filled = data?.quality_filled ?? qualitySlots.filled;
+    const goal = data?.quality_goal ?? qualitySlots.goal;
 
-    // Find next unread sentence in current card
-    const nextUnread = sentencesData.sentences.findIndex((s, i) => i > sentenceIndex && !s.quality_done);
-    if (nextUnread >= 0) {
-      setSentenceIndex(nextUnread);
+    // Как на десктопе: пока карточка не закрыта — к первой недокрытой фразе.
+    if (filled < goal && data?.next_unread_sentence !== undefined) {
+      setSentenceIndex(data.next_unread_sentence);
       setShowTranslation(false);
       setFeedback(null);
       return;
     }
 
-    // If card complete, move to next card
-    if (qualitySlots.filled >= qualitySlots.goal && cardIndex + 1 < queue.length) {
-      setCardIndex(cardIndex + 1);
-      return;
-    }
-
-    // Otherwise just move to next card if available
     if (cardIndex + 1 < queue.length) {
       setCardIndex(cardIndex + 1);
     }
-  }, [sentencesData, sentenceIndex, qualitySlots, queue.length, cardIndex]);
+  }, [sentencesData, qualitySlots, cardIndex, queue.length]);
 
   const moveCard = useCallback((delta: number) => {
     if (!queue.length) return;
@@ -309,8 +303,8 @@ export default function LanguagesReadingPage({
 
   // Attach global keydown listener
   useEffect(() => {
-    window.addEventListener("keydown", handleKeyDown as EventListener);
-    return () => window.removeEventListener("keydown", handleKeyDown as EventListener);
+    window.addEventListener("keydown", handleKeyDown as unknown as EventListener);
+    return () => window.removeEventListener("keydown", handleKeyDown as unknown as EventListener);
   }, [handleKeyDown]);
 
   // Speech recognition handlers
@@ -336,7 +330,7 @@ export default function LanguagesReadingPage({
           <button type="button" className="hud-btn" onClick={onBack}>
             ← {t("back")}
           </button>
-          <h2>{t("reading")}</h2>
+          <h2>{t("lang_reading")}</h2>
         </div>
         <div className="lang-reading-empty">
           <p>{t("no_reading_cards")}</p>
@@ -506,7 +500,7 @@ export default function LanguagesReadingPage({
         </div>
       </div>
 
-      <style jsx>{`
+      <style>{`
         .lang-reading { display: flex; flex-direction: column; height: 100%; min-height: 100vh; }
         .lang-page-header { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--bg); border-bottom: 1px solid var(--line); }
         .lang-page-header h2 { margin: 0; font-size: 16px; color: var(--amber); }

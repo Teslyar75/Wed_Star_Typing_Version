@@ -9,14 +9,14 @@ type Props = {
   onBack: () => void;
 };
 
-export default function LanguagesBookPage({ lang, profile, progress, onBack }: Props) {
+export default function LanguagesBookPage({ onBack }: Props) {
   return (
     <div className="lang-book" data-testid="lang-book">
       <div className="lang-page-header">
         <button type="button" className="hud-btn" onClick={onBack}>
           ← {t("back")}
         </button>
-        <h2>{t("book")}</h2>
+        <h2>{t("lang_book")}</h2>
       </div>
       <div className="lang-coming-soon">
         <p>{t("book_coming_soon")}</p>

@@ -11,14 +11,14 @@ export type PathSeg = {
 
 const ZONE_SEG: Record<ZoneId, PathSeg> = {
   bridge: { slug: "bridge", labelKey: "bridge", tab: "bridge" },
-  english: { slug: "english", labelKey: "english", tab: "english" },
-  speed: { slug: "speed", labelKey: "speed", tab: "speed" },
+  speedread: { slug: "speedread", labelKey: "speedread", tab: "speedread" },
   lounge: { slug: "lounge", labelKey: "lounge", tab: "lounge" },
   radio: { slug: "radio", labelKey: "radio", tab: "radio" },
   comm: { slug: "comm", labelKey: "comm", tab: "comm" },
   docs: { slug: "docs", labelKey: "docs", tab: "docs" },
   orion: { slug: "orion", labelKey: "orion_zone", tab: "orion" },
   lab: { slug: "lab", labelKey: "lab", tab: "lab" },
+  terraformer: { slug: "terraformer", labelKey: "terraformer", tab: "terraformer" },
   settings: { slug: "settings", labelKey: "settings", tab: "settings" },
   languages: { slug: "languages", labelKey: "languages", tab: "languages" },
 };
@@ -74,6 +74,8 @@ export const SR_MODALS = ["gutenberg", "bilingual", "pdf", "paste", "rename"] as
 
 export const LOUNGE_PAGES = ["lobby", "tetris", "snake", "breakout"] as const;
 
+export const TERRAFORMER_PAGES = ["bay", "trainer"] as const;
+
 export const LANGUAGES_PAGES = [
   "overview",
   "sets",
@@ -85,7 +87,6 @@ export const LANGUAGES_PAGES = [
   "log",
   "settings",
   "grammar",
-  "scanner",
 ] as const;
 
 export const RADIO_PAGES = ["air", "rx"] as const;

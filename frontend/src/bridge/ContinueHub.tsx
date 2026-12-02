@@ -63,7 +63,7 @@ export default function ContinueHub({ onOpenLibrary, onOpenReader, onOpenEnglish
     })();
   }, []);
 
-  const openBook = (mode: "reader" | "english" | "speed") => {
+  const openBook = (mode: "reader" | "english" | "speedread") => {
     if (!book) {
       onOpenLibrary?.();
       return;
@@ -92,8 +92,8 @@ export default function ContinueHub({ onOpenLibrary, onOpenReader, onOpenEnglish
               {t("from_book")}
               {due != null ? ` · due ${due}` : ""}
             </button>
-            <button type="button" className="hud-btn" onClick={() => openBook("speed")}>
-              {t("speed")}
+            <button type="button" className="hud-btn" onClick={() => openBook("speedread")}>
+              {t("speedread")}
             </button>
           </>
         ) : (
@@ -104,7 +104,7 @@ export default function ContinueHub({ onOpenLibrary, onOpenReader, onOpenEnglish
       </div>
       {dossier ? (
         <p className="muted" style={{ marginTop: "0.35rem" }}>
-          7d: {dossier.sessions} sess · CPM {Math.round(dossier.best_cpm)} · EN {dossier.english_reviews} · speed{" "}
+          7d: {dossier.sessions} sess · CPM {Math.round(dossier.best_cpm)} · EN {dossier.english_reviews} · speedread{" "}
           {dossier.speed_runs} · XP {dossier.xp}
           {due != null ? ` · due ${due}` : ""}
         </p>

@@ -22,13 +22,14 @@ const ITEMS: Item[] = [
   { kind: "tab", id: "log", labelKey: "flight_log", search: "log" },
   { kind: "tab", id: "bridgeSettings", labelKey: "bridge_settings", search: "bridgeSettings" },
   { kind: "tab", id: "english", labelKey: "english", search: "english" },
-  { kind: "tab", id: "speed", labelKey: "speed", search: "speed" },
+  { kind: "tab", id: "speedread", labelKey: "speedread", search: "speedread" },
   { kind: "tab", id: "lounge", labelKey: "lounge", search: "lounge" },
   { kind: "tab", id: "radio", labelKey: "radio", search: "radio" },
   { kind: "tab", id: "comm", labelKey: "comm", search: "comm ether эфир ефір äther airwaves" },
   { kind: "tab", id: "docs", labelKey: "docs", search: "docs documents документы" },
   { kind: "tab", id: "orion", labelKey: "orion_zone", search: "orion" },
   { kind: "tab", id: "lab", labelKey: "lab", search: "lab laboratory лаборатория" },
+  { kind: "tab", id: "terraformer", labelKey: "terraformer", search: "terraformer" },
   { kind: "tab", id: "settings", labelKey: "settings", search: "settings" },
 ];
 

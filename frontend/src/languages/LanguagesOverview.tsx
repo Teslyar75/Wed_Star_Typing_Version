@@ -102,7 +102,7 @@ export default function LanguagesOverview(props: Props) {
   }
 
   // Режим: обзор конкретного языка (после выбора)
-  const { plugin, progress, settings, whCount, onStartLesson, onQuickMission, onOpenSet, onScanWord, onBack } = props;
+  const { plugin, progress, settings, onStartLesson, onQuickMission, onOpenSet, onScanWord, onBack } = props;
   const goal = settings?.daily_goal ?? 30;
   const xpToday = progress.xp.by_day?.[new Date().toISOString().split("T")[0]] ?? 0;
   const pct = goal > 0 ? Math.min(100, (100 * xpToday) / goal) : 0;

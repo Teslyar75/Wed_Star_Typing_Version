@@ -2,11 +2,12 @@
 import type {
   LanguagePlugin,
   LanguageProfile,
+  LanguageProgress,
+  LanguageSetSummary,
   LanguageSetWordsResponse,
   LanguageCefrLevelsResponse,
   LanguageCefrWordsResponse,
   LanguageLookupResponse,
-  LanguageKnownIn,
   LanguageKnownOut,
   LanguageGrammarLevel,
   LanguageGrammarLessonListResponse,
@@ -50,6 +51,7 @@ export interface ReadingSentencesResponse {
   sentences: ReadingSentence[];
   quality_filled: number;
   quality_goal: number;
+  next_unread_sentence?: number;
 }
 
 export interface ReadingRecordIn {
@@ -58,11 +60,17 @@ export interface ReadingRecordIn {
   sentence_index: number;
   total_sentences: number;
   self_rated: boolean;
+  /** Распознанные варианты: если пришли, балл считает сервер движком десктопа. */
+  alternatives?: string[];
 }
 
 export interface ReadingRecordOut {
   result: string;
   slot_key: string | null;
+  score?: number;
+  quality_filled?: number;
+  quality_goal?: number;
+  next_unread_sentence?: number;
 }
 
 const BASE = "/api/languages";
@@ -79,9 +87,30 @@ export async function fetchLanguageProfile(code: string): Promise<LanguageProfil
   return res.json();
 }
 
+export async function fetchLanguageProgress(code: string): Promise<LanguageProgress> {
+  const res = await fetch(`${BASE}/${code}/progress`, { credentials: "include" });
+  if (!res.ok) throw new Error("Failed to fetch language progress");
+  return res.json();
+}
+
+export async function postLanguageSettings(
+  code: string,
+  settings: Partial<LanguageProgress["settings"]>,
+): Promise<LanguageProgress["settings"]> {
+  const res = await fetch(`${BASE}/${code}/settings`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ settings }),
+  });
+  if (!res.ok) throw new Error("Failed to save language settings");
+  const data = await res.json();
+  return data.settings as LanguageProgress["settings"];
+}
+
 export async function fetchLanguageSets(
   code: string,
-): Promise<LanguageSetWordsResponse[]> {
+): Promise<LanguageSetSummary[]> {
   const res = await fetch(`${BASE}/${code}/sets`, { credentials: "include" });
   if (!res.ok) throw new Error("Failed to fetch language sets");
   return res.json();
@@ -161,6 +190,58 @@ export async function postLanguageKnown(
     body: JSON.stringify({ slug, known }),
   });
   if (!res.ok) throw new Error("Failed to update known");
+  return res.json();
+}
+
+export interface Mission {
+  slug: string;
+  mode: string;
+  type: "choice" | "fill";
+  prompt: string;
+  options: string[];
+  answer: string[];
+  why?: string;
+  word?: string;
+}
+
+export interface PracticeResponse {
+  missions: Mission[];
+  source: string;
+  slugs: string[];
+  total: number;
+}
+
+export interface PracticeAnswerResponse {
+  ok: boolean;
+  slug: string;
+  correct: boolean;
+}
+
+export async function fetchLanguagePractice(
+  code: string,
+  body: { source?: string; set_id?: string | null; length?: number },
+): Promise<PracticeResponse> {
+  const res = await fetch(`${BASE}/${code}/practice`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error("Failed to fetch missions");
+  return res.json();
+}
+
+export async function postLanguagePracticeAnswer(
+  code: string,
+  body: { slug: string; ok: boolean; mode: string },
+): Promise<PracticeAnswerResponse> {
+  const res = await fetch(`${BASE}/${code}/practice/answer`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error("Failed to record answer");
   return res.json();
 }
 

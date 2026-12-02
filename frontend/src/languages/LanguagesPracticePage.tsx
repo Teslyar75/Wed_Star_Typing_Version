@@ -2,15 +2,17 @@
 import { useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import type { LanguageProfile, LanguageProgress } from "./types";
+import { fetchLanguagePractice, postLanguagePracticeAnswer } from "./api";
 
 type Mission = {
-  id: number;
   slug: string;
-  type: "choice" | "fill" | "reorder" | "transform";
+  mode: string;
+  type: "choice" | "fill";
   prompt: string;
   options: string[];
   answer: string[];
-  why: string;
+  why?: string;
+  word?: string;
 };
 
 type Props = {
@@ -18,7 +20,7 @@ type Props = {
   profile: LanguageProfile;
   progress: LanguageProgress;
   settings: LanguageProgress["settings"] | null;
-  _onDuck: (on: boolean) => void;
+  onDuck: (on: boolean) => void;
   defaultLen: number;
   defaultSet?: string;
   defaultMode?: "random" | "speaking" | "reading" | "questions";
@@ -32,19 +34,13 @@ type Props = {
 
 export default function LanguagesPracticePage({
   lang,
-  profile,
-  progress,
-  settings,
-  _onDuck,
   defaultLen,
   defaultSet,
-  defaultMode,
   defaultSource,
   listId,
   single,
-  autoStart,
-  onOpenWord,
   onExitHub,
+  onOpenWord,
 }: Props) {
   const [missions, setMissions] = useState<Mission[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -57,19 +53,14 @@ export default function LanguagesPracticePage({
   const loadMissions = async () => {
     setLoading(true);
     try {
-      // TODO: реализовать вызов API для генерации миссий
-      // Пока используем заглушку
-      setMissions([
-        {
-          id: 1,
-          slug: "test-1",
-          type: "choice",
-          prompt: t("translate_word"),
-          options: ["Option 1", "Option 2", "Option 3"],
-          answer: ["Option 1"],
-          why: "Explanation",
-        },
-      ]);
+      const res = await fetchLanguagePractice(lang, {
+        source,
+        set_id: defaultSet || undefined,
+        length,
+      });
+      setMissions(res.missions);
+      setCurrentIndex(0);
+      setAnswers({});
     } catch (e) {
       console.error(e);
     } finally {
@@ -78,18 +69,25 @@ export default function LanguagesPracticePage({
   };
 
   useEffect(() => {
-    loadMissions();
-  }, [source, length, defaultSet, listId, single]);
+    void loadMissions();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang, source, length, defaultSet, listId, single]);
 
   const currentMission = missions[currentIndex];
   const currentAnswer = answers[currentIndex];
   const isAnswered = !!currentAnswer;
 
-  const handleAnswer = (given: string) => {
+  const handleAnswer = async (given: string) => {
     if (isAnswered) return;
-    const correct = currentMission?.answer.some((a) => a.toLowerCase().trim() === given.toLowerCase().trim()) ?? false;
+    const mission = currentMission;
+    if (!mission) return;
+    const correct = mission.answer.some((a) => a.toLowerCase().trim() === given.toLowerCase().trim());
     setAnswers((prev) => ({ ...prev, [currentIndex]: { given, correct } }));
-    // TODO: отправить результат на сервер
+    try {
+      await postLanguagePracticeAnswer(lang, { slug: mission.slug, ok: correct, mode: mission.mode });
+    } catch (e) {
+      console.error(e);
+    }
   };
 
   const nextMission = () => {

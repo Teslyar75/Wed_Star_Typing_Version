@@ -14,6 +14,10 @@ import {
 
 type Props = {
   lang: "de" | "fr" | "es" | "it";
+  profile: LanguageProfile;
+  progress: LanguageProgress;
+  settings: LanguageProgress["settings"] | null;
+  onDuck: (on: boolean) => void;
   onBack: () => void;
 };
 
@@ -48,11 +52,11 @@ type ReviewCard = {
 };
 
 const QUALITY_GROUPS = [
-  { key: "a0", group: "A", threshold: 80, label: "Слово" },
-  { key: "b10", group: "B", threshold: 80, label: "Фраза" },
-  { key: "c0", group: "C", threshold: 85, label: "Перевод" },
-  { key: "d0", group: "D", threshold: 80, label: "Аудио" },
-  { key: "e0", group: "E", threshold: 0, label: "Своё" },
+  { key: "a0", group: "A" as const, threshold: 80, label: "Слово" },
+  { key: "b10", group: "B" as const, threshold: 80, label: "Фраза" },
+  { key: "c0", group: "C" as const, threshold: 85, label: "Перевод" },
+  { key: "d0", group: "D" as const, threshold: 80, label: "Аудио" },
+  { key: "e0", group: "E" as const, threshold: 0, label: "Своё" },
 ];
 
 const GRADES = [
@@ -92,7 +96,7 @@ export default function LanguagesReviewPage({
 
   // Initialize Speech Recognition
   useEffect(() => {
-    const SpeechRecognition = window.SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) {
       setHint(t("mic_not_supported"));
       return;
@@ -432,46 +436,9 @@ export default function LanguagesReviewPage({
           </button>
           <span className="muted tip">{t("review_tip")}</span>
         </div>
-      </div>
-
-      <style jsx>{`
-        .lang-review { display: flex; flex-direction: column; height: 100%; min-height: 100vh; }
-        .lang-page-header { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--bg); border-bottom: 1px solid var(--line); }
-        .lang-page-header h2 { margin: 0; font-size: 16px; color: var(--amber); }
-        .lang-review-nav { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-        .lang-review-pos { font-family: mono; color: var(--cyan); font-weight: bold; font-size: 13px; min-width: 80px; text-align: center; }
-        .hud-btn.small { padding: 4px 10px; font-size: 11px; height: 26px; }
-        .lang-review-panel { flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
-        .lang-review-header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-        .lang-review-word { font-size: 28px; font-weight: bold; font-family: mono; color: var(--text); }
-        .lang-review-meta { color: var(--muted); font-size: 11px; font-family: mono; }
-        .lang-review-quality-panel { margin-top: 4px; }
-        .lang-review-quality-panel div { font-size: 13px; color: var(--cyan); }
-        .lang-review-slots { display: flex; gap: 4px; height: 18px; align-items: flex-end; }
-        .quality-slot { flex: 1; height: 14px; background: var(--bg2); border: 1px solid var(--line); border-radius: 2px; transition: all 0.2s; }
-        .quality-slot.filled { background: var(--green); border-color: var(--green); }
-        .quality-slot.current { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber); }
-        .lang-review-sentence { padding: 12px; background: var(--panel); border-radius: 8px; }
-        .lang-sentence-text { font-size: 20px; font-weight: bold; line-height: 1.4; margin: 0 0 8px; color: var(--text); }
-        .lang-sentence-translation { font-size: 14px; color: var(--muted); margin: 0; line-height: 1.4; transition: opacity 0.2s; }
-        .lang-sentence-translation.visible { color: var(--text); opacity: 1; }
-        .lang-review-tools { display: flex; flex-wrap: wrap; gap: 8px; }
-        .lang-review-grade-selector { display: flex; gap: 4px; margin-top: 8px; }
-        .hud-btn { padding: 8px 16px; font-size: 13px; }
-        .hud-btn.active { background: var(--cyan); color: var(--bg); }
-        .hud-btn.error { background: rgba(255, 100, 100, 0.15); color: var(--amber); border: 1px solid var(--amber); }
-        .hud-btn.success { background: rgba(0, 200, 0, 0.15); color: var(--green); border: 1px solid var(--green); }
-        .lang-review-feedback { padding: 8px 12px; border-radius: 6px; font-size: 13px; font-weight: 500; margin: 8px 0; }
-        .lang-review-feedback.success { background: rgba(0, 200, 0, 0.15); color: var(--green); border: 1px solid var(--green); }
-        .lang-review-feedback.error { background: rgba(255, 100, 100, 0.15); color: var(--amber); border: 1px solid var(--amber); }
-        .lang-review-nav-bottom { display: flex; align-items: center; gap: 12px; padding-top: 8px; margin-top: auto; border-top: 1px solid var(--line); flex-wrap: wrap; }
-        .tip { flex: 1; font-size: 11px; text-align: right; }
-        @media (max-width: 768px) {
-          .lang-review-word { font-size: 22px; }
-          .lang-sentence-text { font-size: 16px; }
-          .lang-review-tools { justify-content: center; }
-        }
-      `}</style>
+        </div>
+       
+      {/* Styles moved to CSS module - style jsx not supported in Vite */}
     </div>
   );
 }

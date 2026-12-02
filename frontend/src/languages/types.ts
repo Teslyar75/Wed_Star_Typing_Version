@@ -5,7 +5,6 @@ export type LangCode = "de" | "fr" | "es" | "it";
 export type LangPage =
   | "overview"
   | "sets"
-  | "scanner"
   | "practice"
   | "reading"
   | "review"
@@ -85,6 +84,18 @@ export interface LanguageSentence {
   translation: string;
   context: string;
   context_ru: string;
+}
+
+/** Сводка частотного набора (ответ `GET /api/languages/{code}/sets`). */
+export interface LanguageSetSummary {
+  id: string;
+  title: string;
+  name: string;
+  total: number;
+  known: number;
+  pct: number;
+  unlocked: boolean;
+  hint: string;
 }
 
 export interface LanguageSetWordsResponse {
