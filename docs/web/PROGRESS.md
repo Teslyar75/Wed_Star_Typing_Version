@@ -26,7 +26,8 @@ Actions: [https://github.com/Teslyar75/Wed_Star_Typing_Version/actions](https://
 | CEFR / settings / no-scroll / docs matrix | — | — | [#23](https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/23) | merged | — | DOCUMENTS_PARITY.md на master |
 | Документы: закрытие пробелов parity | `f693ed1` | `cursor/docs-parity-gaps-84c6` | [#24](https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/24) | **5/5 SUCCESS** | **SUCCESS** | корзина, шаблоны, MD-лента, import/export, find/undo, TTS |
 | Эфир HUD + chat reuse / Docs `.btn`→HUD | `89c0a21` | `cursor/comm-hud-buttons-fd24` | [#29](https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/29) | **5/5 SUCCESS** | **SUCCESS** | пилот↔пилот; `.btn` alias `hud-btn`; вложения; см. COMM_ETHER_WEB.md |
-| S5–S7 | — | — | — | — | — | не начаты |
+| S5 — English плотность/сканер | `b060267` | `s5-english-density-scanner` | [#46](https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/46) | merged | — | компактный сканер, плотность, lifecycle сохранён |
+| S6b — языки DE/FR/IT/ES | `5271ad2`, `ed4be7f` | `agent/pickle/s6b-languages` | — | pending | — | задел: панель + 11 подстраниц, зона `languages`; в работе |
 
 `gh` — только чтение. Создавать/обновлять PR — `ManagePullRequest`.
 
@@ -61,12 +62,15 @@ Actions: [https://github.com/Teslyar75/Wed_Star_Typing_Version/actions](https://
 | 30.11 CI | PR #41 HEAD `9985495`: backend **failure** — 3 новых теста `test_course_progress` опирались на внешний каталог десктопа и на набор больше 120 слов; frontend pass, Docker 2/2 pass, e2e — известный красный baseline `alt-starmaps`. Исправление в ветке `agent/pickle/ci-course-progress-fix`: локально 5 passed, в режиме без каталога 3 passed + 2 skip. |
 | 30.11 | Advanced C1/C2: PR [#44](https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/44) **merged** `170a64d`; релиз `v0.4.0` `bff6127` ([заметки](https://github.com/Teslyar75/Wed_Star_Typing_Version/releases/tag/v0.4.0)), hotfix `cc084cf` (`backend/.dockerignore`) и docs `0c45756` в master. CI master: quality `46350170016`, Docker `46350169830` — success. Checkout деплоя `D:\Star_Typing\web_star_typing` обновлён до `0c45756`. Локальный `docker compose up -d --build` заблокирован нехваткой оперативной памяти на хосте: Docker Desktop не стартует, демон уходит в зомби (`com.docker.service` stopped, `wsl -l -v` таймаутится). Это ограничение машины, не код/конфиг репозиция; релиз от этого не зависит, контейнеры проверены CI `Docker 2/2 pass`. Повторять локальный запуск только по отдельному разрешению пилота. |
 | 30.11 | Цепочка переноса: **десктоп → веб → мобильный**. Advanced C1/C2 сначала доводится на десктопе, веб повторяет его контент и правила проверки через общий API, мобильный потом использует веб как референс. Слияния PR и деплоя без явного разрешения Сергея не делать. |
+| 02.12 | Один вход для всех языков: English становится карточкой в зоне «Иностранные языки», как в десктопе; отдельная зона `english` уходит. |
+| 02.12 | Единая инфраструктура: аккаунт живёт в desktop/web/mobile. Desktop — личный и публичный клиент, web — публичная площадка (меняют только владельцы), mobile — бонус для языков и преподавателей. |
+| 02.12 | Работа частями: одна порция → проверки → push в ветку на GitHub, затем следующая. |
 
 ## В работе (локально, без PR/CI)
 
 | Задача | Ветка | Что сделано | Проверки |
 | --- | --- | --- | --- |
-| Advanced Grammar in Use C1/C2 (зеркало десктопа; следующий референс для мобильного) | PR [#44](https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/44), `eb2b3b3` от `master bd2731d` | два источника в API и на экране (`murphy`, `advanced`), 20 уроков `adv001`…`adv020`, уровни C1/C2 по 10, проверка ответов по десктопным `normalize/answer_ok/lesson_answers`, новая вкладка «Грамматика» с правилами/таблицами и упражнениями. Стартовый набор приведён к десктопному `top-1000` (гостю доступен), порты e2e и прокси API настраиваются/env | локально после fix: backend **289 passed**, frontend **229 passed** (56 файлов), e2e **54 passed**, `tsc --noEmit`/`npm run build` OK; тест моста портов **11 passed**. Было: CI HEAD `33cdf7a` backend/frontend/Docker pass, e2e 50/4 (`alt-starmaps`). Merge/deploy — только по разрешению Сергея |
+| S6b — языки DE/FR/IT/ES | `agent/pickle/s6b-languages` | панель + 11 подстраниц, зона `languages`, API чтения; ключи чтения добавлены в de/ru/uk | backend **289 passed**; `localeKeys.test.ts` **6 passed** |
 
 Источник контента — десктоп `agent/pickle/advanced-grammar-c2` (`7252a27`), оттуда же Rules/check. В вебе лежит только компактный снимок 20 JSON в `backend/app/data/english/grammar/advanced` (для Docker); `GRAMMAR_ADVANCED_LESSONS_DIR` переопределяет путь на актуальный десктоп. Команда `docker-compose.yml` монтирует `backend/app/data/english` в `/english-data`, поэтому снимок доступен без соседнего клона десктопа.
 
