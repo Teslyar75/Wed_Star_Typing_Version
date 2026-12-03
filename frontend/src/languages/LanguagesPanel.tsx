@@ -1,5 +1,5 @@
 /** Корневая панель «ИНОСТРАННЫЕ ЯЗЫКИ» — селектор языков + под-страницы. */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { t } from "../i18n";
 import { useRadio } from "../radio/radioStore";
 import { setDeepRoute, setZoneScreens } from "../shell/routeStore";
@@ -15,6 +15,7 @@ import LanguagesBookPage from "./LanguagesBookPage";
 import LanguagesLogPage from "./LanguagesLogPage";
 import LanguagesSettingsPage from "./LanguagesSettingsPage";
 import LanguagesGrammarPage from "./LanguagesGrammarPage";
+const EnglishPanel = lazy(() => import("../english/EnglishPanel"));
 import type { LangCode, LangPage, LanguagePlugin, LanguageProfile, LanguageProgress } from "./types";
 import { fetchLanguages, fetchLanguageProfile, fetchLanguageProgress } from "./api";
 
@@ -269,6 +270,19 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
     if (id === "warehouse" && _whCount > 0) return `${base} (${_whCount})`;
     return base;
   };
+
+  if (currentLang === "en") {
+    return (
+      <div className="languages" data-testid="lang-panel" data-lang-page="en">
+        <button type="button" className="hud-btn" data-lang-nav="grid" onClick={backToGrid}>
+          ← {t("languages")}
+        </button>
+        <Suspense fallback={<p className="muted">…</p>}>
+          <EnglishPanel />
+        </Suspense>
+      </div>
+    );
+  }
 
   return (
     <div className="languages" data-lang-page={page} data-testid="lang-panel">
