@@ -293,3 +293,11 @@ export interface ScannerWord {
   pos: string;
   rank: number;
 }
+
+export interface LanguageOverviewCourse {
+  due: number;
+  new_available: number;
+  streak: number;
+  best_streak: number;
+  session_len: number;
+}

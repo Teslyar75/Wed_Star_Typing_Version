@@ -3,6 +3,7 @@ import type {
   LanguagePlugin,
   LanguageProfile,
   LanguageProgress,
+  LanguageOverviewCourse,
   LanguageSetSummary,
   LanguageSetWordsResponse,
   LanguageCefrLevelsResponse,
@@ -90,6 +91,12 @@ export async function fetchLanguageProfile(code: string): Promise<LanguageProfil
 export async function fetchLanguageProgress(code: string): Promise<LanguageProgress> {
   const res = await fetch(`${BASE}/${code}/progress`, { credentials: "include" });
   if (!res.ok) throw new Error("Failed to fetch language progress");
+  return res.json();
+}
+
+export async function fetchLanguageOverview(code: string): Promise<LanguageOverviewCourse> {
+  const res = await fetch(`${BASE}/${code}/overview`, { credentials: "include" });
+  if (!res.ok) throw new Error("Failed to fetch language overview");
   return res.json();
 }
 
