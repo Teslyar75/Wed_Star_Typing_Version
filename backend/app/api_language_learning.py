@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.api_languages import _ensure_repo_path
 from app.auth_deps import get_current_pilot, get_optional_pilot
 from app.config import settings
+from app.content_source import get_content_source, get_vocab_source
 from app.db import get_db
 from app.language_progress import (
     DEFAULT_SETTINGS,
@@ -69,34 +70,71 @@ def _require_plugin(code: str):
     """Плагин языка: 404 — такого языка нет, 503 — движка нет рядом с сервером."""
     if code.lower() not in LEARNABLE_CODES:
         raise HTTPException(404, "unknown learning language")
-    if not settings.stamina_available():
-        raise HTTPException(
-            503,
-            detail={
-                "code": "engine_unavailable",
-                "message": "Движок языков (stamina) не найден рядом с веб-сервером.",
-            },
-        )
+    # For HTTP content source, stamina might not be available locally
+    source = get_content_source()
+    if hasattr(source, '_get_registry'):  # LocalStaminaSource
+        if not settings.stamina_available():
+            raise HTTPException(
+                503,
+                detail={
+                    "code": "engine_unavailable",
+                    "message": "Движок языков (stamina) не найден рядом с веб-сервером.",
+                },
+            )
     plugin = _plugin(code)
     if plugin is None:
-        raise HTTPException(
-            503,
-            detail={
-                "code": "language_plugin_unavailable",
-                "message": f"Плагин языка {code} не загрузился.",
-            },
+        # Try to get from content source
+        meta = source.language(code)
+        if meta is None:
+            raise HTTPException(
+                503,
+                detail={
+                    "code": "language_plugin_unavailable",
+                    "message": f"Плагин языка {code} не загрузился.",
+                },
+            )
+        # Create a minimal plugin-like object for metadata
+        from types import SimpleNamespace
+        plugin = SimpleNamespace(
+            code=meta.code,
+            name_native=meta.name_native,
+            name_target=meta.name_target,
+            flag_emoji=meta.flag_emoji,
+            cefr_levels=meta.cefr_levels,
+            freq_sets=[
+                SimpleNamespace(
+                    id=f.id,
+                    size=f.size,
+                    name_en=f.name_en,
+                    name_target=f.name_target,
+                    short_code=f.short_code,
+                )
+                for f in meta.freq_sets
+            ],
+            thematic_sets=meta.thematic_sets,
         )
     return plugin
 
 
-@lru_cache(maxsize=8)
 def _vocab(code: str):
-    return _require_plugin(code).load_vocab()
+    """Get vocab source from content source (local or HTTP)."""
+    return get_vocab_source(code)
 
 
-@lru_cache(maxsize=8)
 def _engine(code: str):
-    return _require_plugin(code).get_grammar_engine()
+    """Get grammar engine - only available with local stamina."""
+    source = get_content_source()
+    if hasattr(source, '_get_engine'):
+        return source._get_engine(code)
+    # For HTTP source, grammar engine operations are handled differently
+    # This will raise when grammar endpoints are called without local stamina
+    raise HTTPException(
+        503,
+        detail={
+            "code": "grammar_engine_unavailable",
+            "message": "Грамматический движок недоступен в режиме HTTP контента.",
+        },
+    )
 
 
 def _engine_or_none(code: str):
@@ -130,6 +168,14 @@ def _sections(plugin) -> list[str]:
         # Мёрфи лежит в english/grammar, а не в плагине, но он реально доступен.
         sections.extend(["grammar", "warehouse", "verbs", "books", "thematic"])
     return list(dict.fromkeys(sections))
+
+
+def _get_vocab_counts(source, code: str) -> tuple[int, int]:
+    """Get vocab count and examples count from source."""
+    if hasattr(source, '_words'):  # Local source
+        return len(source._words), sum(len(w.examples) for w in source._words.values())
+    # For HTTP source, we'd need to fetch counts - fallback to 0 for now
+    return 0, 0
 
 
 def _known_slugs(db: Session, code: str, pilot_id: int) -> set[str]:
@@ -258,10 +304,13 @@ def language_profile(code: str) -> dict[str, Any]:
     all_lessons = engine.lessons() if has_lessons else []
     lesson_count = len(all_lessons)
     drill_count = sum(len(lesson.get("drills") or []) for lesson in all_lessons)
-    with_gloss = {
-        lang: sum(1 for w in source._words.values() if w.translations.get(lang))
-        for lang in ("ru", "en")
-    }
+    vocab_count, examples_count = _get_vocab_counts(source, code)
+    with_gloss = {"ru": 0, "en": 0}
+    if hasattr(source, '_words'):
+        with_gloss = {
+            lang: sum(1 for w in source._words.values() if w.translations.get(lang))
+            for lang in ("ru", "en")
+        }
     return {
         "code": code,
         "name": plugin.name_target,
@@ -269,8 +318,8 @@ def language_profile(code: str) -> dict[str, Any]:
         "flag": plugin.flag_emoji,
         "sections": _sections(plugin),
         "counts": {
-            "vocab": len(source._words),
-            "examples": sum(len(w.examples) for w in source._words.values()),
+            "vocab": vocab_count,
+            "examples": examples_count,
             "levels": len(levels),
             "lessons": lesson_count,
             "drills": drill_count,
@@ -700,9 +749,22 @@ def _grammar_engine(code: str):
     return engine
 
 
+def _grammar_from_source(code: str, source, endpoint: str, **params) -> dict[str, Any] | list[dict[str, Any]]:
+    """Get grammar data from content source (for HTTP mode)."""
+    if hasattr(source, 'grammar_levels'):  # ContentSource protocol
+        method = getattr(source, endpoint)
+        return method(code, **params)
+    raise HTTPException(503, "Grammar not available in this content source mode")
+
+
 @router.get("/grammar/levels")
 def grammar_levels(code: str) -> list[dict[str, Any]]:
-    return _grammar_engine(code).levels()
+    engine = _engine_or_none(code)
+    if engine and hasattr(engine, "levels"):
+        return engine.levels()
+    # Fallback to content source
+    source = get_content_source()
+    return _grammar_from_source(code, source, "grammar_levels")
 
 
 @router.get("/grammar/lessons")
@@ -712,28 +774,33 @@ def grammar_lesson_list(
     db: Session = Depends(get_db),
     pilot: Pilot | None = Depends(get_optional_pilot),
 ) -> dict[str, Any]:
-    engine = _grammar_engine(code)
-    summaries = engine.lesson_summaries(level.upper()) if level and hasattr(engine, "lesson_summaries") else []
-    if not summaries and engine:
-        summaries = [
-            _lesson_row(code, lesson, i)
-            for i, lesson in enumerate(engine.lessons(level.upper() or None), 1)
-        ]
+    engine = _engine_or_none(code)
+    if engine:
+        summaries = engine.lesson_summaries(level.upper()) if level and hasattr(engine, "lesson_summaries") else []
+        if not summaries:
+            summaries = [
+                _lesson_row(code, lesson, i)
+                for i, lesson in enumerate(engine.lessons(level.upper() or None), 1)
+            ]
+        else:
+            summaries = [
+                {
+                    "id": row.get("id", ""),
+                    "n": int(row.get("order") or i),
+                    "level": row.get("level", level.upper()),
+                    "module": row.get("subtitle", "") or ", ".join(row.get("topics") or []),
+                    "title": row.get("title", ""),
+                    "en": "",
+                    "summary": row.get("subtitle", ""),
+                    "theory_count": 0,
+                    "exercise_count": int(row.get("drill_count") or 0),
+                }
+                for i, row in enumerate(summaries, 1)
+            ]
     else:
-        summaries = [
-            {
-                "id": row.get("id", ""),
-                "n": int(row.get("order") or i),
-                "level": row.get("level", level.upper()),
-                "module": row.get("subtitle", "") or ", ".join(row.get("topics") or []),
-                "title": row.get("title", ""),
-                "en": "",
-                "summary": row.get("subtitle", ""),
-                "theory_count": 0,
-                "exercise_count": int(row.get("drill_count") or 0),
-            }
-            for i, row in enumerate(summaries, 1)
-        ]
+        # HTTP mode
+        source = get_content_source()
+        summaries = _grammar_from_source(code, source, "grammar_lessons", level=level)
     worked = course.worked_keys(db, pilot.id if pilot else 0, code, "lesson")
     summaries = course.unworked_first(
         summaries, lambda row: course.lesson_key(str(row.get("id") or "")), worked
@@ -750,73 +817,85 @@ def grammar_lesson_detail(
     db: Session = Depends(get_db),
     pilot: Pilot | None = Depends(get_optional_pilot),
 ) -> dict[str, Any]:
-    engine = _grammar_engine(code)
-    lesson = engine.lesson(lesson_id)
-    if not lesson:
-        raise HTTPException(404, "lesson not found")
-    bridge = engine.bridge(lesson_id) if engine else {}
-    theory = []
-    examples = []
-    for block in lesson.get("theory") or []:
-        kind = block.get("kind")
-        if kind == "text":
-            theory.append({"p": block.get("text", "")})
-        elif kind == "rule":
-            theory.append({"h": block.get("title", ""), "p": block.get("text", "")})
-        elif kind == "table":
-            table = engine.table(block.get("ref", "")) if engine else None
-            if table:
-                theory.append(
+    engine = _engine_or_none(code)
+    if engine:
+        lesson = engine.lesson(lesson_id)
+        if not lesson:
+            raise HTTPException(404, "lesson not found")
+        bridge = engine.bridge(lesson_id) if engine else {}
+        theory = []
+        examples = []
+        for block in lesson.get("theory") or []:
+            kind = block.get("kind")
+            if kind == "text":
+                theory.append({"p": block.get("text", "")})
+            elif kind == "rule":
+                theory.append({"h": block.get("title", ""), "p": block.get("text", "")})
+            elif kind == "table":
+                table = engine.table(block.get("ref", "")) if engine else None
+                if table:
+                    theory.append(
+                        {
+                            "h": table.get("title", ""),
+                            "table": {"head": table.get("columns", []), "rows": table.get("rows", [])},
+                        }
+                    )
+            elif kind == "example":
+                examples.append(
                     {
-                        "h": table.get("title", ""),
-                        "table": {"head": table.get("columns", []), "rows": table.get("rows", [])},
+                        "en": block.get("de", "") or block.get("text", ""),
+                        "ru": block.get("ru", "") or block.get("translation", ""),
                     }
                 )
-        elif kind == "example":
-            examples.append(
+        drills = []
+        for drill in lesson.get("drills") or []:
+            answers = drill.get("answer") or []
+            if isinstance(answers, str):
+                answers = [answers]
+            typ = str(drill.get("type", "fill"))
+            drills.append(
                 {
-                    "en": block.get("de", "") or block.get("text", ""),
-                    "ru": block.get("ru", "") or block.get("translation", ""),
+                    "id": drill.get("id", ""),
+                    "type": typ,
+                    "q": drill.get("prompt", ""),
+                    "options": list(drill.get("options") or []),
+                    "a": _accepted_answers(code, [str(item) for item in answers], typ),
+                    "why": drill.get("why", ""),
                 }
             )
-    drills = []
-    for drill in lesson.get("drills") or []:
-        answers = drill.get("answer") or []
-        if isinstance(answers, str):
-            answers = [answers]
-        typ = str(drill.get("type", "fill"))
-        drills.append(
-            {
-                "id": drill.get("id", ""),
-                "type": typ,
-                "q": drill.get("prompt", ""),
-                "options": list(drill.get("options") or []),
-                "a": _accepted_answers(code, [str(item) for item in answers], typ),
-                "why": drill.get("why", ""),
-            }
-        )
-    trap = bridge.get("trap")
-    can_do = bridge.get("can_do")
-    pid = pilot.id if pilot else 0
-    worked = course.worked_keys(db, pid, code)
-    for drill in drills:
-        drill["worked"] = course.exercise_key(lesson_id, str(drill.get("id") or "")) in worked
-    return {
-        **_lesson_row(code, lesson, int(lesson.get("order") or 0)),
-        "worked": course.lesson_key(lesson_id) in worked,
-        "can_do": [can_do] if isinstance(can_do, str) else list(can_do or []),
-        "bridge": bridge.get("bridge", ""),
-        "traps": [{"bad": "", "good": "", "why": trap}] if trap else [],
-        "theory": theory,
-        "examples": examples,
-        "exercises": drills,
-    }
+        trap = bridge.get("trap")
+        can_do = bridge.get("can_do")
+        pid = pilot.id if pilot else 0
+        worked = course.worked_keys(db, pid, code)
+        for drill in drills:
+            drill["worked"] = course.exercise_key(lesson_id, str(drill.get("id") or "")) in worked
+        return {
+            **_lesson_row(code, lesson, int(lesson.get("order") or 0)),
+            "worked": course.lesson_key(lesson_id) in worked,
+            "can_do": [can_do] if isinstance(can_do, str) else list(can_do or []),
+            "bridge": bridge.get("bridge", ""),
+            "traps": [{"bad": "", "good": "", "why": trap}] if trap else [],
+            "theory": theory,
+            "examples": examples,
+            "exercises": drills,
+        }
+    # HTTP mode
+    source = get_content_source()
+    lesson = _grammar_from_source(code, source, "grammar_lesson", lesson_id=lesson_id)
+    if not lesson:
+        raise HTTPException(404, "lesson not found")
+    # For HTTP mode, we return the lesson data as-is from the content API
+    # The frontend expects the same structure
+    return lesson
 
 
 @router.get("/grammar/tables")
 def grammar_tables(code: str, level: str = "") -> list[dict[str, Any]]:
-    engine = _grammar_engine(code)
-    return engine.tables(level.upper() or None) if hasattr(engine, "tables") else []
+    engine = _engine_or_none(code)
+    if engine and hasattr(engine, "tables"):
+        return engine.tables(level.upper() or None)
+    source = get_content_source()
+    return _grammar_from_source(code, source, "grammar_tables", level=level)
 
 
 @router.post("/grammar/check")
@@ -833,54 +912,58 @@ def grammar_check(
     даёт объяснение «почему» и эталон, но его внутренняя нормализация слишком
     мягкая для кнопок, поэтому итоговое решение принимается здесь.
     """
-    engine = _grammar_engine(code)
-    lesson = engine.lesson(body.lesson_id)
-    if not lesson:
-        raise HTTPException(404, "lesson not found")
-    drill = next(
-        (d for d in lesson.get("drills") or [] if d.get("id") == body.drill_id),
-        None,
-    )
-    if drill is None:
-        raise HTTPException(404, "drill not found")
-    from stamina.languages.core.base import Exercise
+    engine = _engine_or_none(code)
+    if engine:
+        lesson = engine.lesson(body.lesson_id)
+        if not lesson:
+            raise HTTPException(404, "lesson not found")
+        drill = next(
+            (d for d in lesson.get("drills") or [] if d.get("id") == body.drill_id),
+            None,
+        )
+        if drill is None:
+            raise HTTPException(404, "drill not found")
+        from stamina.languages.core.base import Exercise
 
-    expected = drill.get("answer") or []
-    if isinstance(expected, str):
-        expected = [expected]
-    exercise = Exercise(
-        id=str(drill.get("id", "")),
-        topic_id=body.lesson_id,
-        type=str(drill.get("type", "fill")),
-        prompt=str(drill.get("prompt", "")),
-        expected_answer=[str(a) for a in expected],
-        options=[str(o) for o in drill.get("options") or []],
-        metadata={"why": drill.get("why", ""), "lesson_id": body.lesson_id},
-    )
-    verdict = engine.validate_answer(exercise, body.answer.strip())
-    typ = str(drill.get("type", "fill"))
-    expected_strings = [str(a) for a in expected]
-    accepted = _accepted_answers(code, expected_strings, typ)
-    correct = body.answer.strip() in accepted
-    if correct and pilot:
-        course.mark_worked(
-            db, pilot.id, code, "exercise",
-            course.exercise_key(body.lesson_id, str(drill.get("id") or body.drill_id)),
+        expected = drill.get("answer") or []
+        if isinstance(expected, str):
+            expected = [expected]
+        exercise = Exercise(
+            id=str(drill.get("id", "")),
+            topic_id=body.lesson_id,
+            type=str(drill.get("type", "fill")),
+            prompt=str(drill.get("prompt", "")),
+            expected_answer=[str(a) for a in expected],
+            options=[str(o) for o in drill.get("options") or []],
+            metadata={"why": drill.get("why", ""), "lesson_id": body.lesson_id},
         )
-        course.finish_lesson(
-            db,
-            pilot.id,
-            code,
-            body.lesson_id,
-            [str(d.get("id") or "") for d in lesson.get("drills") or [] if d.get("id")],
-        )
-    return {
-        "correct": correct,
-        "score": 1.0 if correct else 0.0,
-        "feedback": "" if correct else (str(drill.get("why") or "") or verdict.feedback or ""),
-        "correct_answer": expected_strings[0] if expected_strings else verdict.correct_answer,
-        "answers": expected_strings,
-    }
+        verdict = engine.validate_answer(exercise, body.answer.strip())
+        typ = str(drill.get("type", "fill"))
+        expected_strings = [str(a) for a in expected]
+        accepted = _accepted_answers(code, expected_strings, typ)
+        correct = body.answer.strip() in accepted
+        if correct and pilot:
+            course.mark_worked(
+                db, pilot.id, code, "exercise",
+                course.exercise_key(body.lesson_id, str(drill.get("id") or body.drill_id)),
+            )
+            course.finish_lesson(
+                db,
+                pilot.id,
+                code,
+                body.lesson_id,
+                [str(d.get("id") or "") for d in lesson.get("drills") or [] if d.get("id")],
+            )
+        return {
+            "correct": correct,
+            "score": 1.0 if correct else 0.0,
+            "feedback": "" if correct else (str(drill.get("why") or "") or verdict.feedback or ""),
+            "correct_answer": expected_strings[0] if expected_strings else verdict.correct_answer,
+            "answers": expected_strings,
+        }
+    # HTTP mode
+    source = get_content_source()
+    return _grammar_from_source(code, source, "grammar_check", lesson_id=body.lesson_id, drill_id=body.drill_id, answer=body.answer)
 
 
 # --- Прогресс и настройки ----------------------------------------------------
