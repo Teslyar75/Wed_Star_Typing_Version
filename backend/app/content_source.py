@@ -128,7 +128,7 @@ class _LocalStaminaSource(ContentSource):
     """
 
     def __init__(self):
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()  # _get_engine/_get_vocab вызывают _get_registry под тем же замком
         self._registry = None
         self._vocab_cache: dict[str, Any] = {}
         self._engine_cache: dict[str, Any] = {}
@@ -433,7 +433,7 @@ class _HttpContentSource(ContentSource):
         self.max_retries = max_retries
         self._client: httpx.Client | None = None
         self._etag_cache: dict[str, str] = {}
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()  # _get_engine/_get_vocab вызывают _get_registry под тем же замком
 
     def _get_client(self) -> httpx.Client:
         if self._client is None:
