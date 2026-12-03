@@ -1,6 +1,6 @@
 ﻿# HANDOFF — зеркало отсека «Иностранные языки»
 Ветка: `agent/orion/web-foreign-languages`. PR (draft, не сливать): https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/47
-Обновлено: 2026-12-03 ~21:27 (Europe/Kiev).
+Обновлено: 2026-12-03 ~21:37 (Europe/Kiev).
 
 Читать по порядку: `docs/web/FOREIGN_LANGUAGES_SPEC.md` → `docs/web/PROMPT_RULES.md` → `docs/web/LANGUAGE_CONTENT_ADAPTER.md` → `docs/web/FOREIGN_LANGUAGES_PARITY.md`.
 
@@ -14,15 +14,15 @@
 ## Статус шагов
 | Шаг | Статус | Коммит |
 |---|---|---|
-| ТЗ + архитектура адаптера + правила | готово | 36bff2b, 3045646; правило про базу — этот коммит |
+| ТЗ + архитектура адаптера + правила | готово | 36bff2b, 3045646; правило про базу: ea59336 |
 | S0 аудит PARITY.md | готово, таблица НЕ верифицирована | f6d74ae |
 | SA ContentSource (режим local) | готово | f53957f |
 | FIX тесты SA | готово, pytest зелёный | 37d0767 |
-| S1 сетка + шапка + вкладки | частично: `4efa45e`; tsc красный (`LangCode` включает en, страницы book/log/settings/grammar — нет). Клик по EN должен открывать родной отсек английского. auto — таймаут 10 мин без правок; nemotron-3-ultra-550b в прогоне. | 4efa45e |
-| S2–S11 | не начаты | — |
+| S1 сетка + шапка + вкладки | частично: `4efa45e`. tsc всё ещё красный (LangCode включает en; book/log/settings/grammar — нет). Клик по EN ещё не открывает родной отсек английского. Прогоны 10 мин: freellmapi/auto — таймаут без правок; freellmapi/nemotron-3-ultra-550b — таймаут, только чтение screen.py, без коммита. gate: tsc=2, vitest=0. | 4efa45e |
+| S2–S11 | не начаты (ждём зелёный S1) | — |
 | Этап 2 адаптера | не начинать (ждём хостинг) | — |
 
 ## Как продолжить
-1. Довести S1: tsc зелёный; клик по EN → `setTab("english")` (проп из App.tsx), не передавать `"en"` в страницы DE/FR/IT/ES; `npx tsc --noEmit && npx vitest run`; коммит + push.
-2. Дальше S2 (ОБЗОР) и т.д. по SPEC, по одному шагу. Данные только через адаптер. Базу в веб-репо не коммитить.
-3. Модели: `freellmapi/auto`, `freellmapi/nemotron-3-ultra-550b`. Таймаут прогона 10 мин. Worktree: `D:\tmp\stw-languages`.
+1. Довести S1 узким промптом (или дольше, чем 10 мин — модели не успевают написать код): tsc зелёный; клик по EN → проп `onOpenEnglish` / `setTab("english")` из App.tsx; не передавать `"en"` в страницы DE/FR/IT/ES; `npx tsc --noEmit && npx vitest run`; коммит + push.
+2. Затем S2 и далее по SPEC, по одному шагу. Базу в веб-репо не коммитить.
+3. Worktree: `D:\tmp\stw-languages`.
