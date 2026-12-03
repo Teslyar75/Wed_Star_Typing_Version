@@ -22,6 +22,7 @@ from app.auth_deps import get_current_pilot, get_optional_pilot
 from app.config import settings
 from app.content_source import get_content_source, get_vocab_source
 from app.db import get_db
+from app.language_overview import build_overview, study_slugs
 from app.language_progress import (
     DEFAULT_SETTINGS,
     LanguageWordProgress,  # noqa: F401  (регистрация модели на Base)
@@ -974,6 +975,19 @@ def language_progress(
     """Прогресс языка в форме, которую ждёт фронтенд (xp/cards/words/settings)."""
     _require_plugin(code)
     return load_progress(db, pilot.id if pilot else 0, code).to_json()
+
+
+@router.get("/overview")
+def language_overview(
+    code: str,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict[str, Any]:
+    """Обзор «КУРС НА СЕГОДНЯ»: due, new_available, streak, best_streak, session_len."""
+    plugin = _require_plugin(code)
+    vocab = _vocab(code)
+    progress = load_progress(db, pilot.id if pilot else 0, code)
+    return build_overview(progress, study_slugs(plugin, vocab))
 
 
 class SettingsIn(BaseModel):
