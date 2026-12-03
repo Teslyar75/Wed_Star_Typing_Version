@@ -1,14 +1,14 @@
 /** Страница грамматики для иностранных языков (DE/FR/ES/IT) — вкладки вместо скролла. */
 import { useCallback, useEffect, useState } from "react";
 import { t } from "../i18n";
-import type {
+import type { LangCode,
   LanguageProfile,
   LanguageProgress,
   LanguageSettings,
   LanguageGrammarLessonSummary,
   LanguageGrammarLessonDetail,
   LanguageGrammarDrill,
-} from "./types";
+ } from "./types";
 import {
   fetchGrammarLessons,
   fetchGrammarLessonDetail,
@@ -17,7 +17,7 @@ import {
 } from "./api";
 
 type Props = {
-  lang: "de" | "fr" | "es" | "it";
+  lang: LangCode;
   profile: LanguageProfile;
   progress: LanguageProgress;
   settings: LanguageSettings | null;

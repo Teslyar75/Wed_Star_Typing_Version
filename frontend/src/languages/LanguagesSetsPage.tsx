@@ -2,13 +2,13 @@
 import { useEffect, useState } from "react";
 import { t } from "../i18n";
 import { speakText } from "../english/speak";
-import type { LanguageProfile, LanguageProgress, LanguageSetSummary } from "./types";
+import type { LangCode, LanguageProfile, LanguageProgress, LanguageSetSummary  } from "./types";
 import { fetchLanguageSetWords, fetchLanguageCefrLevels, fetchLanguageCefrWords, postLanguageKnown } from "./api";
 
 type Tab = "freq" | "cefr";
 
 type Props = {
-  lang: "de" | "fr" | "es" | "it";
+  lang: LangCode;
   profile: LanguageProfile;
   progress: LanguageProgress;
   settings: LanguageProgress["settings"] | null;

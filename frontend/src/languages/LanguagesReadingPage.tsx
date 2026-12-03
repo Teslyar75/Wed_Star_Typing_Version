@@ -1,11 +1,11 @@
 /** Страница чтения вслух для иностранных языков (DE/FR/ES/IT). */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
-import type {
+import type { LangCode,
   LanguageProfile,
   LanguageProgress,
   LanguageSettings,
-} from "./types";
+ } from "./types";
 import {
   fetchReadingQueue,
   fetchReadingSentences,
@@ -15,7 +15,7 @@ import { speakText } from "../english/speak";
 import { speechRecognitionCtor, type LangRecognition } from "./speech";
 
 type Props = {
-  lang: "de" | "fr" | "es" | "it";
+  lang: LangCode;
   profile: LanguageProfile;
   progress: LanguageProgress;
   settings: LanguageSettings | null;
@@ -114,7 +114,7 @@ export default function LanguagesReadingPage({
       return;
     }
     const recognition = new SpeechRecognition();
-    recognition.lang = lang === "de" ? "de-DE" : lang === "fr" ? "fr-FR" : lang === "es" ? "es-ES" : "it-IT";
+    recognition.lang = { de: "de-DE", fr: "fr-FR", es: "es-ES", it: "it-IT", en: "en-US" }[lang];
     recognition.interimResults = false;
     recognition.maxAlternatives = 3;
     recognition.continuous = false;

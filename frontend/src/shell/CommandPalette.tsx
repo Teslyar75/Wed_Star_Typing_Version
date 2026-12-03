@@ -21,7 +21,7 @@ const ITEMS: Item[] = [
   { kind: "tab", id: "cargo", labelKey: "own_text", search: "cargo" },
   { kind: "tab", id: "log", labelKey: "flight_log", search: "log" },
   { kind: "tab", id: "bridgeSettings", labelKey: "bridge_settings", search: "bridgeSettings" },
-  { kind: "tab", id: "english", labelKey: "english", search: "english" },
+  { kind: "tab", id: "languages", labelKey: "languages", search: "languages english иностранные английский" },
   { kind: "tab", id: "speedread", labelKey: "speedread", search: "speedread" },
   { kind: "tab", id: "lounge", labelKey: "lounge", search: "lounge" },
   { kind: "tab", id: "radio", labelKey: "radio", search: "radio" },

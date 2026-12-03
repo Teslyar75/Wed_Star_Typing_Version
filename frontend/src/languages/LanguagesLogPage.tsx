@@ -1,9 +1,9 @@
 /** Страница «Журнал» (log) — история изучения. */
 import { t } from "../i18n";
-import type { LanguageProfile, LanguageProgress } from "./types";
+import type { LangCode, LanguageProfile, LanguageProgress  } from "./types";
 
 type Props = {
-  lang: "de" | "fr" | "es" | "it";
+  lang: LangCode;
   profile: LanguageProfile;
   progress: LanguageProgress;
   onReviewMistakes: () => void;

@@ -83,6 +83,10 @@ const STUB_PROG: LanguageProgress = {
 
 const LAST_SCAN_KEY = "st_lang_last_scan";
 
+type Props = {
+  initialLang?: LangCode | null;
+};
+
 function readLastScan(): string {
   try {
     return (localStorage.getItem(LAST_SCAN_KEY) || "").trim();
@@ -101,10 +105,17 @@ function writeLastScan(word: string) {
   }
 }
 
-export default function LanguagesPanel() {
+export default function LanguagesPanel({ initialLang = null }: Props) {
   const [plugins, setPlugins] = useState<LanguagePlugin[]>([]);
   const [page, setPage] = useState<LangPage>("overview");
-  const [currentLang, setCurrentLang] = useState<LangCode | null>(null);
+  const [currentLang, setCurrentLang] = useState<LangCode | null>(initialLang);
+  useEffect(() => {
+    if (initialLang) {
+      setCurrentLang(initialLang);
+      setPage("overview");
+    }
+  }, [initialLang]);
+
   const [langProfile, setLangProfile] = useState<LanguageProfile | null>(null);
   const [scanQ, setScanQ] = useState(() => readLastScan());
   const [scanSeed, setScanSeed] = useState(() => readLastScan());

@@ -1,11 +1,11 @@
 /** Страница настроек языка. */
 import { useState } from "react";
 import { t } from "../i18n";
-import type { LanguageProfile, LanguageProgress } from "./types";
+import type { LangCode, LanguageProfile, LanguageProgress  } from "./types";
 import { postLanguageSettings } from "./api";
 
 type Props = {
-  lang: "de" | "fr" | "es" | "it";
+  lang: LangCode;
   profile: LanguageProfile;
   progress: LanguageProgress;
   settings: LanguageProgress["settings"] | null;

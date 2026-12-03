@@ -65,7 +65,7 @@ export function zoneOf(tab: Tab): ZoneId {
   ) {
     return "bridge";
   }
-  if (tab === "english") return "languages";
+  if (tab === "english") return "languages"; // legacy tab → зона «Иностранные языки»
   if (tab === "terraformer") return "terraformer";
   return tab;
 }

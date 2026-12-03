@@ -2,11 +2,11 @@
 import { useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import { fetchLanguageLookup, fetchLanguageWord, postLanguageKnown } from "./api";
-import type { LanguageWord } from "./types";
+import type { LangCode, LanguageWord  } from "./types";
 import { speechRecognitionCtor, type LangRecognition } from "./speech";
 
 type Props = {
-  lang: "de" | "fr" | "es" | "it";
+  lang: LangCode;
   initialQuery: string;
   _onDuck: (on: boolean) => void;
   backPage: "overview" | "sets" | "practice" | "reading" | "review" | "warehouse" | "book" | "log" | "settings" | "grammar" | "scanner";
@@ -197,7 +197,7 @@ export default function LanguagesScannerPage({
       return;
     }
     const recognition = new SpeechRecognition();
-    recognition.lang = lang === "de" ? "de-DE" : lang === "fr" ? "fr-FR" : lang === "es" ? "es-ES" : "it-IT";
+    recognition.lang = { de: "de-DE", fr: "fr-FR", es: "es-ES", it: "it-IT", en: "en-US" }[lang];
     recognition.interimResults = false;
     recognition.maxAlternatives = 3;
     recognition.continuous = false;

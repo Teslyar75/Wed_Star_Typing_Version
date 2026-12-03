@@ -1,7 +1,7 @@
 /** Страница практики (миссии) для иностранных языков. */
 import { useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
-import type { LanguageProfile, LanguageProgress } from "./types";
+import type { LangCode, LanguageProfile, LanguageProgress  } from "./types";
 import { fetchLanguagePractice, postLanguagePracticeAnswer } from "./api";
 
 type Mission = {
@@ -16,7 +16,7 @@ type Mission = {
 };
 
 type Props = {
-  lang: "de" | "fr" | "es" | "it";
+  lang: LangCode;
   profile: LanguageProfile;
   progress: LanguageProgress;
   settings: LanguageProgress["settings"] | null;

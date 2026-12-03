@@ -1,12 +1,12 @@
 /** Страница «Склад» (warehouse) — слова в ожидании изучения. */
 import { useEffect, useState } from "react";
 import { t } from "../i18n";
-import type { LanguageProfile, LanguageProgress } from "./types";
+import type { LangCode, LanguageProfile, LanguageProgress  } from "./types";
 import { fetchLanguageWarehouse, postLanguageKnown } from "./api";
 import type { LangWordRow } from "./api";
 
 type Props = {
-  lang: "de" | "fr" | "es" | "it";
+  lang: LangCode;
   profile: LanguageProfile;
   progress: LanguageProgress;
   settings: LanguageProgress["settings"] | null;

@@ -49,7 +49,6 @@ const ASK_CREW_KEY = "st_ask_crew_on_start";
 
 type SpaceProfile = "frost" | "light" | "full";
 
-const EnglishPanel = lazy(() => import("./english/EnglishPanel"));
 const LanguagesPanel = lazy(() => import("./languages/LanguagesPanel"));
 const SpeedReadPanel = lazy(() => import("./speedread/SpeedReadPanel"));
 const MissionsPanel = lazy(() => import("./missions/MissionsPanel"));
@@ -84,6 +83,7 @@ export default function App() {
   const stageRef = useRef<HTMLElement>(null);
   const { fullscreen, toggleFullscreen } = useElementFullscreen(stageRef);
   const [tab, setTabState] = useState<Tab>("bridge");
+  const [langFocus, setLangFocus] = useState<string | null>(null);
   const [lang, setLangState] = useState(getLang());
   const [helpOpen, setHelpOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -116,6 +116,10 @@ export default function App() {
     /* Справка только по F1/? на уже выбранной вкладке — при смене раздела закрываем. */
     setHelpOpen(false);
     setCmdOpen(false);
+    if (next === "english") {
+      setLangFocus("en");
+      next = "languages";
+    }
     setTabState((cur) => {
       if (cur !== next) {
         prevTabRef.current = cur;
@@ -552,11 +556,8 @@ export default function App() {
         <LazyTab when={tab === "bridgeSettings"}>
           <BridgeSettingsPage />
         </LazyTab>
-        <LazyTab when={tab === "english"}>
-          <EnglishPanel />
-        </LazyTab>
         <LazyTab when={tab === "languages"}>
-          <LanguagesPanel />
+          <LanguagesPanel initialLang={langFocus === "en" ? "en" : langFocus as "de" | "en" | "fr" | "es" | "it" | null} />
         </LazyTab>
         <LazyTab when={tab === "speedread"}>
           <SpeedReadPanel onOpenBridge={() => setTab("bridge")} />

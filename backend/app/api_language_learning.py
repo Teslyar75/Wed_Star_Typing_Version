@@ -164,9 +164,6 @@ def _sections(plugin) -> list[str]:
         sections.append("grammar")
     if engine and hasattr(engine, "tables") and engine.tables():
         sections.append("tables")
-    if plugin.code == "en":
-        # Мёрфи лежит в english/grammar, а не в плагине, но он реально доступен.
-        sections.extend(["grammar", "warehouse", "verbs", "books", "thematic"])
     return list(dict.fromkeys(sections))
 
 

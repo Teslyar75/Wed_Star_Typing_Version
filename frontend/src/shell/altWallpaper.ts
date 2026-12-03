@@ -4,6 +4,7 @@ const PROFILE: Record<string, string> = { spaceship: "starship", steampunk: "ste
 const ZONE_FILE: Record<string, string> = {
   bridge: "bridge",
   english: "english",
+  languages: "english",
   speed: "speedread",
   lounge: "lounge",
   radio: "radio",
