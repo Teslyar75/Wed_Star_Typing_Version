@@ -1,4 +1,4 @@
-"""Tests for language_overview module — study_slugs and build_overview."""
+"""Tests for language_overview module — study_slugs, build_overview, and build_sectors."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ os.environ["DATABASE_URL"] = "sqlite:///./test_language_overview_course.db"
 
 import pytest  # noqa: E402
 
-from app.language_overview import build_overview, study_slugs  # noqa: E402
+from app.language_overview import build_overview, build_sectors, study_slugs  # noqa: E402
 
 
 class FakeVocab:

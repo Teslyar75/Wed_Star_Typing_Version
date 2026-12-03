@@ -83,3 +83,80 @@ def build_overview(progress: Any, slugs: list[str]) -> dict[str, Any]:
         "best_streak": best_streak,
         "session_len": session_len,
     }
+
+
+LEVELS = ("A1", "A2", "B1", "B2", "C1", "C2")
+
+
+def build_sectors(plugin: Any, vocab: Any, progress: Any) -> list[dict[str, Any]]:
+    """Build sector cards for each CEFR level, mirroring desktop _build_overview.
+
+    Args:
+        plugin: Language plugin with `freq_sets` attribute (list of objects with `id`, `size`, `short_code`).
+        vocab: Vocabulary source with `get_slugs_by_freq_band(freq_id)` and `get_word(slug)`.
+        progress: Progress object with:
+            - `data["cards"]` dict of all progress cards
+            - `data["words"]` dict of all word progress
+            - `is_known(slug)` -> bool
+            - `is_learned(slug)` -> bool
+
+    Returns:
+        List of dicts with keys: level, id, code, size, total, known.
+        Levels without a matching freq set are skipped.
+    """
+    freq_sets = getattr(plugin, "freq_sets", None)
+    if not freq_sets:
+        return []
+
+    seen_cards = set(progress.data.get("cards", {}))
+    seen_words = set(progress.data.get("words", {}))
+    seen = seen_cards | seen_words
+
+    sectors: list[dict[str, Any]] = []
+    for level in LEVELS:
+        level_lower = level.casefold()
+        freq = None
+        for f in freq_sets:
+            freq_id = getattr(f, "id", "")
+            if freq_id.casefold().endswith(level_lower):
+                freq = f
+                break
+        if freq is None:
+            continue
+
+        freq_id = getattr(freq, "id", "")
+        short_code = getattr(freq, "short_code", "")
+        freq_size = getattr(freq, "size", 0)
+        try:
+            size_int = int(freq_size)
+        except (TypeError, ValueError):
+            size_int = 0
+
+        slugs = vocab.get_slugs_by_freq_band(freq_id)
+        have = len(slugs)
+
+        total = min(have, size_int) if have else size_int
+
+        known = 0
+        for slug in seen:
+            if not (progress.is_known(slug) or progress.is_learned(slug)):
+                continue
+            word = vocab.get_word(slug)
+            if word is None:
+                continue
+            word_band = getattr(word, "frequency_band", None)
+            if word_band == freq_id:
+                known += 1
+
+        sectors.append(
+            {
+                "level": level,
+                "id": freq_id,
+                "code": short_code,
+                "size": size_int,
+                "total": total,
+                "known": known,
+            }
+        )
+
+    return sectors
