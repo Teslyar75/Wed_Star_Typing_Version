@@ -1,9 +1,9 @@
 /** Обзор ИНОСТРАННЫХ ЯЗЫКОВ — сетка карточек DE/FR/ES/IT. */
 import { useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
-import type { LanguagePlugin, LanguageProfile, LanguageProgress, LangCode, LangPage } from "./types";
-import { fetchLanguageWordOfDay } from "./api";
-import { todayRing, ringColorVar } from "./overviewToday";
+import type { LanguagePlugin, LanguageProfile, LanguageProgress, LangCode, LangPage, LanguageOverviewCourse } from "./types";
+import { fetchLanguageWordOfDay, fetchLanguageOverview } from "./api";
+import { todayRing, ringColorVar, streakText, quickMissionLabel } from "./overviewToday";
 
 type Props =
   | {
@@ -34,7 +34,7 @@ function AccRingMini({ pct, sub }: { pct: number; sub: string }) {
   const col = ringColorVar(pct);
   return (
     <div className="en-ring">
-      <div className="en-ring-title">{t("daily_goal")}</div>
+      <div className="en-ring-title">{t("ДНЕВНАЯ ЦЕЛЬ")}</div>
       <svg viewBox="0 0 120 120" className="en-ring-svg" aria-hidden>
         <circle cx="60" cy="60" r={r} fill="none" stroke="color-mix(in srgb, var(--st-cyan) 25%, #061018)" strokeWidth="9" />
         <circle
@@ -117,6 +117,22 @@ export default function LanguagesOverview(props: Props) {
   // Режим: обзор конкретного языка (после выбора)
   const { plugin, progress, settings, onStartLesson, onQuickMission, onOpenSet, onScanWord, onBack } = props;
   const { xp, goal, pct, sub } = todayRing(progress);
+  const [course, setCourse] = useState<LanguageOverviewCourse | null>(null);
+
+  // Загрузка обзора курса (due, new_available, streak, best_streak, session_len)
+  useEffect(() => {
+    let cancelled = false;
+    fetchLanguageOverview(plugin.code)
+      .then((c) => {
+        if (!cancelled) setCourse(c);
+      })
+      .catch(() => {
+        /* ignore */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [plugin.code]);
 
   // Загрузка "слова дня"
   useEffect(() => {
@@ -229,27 +245,30 @@ export default function LanguagesOverview(props: Props) {
         </div>
 
         <aside className="inst-panel lang-today tone-amber">
-          <h3>{t("lang_course_today")}</h3>
+          <h3>{t("КУРС НА СЕГОДНЯ")}</h3>
           <div className="lang-today-body">
             <AccRingMini pct={pct} sub={sub} />
             <ul className="tele-list lang-today-stats">
               <li className="tele-time">
-                <span className="lab">{t("to_review")}</span>
-                <strong>{Object.values(progress.cards || {}).filter((c) => c.due <= Date.now()).length}</strong>
+                <span className="lab">{t("К ПОВТОРЕНИЮ")}</span>
+                <strong>{course?.due ?? "—"}</strong>
               </li>
               <li className="tele-ok">
-                <span className="lab">{t("new_available")}</span>
-                <strong>{settings?.new_per_day ?? 20}</strong>
+                <span className="lab">{t("НОВЫХ ДОСТУПНО")}</span>
+                <strong>{course?.new_available ?? "—"}</strong>
+              </li>
+              <li className="tele-ok">
+                <span className="lab">{t("СЕРИЯ ДНЕЙ / ЛУЧШАЯ")}</span>
+                <strong>{streakText(course)}</strong>
               </li>
             </ul>
             <div className="lang-today-acts">
               <button type="button" className="hud-btn amber" onClick={onStartLesson}>
-                ▶ {t("start_lesson")}
+                {t("▶ НАЧАТЬ ЗАНЯТИЕ")}
               </button>
               <button type="button" className="hud-btn" onClick={onQuickMission}>
-                {t("quick_mission")}
+                {quickMissionLabel(t("БЫСТРАЯ МИССИЯ · {0}"), course?.session_len ?? settings?.session_len)}
               </button>
-              <p className="muted lang-today-hint">{t("course_hint")}</p>
             </div>
           </div>
         </aside>

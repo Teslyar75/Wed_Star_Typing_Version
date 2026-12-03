@@ -1,4 +1,4 @@
-import type { LanguageProgress } from "./types";
+import type { LanguageProgress, LanguageOverviewCourse } from "./types";
 
 function localDateStr(): string {
   const d = new Date();
@@ -31,4 +31,13 @@ export function ringColorVar(pct: number): string {
   if (pct >= 96) return "var(--st-ok)";
   if (pct >= 90) return "var(--st-accent)";
   return "var(--st-error)";
+}
+
+export function streakText(c: LanguageOverviewCourse | null): string {
+  if (!c) return "—";
+  return `${c.streak} / ${Math.max(c.streak, c.best_streak)}`;
+}
+
+export function quickMissionLabel(template: string, sessionLen: number | null | undefined): string {
+  return template.replace("{0}", String(sessionLen ?? 10));
 }

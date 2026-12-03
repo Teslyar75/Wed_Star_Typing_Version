@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { todayRing, ringColorVar } from "./overviewToday";
-import type { LanguageProgress } from "./types";
+import { todayRing, ringColorVar, streakText, quickMissionLabel } from "./overviewToday";
+import type { LanguageProgress, LanguageOverviewCourse } from "./types";
 
 function makeProgress(overrides: Partial<LanguageProgress> = {}): LanguageProgress {
   const base: LanguageProgress = {
@@ -98,5 +98,44 @@ describe("ringColorVar", () => {
   it("returns var(--st-ok) at 96 and above", () => {
     expect(ringColorVar(96)).toBe("var(--st-ok)");
     expect(ringColorVar(100)).toBe("var(--st-ok)");
+  });
+});
+
+describe("streakText", () => {
+  it("returns em dash for null", () => {
+    expect(streakText(null)).toBe("—");
+  });
+
+  it("formats streak / best_streak when best_streak >= streak", () => {
+    const course: LanguageOverviewCourse = {
+      due: 5,
+      new_available: 10,
+      streak: 3,
+      best_streak: 7,
+      session_len: 10,
+    };
+    expect(streakText(course)).toBe("3 / 7");
+  });
+
+  it("formats streak / streak when streak > best_streak", () => {
+    const course: LanguageOverviewCourse = {
+      due: 5,
+      new_available: 10,
+      streak: 10,
+      best_streak: 7,
+      session_len: 10,
+    };
+    expect(streakText(course)).toBe("10 / 10");
+  });
+});
+
+describe("quickMissionLabel", () => {
+  it("replaces {0} with provided sessionLen", () => {
+    expect(quickMissionLabel("БЫСТРАЯ МИССИЯ · {0}", 15)).toBe("БЫСТРАЯ МИССИЯ · 15");
+  });
+
+  it("defaults to 10 when sessionLen is null or undefined", () => {
+    expect(quickMissionLabel("БЫСТРАЯ МИССИЯ · {0}", null)).toBe("БЫСТРАЯ МИССИЯ · 10");
+    expect(quickMissionLabel("БЫСТРАЯ МИССИЯ · {0}", undefined)).toBe("БЫСТРАЯ МИССИЯ · 10");
   });
 });
