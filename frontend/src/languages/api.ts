@@ -1,6 +1,7 @@
 /** API клиент для раздела «ИНОСТРАННЫЕ ЯЗЫКИ». */
 import type {
   LanguagePlugin,
+  LangCode,
   LanguageProfile,
   LanguageProgress,
   LanguageOverviewCourse,
@@ -76,10 +77,31 @@ export interface ReadingRecordOut {
 
 const BASE = "/api/languages";
 
+interface LanguageBackendRow {
+  code: string;
+  name: string;
+  native_name: string;
+  flag: string;
+  available_sections?: string[];
+}
+
 export async function fetchLanguages(): Promise<LanguagePlugin[]> {
   const res = await fetch(`${BASE}`, { credentials: "include" });
   if (!res.ok) throw new Error("Failed to fetch languages");
-  return res.json();
+  const data = await res.json();
+  if (Array.isArray(data)) {
+    return data;
+  }
+  const rows: LanguageBackendRow[] = data.languages ?? [];
+  return rows.map((row) => ({
+    code: row.code as LangCode,
+    name_target: row.name,
+    name_native: row.native_name,
+    flag_emoji: row.flag,
+    sections: row.available_sections ?? [],
+    freq_sets: [],
+    cefr_levels: [],
+  }));
 }
 
 export async function fetchLanguageProfile(code: string): Promise<LanguageProfile> {
