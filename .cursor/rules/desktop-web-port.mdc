@@ -14,3 +14,5 @@ Preserve already successful web solutions (React 19 / TS / Vite / Zustand / Fast
 Do not copy Tk UI literally. Do not invent features absent from desktop without Sergey's explicit scope. Do not delete user data, force-push, or wipe DBs.
 
 Canonical copies of this rule: root `AGENTS.md`, `docs/web/CURSOR_HANDOFF.md`.
+
+Обязательное продолжение: .cursor/rules/desktop-map.mdc (карта docs/graphify).
