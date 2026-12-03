@@ -1,13 +1,13 @@
 /** Обзор ИНОСТРАННЫХ ЯЗЫКОВ — сетка карточек DE/FR/ES/IT. */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
-import type { LanguagePlugin, LanguageProfile, LanguageProgress } from "./types";
+import type { LanguagePlugin, LanguageProfile, LanguageProgress, LangCode, LangPage } from "./types";
 import { fetchLanguageWordOfDay } from "./api";
 
 type Props =
   | {
       plugins: LanguagePlugin[];
-      onSelectLanguage: (lang: "de" | "fr" | "es" | "it") => void;
+      onSelectLanguage: (lang: LangCode) => void;
       onScanWord: (word: string) => void;
     }
   | {
@@ -22,7 +22,7 @@ type Props =
       onBack: () => void;
     };
 
-function isGridMode(props: Props): props is { plugins: LanguagePlugin[]; onSelectLanguage: (lang: "de" | "fr" | "es" | "it") => void; onScanWord: (word: string) => void } {
+function isGridMode(props: Props): props is { plugins: LanguagePlugin[]; onSelectLanguage: (lang: LangCode) => void; onScanWord: (word: string) => void } {
   return "plugins" in props;
 }
 
@@ -57,8 +57,29 @@ function AccRingMini({ pct, sub }: { pct: number; sub: string }) {
   );
 }
 
+function LanguageCard({ plugin, onSelectLanguage }: { plugin: LanguagePlugin; onSelectLanguage: (lang: LangCode) => void }) {
+  return (
+    <button
+      type="button"
+      className="lang-sector tone-ready"
+      onClick={() => onSelectLanguage(plugin.code)}
+    >
+      <div className="lang-sector-flag">{plugin.flag_emoji}</div>
+      <div className="lang-sector-code">{plugin.code.toUpperCase()}</div>
+      <div className="lang-sector-name">{plugin.name_target}</div>
+      <div className="lang-sector-sub">{plugin.name_native}</div>
+      <div className="lang-sector-level">{t("beginner")}</div>
+    </button>
+  );
+}
+
 export default function LanguagesOverview(props: Props) {
   const [wod, setWod] = useState<{ word: string; translation: string; example: string; rank: number; pos: string } | null>(null);
+  const activeTab = useRef<LangPage>("overview");
+
+  function setActiveTab(tab: LangPage) {
+    activeTab.current = tab;
+  }
 
   if (isGridMode(props)) {
     // Режим: выбор языка (сетка 4 карточки)
@@ -76,17 +97,7 @@ export default function LanguagesOverview(props: Props) {
             <h3 className="lang-sec-title">{t("languages")}</h3>
             <div className="lang-groups">
               {props.plugins.map((plugin) => (
-                <button
-                  key={plugin.code}
-                  type="button"
-                  className="lang-sector tone-ready"
-                  onClick={() => props.onSelectLanguage(plugin.code)}
-                >
-                  <div className="lang-sector-flag">{plugin.flag_emoji}</div>
-                  <div className="lang-sector-code">{plugin.code.toUpperCase()}</div>
-                  <div className="lang-sector-name">{plugin.name_target}</div>
-                  <div className="lang-sector-sub">{plugin.name_native}</div>
-                </button>
+                <LanguageCard plugin={plugin} onSelectLanguage={props.onSelectLanguage} />
               ))}
             </div>
           </section>
@@ -135,6 +146,88 @@ export default function LanguagesOverview(props: Props) {
         <button type="button" className="hud-btn muted lang-back-btn" onClick={onBack}>
           ← {t("languages")}
         </button>
+
+        <header className="lang-header">
+          <button type="button" className="hud-btn" onClick={onBack}>
+            ← {t("languages")}
+          </button>
+          <div className="lang-header-flag">{plugin.flag}</div>
+          <div className="lang-header-name">{plugin.name}</div>
+          <div className="lang-header-level">Текущий уровень: Начальный</div>
+        </header>
+
+        <div className="lang-tabs">
+          <button
+            type="button"
+            className={`lang-tab ${activeTab.current === "overview" ? "active" : ""}`}
+            onClick={() => setActiveTab("overview")}
+          >
+            {t("overview")}
+          </button>
+          <button
+            type="button"
+            className={`lang-tab ${activeTab.current === "sets" ? "active" : ""}`}
+            onClick={() => setActiveTab("sets")}
+          >
+            {t("sets")}
+          </button>
+          <button
+            type="button"
+            className={`lang-tab ${activeTab.current === "practice" ? "active" : ""}`}
+            onClick={() => setActiveTab("practice")}
+          >
+            {t("missions")}
+          </button>
+          <button
+            type="button"
+            className={`lang-tab ${activeTab.current === "reading" ? "active" : ""}`}
+            onClick={() => setActiveTab("reading")}
+          >
+            {t("reading")}
+          </button>
+          <button
+            type="button"
+            className={`lang-tab ${activeTab.current === "review" ? "active" : ""}`}
+            onClick={() => setActiveTab("review")}
+          >
+            {t("review")}
+          </button>
+          <button
+            type="button"
+            className={`lang-tab ${activeTab.current === "warehouse" ? "active" : ""}`}
+            onClick={() => setActiveTab("warehouse")}
+          >
+            {t("vocabulary")}
+          </button>
+          <button
+            type="button"
+            className={`lang-tab ${activeTab.current === "book" ? "active" : ""}`}
+            onClick={() => setActiveTab("book")}
+          >
+            {t("from_book")}
+          </button>
+          <button
+            type="button"
+            className={`lang-tab ${activeTab.current === "log" ? "active" : ""}`}
+            onClick={() => setActiveTab("log")}
+          >
+            {t("journal")}
+          </button>
+          <button
+            type="button"
+            className={`lang-tab ${activeTab.current === "settings" ? "active" : ""}`}
+            onClick={() => setActiveTab("settings")}
+          >
+            {t("settings")}
+          </button>
+          <button
+            type="button"
+            className={`lang-tab ${activeTab.current === "grammar" ? "active" : ""}`}
+            onClick={() => setActiveTab("grammar")}
+          >
+            {t("grammar")}
+          </button>
+        </div>
 
         <aside className="inst-panel lang-today tone-amber">
           <h3>{t("lang_course_today")}</h3>

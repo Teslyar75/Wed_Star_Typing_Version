@@ -1,6 +1,6 @@
 /** Типы для раздела «ИНОСТРАННЫЕ ЯЗЫКИ» (DE/FR/ES/IT). */
 
-export type LangCode = "de" | "fr" | "es" | "it";
+export type LangCode = "de" | "en" | "fr" | "es" | "it";
 
 export type LangPage =
   | "overview"
