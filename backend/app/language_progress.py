@@ -375,10 +375,16 @@ class Progress:
                 "due": due_ms,
                 "known": self.is_known(slug),
             }
+        today_str = _today()
+        by_day = self.data["xp"].get("by_day", {})
+        xt = int(by_day.get(today_str, 0) or 0)
+        goal = int(self.settings.get("daily_goal", 30) or 0)
+        if goal == 0:
+            goal = 30
         return {
             "xp": {
                 "total": int(self.data["xp"].get("total", 0) or 0),
-                "by_day": dict(self.data["xp"].get("by_day", {})),
+                "by_day": dict(by_day),
             },
             "cards": cards,
             "words": {slug: self.is_known(slug) for slug in self.data.get("words", {})},
@@ -387,10 +393,11 @@ class Progress:
             "data": {
                 "xp": {
                     "total": int(self.data["xp"].get("total", 0) or 0),
-                    "by_day": dict(self.data["xp"].get("by_day", {})),
+                    "by_day": dict(by_day),
                     "best_streak": int(self.data["xp"].get("best_streak", 0) or 0),
                 }
             },
+            "today": {"date": today_str, "xp": xt, "goal": goal},
         }
 
 
