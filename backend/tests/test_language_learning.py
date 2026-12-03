@@ -156,6 +156,31 @@ def test_known_progress_lives_on_server_per_language() -> None:
     assert client.get("/api/languages/de/lookup?q=Haus").json()["known"] is False
 
 
+@needs_desktop
+def test_english_word_of_day_review_and_warehouse() -> None:
+    """`en` — такой же язык раздела, как de/fr/es/it: слово дня, повторение и склад."""
+    word = client.get("/api/languages/en/word-of-day")
+    assert word.status_code == 200, word.text
+    assert word.json()["word"]
+
+    _register()
+    due = client.get("/api/languages/en/review?limit=5")
+    assert due.status_code == 200, due.text
+    rows = due.json()
+    assert rows and rows[0]["slug"]
+
+    graded = client.post(
+        "/api/languages/en/review",
+        json={"slug": rows[0]["slug"], "quality": 4},
+    )
+    assert graded.status_code == 200, graded.text
+    assert graded.json()["interval"] >= 1
+
+    warehouse = client.get("/api/languages/en/warehouse?limit=5")
+    assert warehouse.status_code == 200, warehouse.text
+    assert len(warehouse.json()) == 5
+
+
 def test_unknown_language_is_404() -> None:
     assert client.get("/api/languages/xx/sets").status_code == 404
 

@@ -88,3 +88,5 @@ Actions: [https://github.com/Teslyar75/Wed_Star_Typing_Version/actions](https://
 - **GitHub Actions:** URL run, conclusion success/failure/**in_progress**.
 
 Не писать «CI зелёный», если checks ещё running.
+| 03.12 | Web-языковой отсек до уровня десктопа: backend GET /api/languages/{code}/word-of-day + review/warehouse, POST review (SM-2); web adapter: update_card/mistakes/recent_attempts, attempts в to_json; frontend: review/warehouse/log реальные страницы + слово дня через общий API. Check: backend 37 passed, tsc clean, vitest 229, build ok, commit 1601354. |
+| 03.12 | Английский в общем языковом отсеке: `en` добавлен в LEARNABLE_CODES, word-of-day/review/warehouse для en отвечают 200; тест на en. Проверено: test_language_learning 13 passed, test_language_settings 5 passed, compileall ok; Docker backend пересобран, стек healthy. |
