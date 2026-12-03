@@ -39,16 +39,17 @@ class FakeProgress:
         settings: dict | None = None,
         streak: int = 0,
         best_streak: int = 0,
+        cards: dict | None = None,
     ):
         self._due_cards = due_cards or []
         self._known = known or set()
         self._learned = learned or set()
         self.settings = settings or {}
         self._streak = streak
-        self.data = {"xp": {"best_streak": best_streak}}
+        self.data = {"xp": {"best_streak": best_streak}, "cards": cards or {}}
 
     def get_due_cards(self, slugs: list[str], limit: int) -> list[str]:
-        return [s for s in self._due_cards if s in slugs][:limit]
+        return self._due_cards[:limit]
 
     def is_known(self, slug: str) -> bool:
         return slug in self._known
@@ -120,6 +121,7 @@ def test_build_overview_due_and_new() -> None:
         settings={"new_per_day": 20, "session_len": 10},
         streak=5,
         best_streak=7,
+        cards={"w1": {}, "w2": {}, "w3": {}, "w4": {}, "w5": {}, "w6": {}, "w7": {}, "w8": {}, "w9": {}, "w10": {}},
     )
     slugs = [f"w{i}" for i in range(1, 11)]
     overview = build_overview(progress, slugs)
@@ -139,6 +141,7 @@ def test_build_overview_new_per_day_limit() -> None:
         settings={"new_per_day": 3, "session_len": 10},
         streak=0,
         best_streak=0,
+        cards={f"w{i}": {} for i in range(10)},
     )
     slugs = [f"w{i}" for i in range(10)]
     overview = build_overview(progress, slugs)
@@ -153,6 +156,7 @@ def test_build_overview_streak_vs_best() -> None:
         settings={"new_per_day": 20, "session_len": 10},
         streak=10,
         best_streak=5,
+        cards={f"w{i}": {} for i in range(10)},
     )
     slugs = [f"w{i}" for i in range(10)]
     overview = build_overview(progress, slugs)
@@ -165,6 +169,7 @@ def test_build_overview_streak_vs_best() -> None:
         settings={"new_per_day": 20, "session_len": 10},
         streak=3,
         best_streak=10,
+        cards={f"w{i}": {} for i in range(10)},
     )
     overview2 = build_overview(progress2, slugs)
     assert overview2["best_streak"] == 10
@@ -178,7 +183,41 @@ def test_build_overview_session_len_default() -> None:
         settings={},
         streak=0,
         best_streak=0,
+        cards={f"w{i}": {} for i in range(10)},
     )
     slugs = [f"w{i}" for i in range(10)]
     overview = build_overview(progress, slugs)
     assert overview["session_len"] == 10
+
+
+def test_build_overview_due_counts_cards_outside_study_slugs() -> None:
+    """due-card whose slug is NOT in study slugs is still counted in due."""
+    progress = FakeProgress(
+        due_cards=["w1", "w99"],
+        known=set(),
+        learned=set(),
+        settings={"new_per_day": 20, "session_len": 10},
+        streak=0,
+        best_streak=0,
+        cards={"w1": {}, "w99": {}},
+    )
+    slugs = ["w1"]  # w99 not in study slugs
+    overview = build_overview(progress, slugs)
+    assert overview["due"] == 2
+
+
+def test_build_overview_empty_slugs_but_due_cards() -> None:
+    """Empty slugs, but due cards exist -> due > 0."""
+    progress = FakeProgress(
+        due_cards=["w1", "w2", "w3"],
+        known=set(),
+        learned=set(),
+        settings={"new_per_day": 20, "session_len": 10},
+        streak=0,
+        best_streak=0,
+        cards={"w1": {}, "w2": {}, "w3": {}},
+    )
+    slugs = []
+    overview = build_overview(progress, slugs)
+    assert overview["due"] == 3
+    assert overview["new_available"] == 0

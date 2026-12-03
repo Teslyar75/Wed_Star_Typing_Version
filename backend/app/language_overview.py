@@ -51,18 +51,19 @@ def build_overview(progress: Any, slugs: list[str]) -> dict[str, Any]:
 
     Args:
         progress: Progress object with:
-            - `get_due_cards(slugs, limit)` -> list[str]
+            - `get_due_cards(slugs, limit)` -> list[str] (slugs argument ignored; uses all cards from progress.data["cards"])
             - `is_known(slug)` -> bool
             - `is_learned(slug)` -> bool
             - `settings` dict with `new_per_day` and `session_len`
             - `current_streak()` -> int
             - `data["xp"].get("best_streak", 0)` -> int
-        slugs: List of study slugs (from study_slugs).
+            - `data["cards"]` dict of all progress cards
+        slugs: List of study slugs (from study_slugs). Used only for new_available.
 
     Returns:
         Dict with keys: due, new_available, streak, best_streak, session_len.
     """
-    due_cards = progress.get_due_cards(list(slugs), 200)
+    due_cards = progress.get_due_cards(list(progress.data.get("cards", {})), 200)
     due = len(due_cards)
 
     unknown = [w for w in slugs if not (progress.is_known(w) or progress.is_learned(w))]
