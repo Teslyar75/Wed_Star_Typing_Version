@@ -7,9 +7,11 @@ import type {
   LanguageSettings,
 } from "./types";
 import {
-  fetchLanguageWord,
+  fetchLanguageReview,
   fetchLanguageLookup,
+  fetchLanguageWord,
   postLanguageKnown,
+  postLanguageReview,
 } from "./api";
 
 type Props = {
@@ -47,8 +49,8 @@ type ReviewCard = {
   pos: string;
   rank: number;
   translation: string;
-  sentences: { en: string; ru: string }[];
-  difficulty: number;
+  sentences: Array<{ en?: string; text?: string; ru?: string; translation?: string; quality_done?: boolean }>;
+  difficulty: string;
 };
 
 const QUALITY_GROUPS = [
@@ -61,9 +63,9 @@ const QUALITY_GROUPS = [
 
 const GRADES = [
   { id: 0, label: "Again", description: "Повторить через 1 день", color: "error" },
-  { id: 1, label: "Hard", description: "Сложно, через 1 день", color: "amber" },
-  { id: 2, label: "Good", description: "Хорошо, через 3 дня", color: "success" },
-  { id: 3, label: "Easy", description: "Легко, через 7 дней", color: "success" },
+  { id: 3, label: "Hard", description: "Сложно, через 1 день", color: "amber" },
+  { id: 4, label: "Good", description: "Хорошо, через 3 дня", color: "success" },
+  { id: 5, label: "Easy", description: "Легко, через 7 дней", color: "success" },
 ];
 
 const INTERVALS = [0, 1, 3, 7]; // days for each grade
@@ -77,7 +79,7 @@ export default function LanguagesReviewPage({
   const [currentSentenceIndex, setCurrentSentenceIndex] = useState(0);
   const [showTranslation, setShowTranslation] = useState(false);
   const [speaking, setSpeaking] = useState(false);
-  const [grade, setGrade] = useState<number>(2); // default Good
+  const [grade, setGrade] = useState<number>(4); // default Good (SM-2 quality 4 = Good)
   const [qualitySlots, setQualitySlots] = useState<QualitySlot[]>(
     QUALITY_GROUPS.map((g) => ({ ...g, passed: false }))
   );
@@ -126,14 +128,29 @@ export default function LanguagesReviewPage({
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    // In a real implementation, this would fetch from backend API
-    // For now, simulate by loading a word and using it as a review card
-    if (!cancelled) {
-      // Try to load a word from progress or use a default
-      setLoading(false);
-    }
-    return () => { cancelled = true; };
-  }, []);
+    fetchLanguageReview(lang, 40)
+      .then((rows) => {
+        if (cancelled) return;
+        setCards(
+          rows.map((r) => ({
+            slug: r.slug,
+            word: r.word,
+            pos: r.pos,
+            rank: r.rank,
+            translation: r.translation,
+            sentences: (r.sentences || []) as ReviewCard["sentences"],
+            difficulty: r.difficulty || "",
+          })),
+        );
+      })
+      .catch((e) => console.error(e))
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [lang]);
 
   // Load sentences for current card
   useEffect(() => {
@@ -141,7 +158,7 @@ export default function LanguagesReviewPage({
     const card = cards[currentCardIndex];
     setCurrentSentenceIndex(0);
     setShowTranslation(false);
-    setGrade(2); // reset to Good
+    setGrade(4); // reset to Good (SM-2 quality 4 = Good)
     setQualitySlots(QUALITY_GROUPS.map((g) => ({ ...g, passed: false })));
     setQualityData({ n_sents: 0, goal: 20, slots: {}, self: 0 });
   }, [cards, currentCardIndex]);
@@ -164,52 +181,29 @@ export default function LanguagesReviewPage({
     }
   }, [lang]);
 
-  // Record grade and update quality
-  const recordGrade = useCallback(async (gradeId: number) => {
-    if (!currentCard || !currentSentence) return;
-
-    const gradeLabel = GRADES[gradeId].label;
-    setGrade(gradeId);
-
-    // Update quality slots based on grade
-    const newSlots = [...qualitySlots];
-    // Mark the relevant slot as passed based on grade
-    // Grade 0 (Again) → no slots pass, reset others
-    // Grade 1 (Hard) → partial
-    // Grade 2 (Good) → pass
-    // Grade 3 (Easy) → pass + advance
-
-    let allPassed = true;
-    for (let i = 0; i < newSlots.length; i++) {
-      const threshold = QUALITY_GROUPS[i].threshold;
-      // If grade >= 2 (Good/Easy), slots pass at their threshold
-      // If grade < 2, slots don't pass
-      if (gradeId >= 2) {
-        newSlots[i] = { ...newSlots[i], passed: true };
-      } else {
-        allPassed = false;
-        newSlots[i] = { ...newSlots[i], passed: false };
+  // Record grade: порт десктопного _grade_review — SM-2 интервал + попытка в журнал.
+  const recordGrade = useCallback(
+    async (gradeId: number) => {
+      const card = cards[currentCardIndex];
+      if (!card) return;
+      const qualityMap: Record<number, number> = { 0: 0, 3: 3, 4: 4, 5: 5 };
+      const quality = qualityMap[gradeId] ?? 4;
+      setGrade(gradeId);
+      try {
+        await postLanguageReview(lang, { slug: card.slug, quality });
+      } catch (e) {
+        console.error(e);
+        return;
       }
-    }
-
-    setQualitySlots(newSlots);
-
-    // Calculate new self-rated count
-    const newSelf = qualitySlots.reduce(
-      (sum, s, i) => sum + (gradeId >= 2 && s.passed ? 1 : 0),
-      0
-    );
-    setQualityData((prev) => ({ ...prev, self: newSelf }));
-
-    // Auto-advance or stay
-    if (gradeId === 3 && currentCardIndex + 1 < cards.length) {
-      // Easy → advance to next card
-      setCurrentCardIndex((c) => c + 1);
-    } else if (gradeId < 3) {
-      // Again/Hard → stay on same card, reset sentence
-      setCurrentSentenceIndex(0);
-    }
-  }, [currentCard, currentSentence, qualitySlots]);
+      // Карточка снимается с очереди после оценки (как на десктопе _grade_review).
+      if (currentCardIndex + 1 < cards.length) {
+        setCurrentCardIndex((c) => c + 1);
+      } else {
+        setHint(t("review_complete"));
+      }
+    },
+    [cards, currentCardIndex, lang],
+  );
 
   // Advance to next card or sentence
   const advance = useCallback(() => {
@@ -244,15 +238,15 @@ export default function LanguagesReviewPage({
           break;
         case "2": // Hard
           e.preventDefault();
-          recordGrade(1);
+          recordGrade(3);
           break;
         case "3": // Good
           e.preventDefault();
-          recordGrade(2);
+          recordGrade(4);
           break;
         case "4": // Easy
           e.preventDefault();
-          recordGrade(3);
+          recordGrade(5);
           break;
         case "Escape":
           onBack();
@@ -264,7 +258,7 @@ export default function LanguagesReviewPage({
   }, [currentCard, currentSentenceIndex, onBack]);
 
   // If no cards loaded, show empty state
-  if (cards.length === 0) {
+  if (!loading && cards.length === 0) {
     return (
       <div className="lang-review" data-testid="lang-review">
         <div className="lang-page-header">

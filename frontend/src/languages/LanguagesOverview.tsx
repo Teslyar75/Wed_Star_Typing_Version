@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { t } from "../i18n";
 import type { LanguagePlugin, LanguageProfile, LanguageProgress } from "./types";
+import { fetchLanguageWordOfDay } from "./api";
 
 type Props =
   | {
@@ -109,14 +110,17 @@ export default function LanguagesOverview(props: Props) {
 
   // Загрузка "слова дня"
   useEffect(() => {
-    void (async () => {
-      try {
-        const r = await fetch(`/api/languages/${plugin.code}/word-of-day`, { credentials: "include" });
-        if (r.ok) setWod(await r.json());
-      } catch {
+    let cancelled = false;
+    fetchLanguageWordOfDay(plugin.code)
+      .then((w) => {
+        if (!cancelled) setWod(w);
+      })
+      .catch(() => {
         /* ignore */
-      }
-    })();
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [plugin.code]);
 
   const speak = (word: string) => {

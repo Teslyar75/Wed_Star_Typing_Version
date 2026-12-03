@@ -257,6 +257,14 @@ export interface LanguageProgress {
     xp: { total: number; by_day: Record<string, number> };
     best_streak: number;
   };
+  attempts?: Array<{
+    ts: number;
+    slug: string;
+    correct: boolean;
+    mode: string;
+    latency_ms: number;
+    quality: number | null;
+  }>;
 }
 
 export interface LanguageSettings {

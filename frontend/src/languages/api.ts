@@ -330,3 +330,81 @@ export async function postReadingRecord(
   if (!res.ok) throw new Error("Failed to record reading");
   return res.json();
 }
+
+// --- Склад, повторение, слово дня ---------------------------------------------
+
+export interface LangWordRow {
+  slug: string;
+  word: string;
+  translation: string;
+  example: string;
+  ipa?: string;
+  respelling?: string;
+  pos: string;
+  rank: number;
+  cefr?: string;
+  difficulty?: string;
+  definition?: string;
+  known: boolean;
+  worked?: boolean;
+  interval?: number;
+  sentences?: Array<{ en?: string; text?: string; ru?: string; translation?: string; quality_done?: boolean }>;
+}
+
+export interface WordOfDay {
+  id: number;
+  word: string;
+  translation: string;
+  example: string;
+  rank: number;
+  pos: string;
+}
+
+export async function fetchLanguageWarehouse(
+  code: string,
+  params?: { q?: string },
+): Promise<LangWordRow[]> {
+  const sp = new URLSearchParams();
+  if (params?.q) sp.set("q", params.q);
+  const qs = sp.toString();
+  const res = await fetch(`${BASE}/${code}/warehouse${qs ? `?${qs}` : ""}`, { credentials: "include" });
+  if (!res.ok) throw new Error("Failed to fetch warehouse");
+  const data = await res.json();
+  return Array.isArray(data) ? (data as LangWordRow[]) : [];
+}
+
+export async function fetchLanguageReview(code: string, limit?: number): Promise<LangWordRow[]> {
+  const qs = limit ? `limit=${limit}` : "";
+  const res = await fetch(`${BASE}/${code}/review${qs ? `?${qs}` : ""}`, { credentials: "include" });
+  if (!res.ok) throw new Error("Failed to fetch review queue");
+  const data = await res.json();
+  return Array.isArray(data) ? (data as LangWordRow[]) : [];
+}
+
+export interface LanguageReviewGradeOut {
+  ease: number;
+  interval: number;
+  reps: number;
+  due: string | null;
+  preview_days?: number;
+}
+
+export async function postLanguageReview(
+  code: string,
+  body: { slug: string; quality: number },
+): Promise<LanguageReviewGradeOut> {
+  const res = await fetch(`${BASE}/${code}/review`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error("Failed to submit review");
+  return res.json();
+}
+
+export async function fetchLanguageWordOfDay(code: string): Promise<WordOfDay> {
+  const res = await fetch(`${BASE}/${code}/word-of-day`, { credentials: "include" });
+  if (!res.ok) throw new Error("Failed to fetch word of day");
+  return res.json();
+}

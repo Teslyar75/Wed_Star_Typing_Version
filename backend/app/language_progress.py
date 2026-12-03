@@ -250,6 +250,21 @@ class Progress:
         cards = self.data.get("cards") or {}
         return [s for s in slugs if s not in cards][:limit]
 
+    def update_card(self, slug: str, card) -> None:
+        """SM-2: записать карточку обратно в контейнер прогресса (как десктопный update_card)."""
+        cards = self.data.setdefault("cards", {})
+        if not isinstance(cards, dict):
+            cards = {}
+            self.data["cards"] = cards
+        cards[slug] = {
+            "interval": int(getattr(card, "interval", 0) or 0),
+            "ease_factor": float(getattr(card, "ease_factor", 2.5) or 2.5),
+            "repetitions": int(getattr(card, "repetitions", 0) or 0),
+            "due_date": getattr(card, "due_date", None).isoformat() if getattr(card, "due_date", None) else None,
+            "last_review": getattr(card, "last_review", None).isoformat() if getattr(card, "last_review", None) else None,
+        }
+        self.save()
+
     def mistakes(self, days: int = 7) -> list[str]:
         cutoff = time.time() - days * 86400
         bad: list[tuple[float, str]] = []
@@ -260,6 +275,24 @@ class Progress:
         for _ts, slug in sorted(bad, reverse=True):
             if slug and slug not in out:
                 out.append(slug)
+        return out
+
+    def recent_attempts(self, limit: int = 60) -> list[dict]:
+        """Последние попытки (для журнала языка): [{ts, slug, correct, mode, latency_ms, quality}]."""
+        items = [a for a in (self.data.get("attempts") or []) if isinstance(a, dict)]
+        items = sorted(items, key=lambda a: float(a.get("ts") or 0), reverse=True)
+        out: list[dict] = []
+        for a in items[: max(1, int(limit))]:
+            out.append(
+                {
+                    "ts": float(a.get("ts") or 0),
+                    "slug": str(a.get("slug") or ""),
+                    "correct": bool(a.get("correct")),
+                    "mode": str(a.get("mode") or ""),
+                    "latency_ms": int(a.get("latency_ms") or 0),
+                    "quality": a.get("quality"),
+                }
+            )
         return out
 
     # -- опыт и попытки -------------------------------------------------------
@@ -350,6 +383,7 @@ class Progress:
             "cards": cards,
             "words": {slug: self.is_known(slug) for slug in self.data.get("words", {})},
             "settings": dict(self.settings),
+            "attempts": self.recent_attempts(60),
             "data": {
                 "xp": {
                     "total": int(self.data["xp"].get("total", 0) or 0),

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import unicodedata
 import zlib
+from datetime import date
 from functools import lru_cache
 from typing import Any
 
@@ -545,6 +546,132 @@ def language_practice_answer(
         raise HTTPException(400, "empty slug")
     progress.record_attempt(slug, bool(body.ok), body.mode)
     return {"ok": True, "slug": slug, "correct": bool(body.ok)}
+
+
+# --- Слово дня (word-of-day) -----------------------------------------------
+
+@router.get("/word-of-day")
+def language_word_of_day(code: str) -> dict[str, Any]:
+    """Слово дня для обзора языка: детерминированный выбор по дню, как на десктопе."""
+    plugin = _require_plugin(code)
+    source = _vocab(code)
+    slugs = [s for s in (source.get_all_slugs() or []) if s]
+    if not slugs:
+        return {"id": 0, "word": "", "translation": "", "example": "", "rank": 0, "pos": ""}
+    idx = date.today().toordinal() % len(slugs)
+    word = source.get_word(slugs[idx])
+    if word is None:
+        return {"id": 0, "word": "", "translation": "", "example": "", "rank": 0, "pos": ""}
+    gloss = list(word.translations.get("ru") or []) or list(word.translations.get("en") or [])
+    return {
+        "id": _word_id(word.slug),
+        "word": word.lemma,
+        "translation": "; ".join(gloss),
+        "example": (word.examples[0].text if word.examples else "") or "",
+        "rank": int(word.frequency_rank or 0),
+        "pos": word.pos or "",
+    }
+
+
+# --- Повторение (review) --------------------------------------------------
+
+class ReviewIn(BaseModel):
+    slug: str
+    quality: int = 0
+
+
+def _warehouse_rows(
+    source,
+    code: str,
+    progress,
+    slugs: list[str],
+) -> list[dict[str, Any]]:
+    """Слова-строки склада: сериализация движка + интервал SM-2 карточки."""
+    known = {slug for slug, v in (progress.data.get("words") or {}).items() if (v or {}).get("known")}
+    out: list[dict[str, Any]] = []
+    for slug in slugs:
+        entry = source.get_word(slug)
+        if entry is None:
+            continue
+        row = _serialize(entry, code, known)
+        row["interval"] = progress.get_card(slug).interval
+        out.append(row)
+    return out
+
+
+@router.get("/review")
+def language_review(
+    code: str,
+    limit: int = Query(40, ge=1, le=120),
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> list[dict[str, Any]]:
+    """Очередь повторения: due-карточки языка по SM-2 - экран 'Проверка' отсека."""
+    _require_plugin(code)
+    source = _vocab(code)
+    progress = load_progress(db, pilot.id if pilot else 0, code)
+    slugs = [s for s in (source.get_all_slugs() or []) if s]
+    due = progress.get_due_cards(slugs, limit=limit)
+    return _warehouse_rows(source, code, progress, due)
+
+
+@router.post("/review")
+def language_review_grade(
+    code: str,
+    body: ReviewIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_current_pilot),
+) -> dict[str, Any]:
+    """Оценить карточку повторения: SM-2 интервал + попытка в журнал (порт десктопного _grade_review)."""
+    _require_plugin(code)
+    progress = load_progress(db, pilot.id, code)
+    slug = body.slug.strip()
+    if not slug:
+        raise HTTPException(400, "empty slug")
+    card = progress.get_card(slug)
+    from stamina.languages.core.scheduler import SM2Scheduler
+
+    updated = SM2Scheduler.next_interval(card, int(body.quality))
+    progress.update_card(slug, updated)
+    progress.record_attempt(slug, int(body.quality) >= 3, "review", quality=int(body.quality))
+    return {
+        "ease": updated.ease_factor,
+        "interval": updated.interval,
+        "reps": updated.repetitions,
+        "due": updated.due_date.isoformat() if updated.due_date else None,
+        "preview_days": updated.interval,
+    }
+
+
+# --- Склад (warehouse) ----------------------------------------------------
+
+@router.get("/warehouse")
+def language_warehouse(
+    code: str,
+    q: str = "",
+    limit: int = Query(40, ge=1, le=120),
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> list[dict[str, Any]]:
+    """Склад отсека: due-карточки (или поиск по слагу/лемме) со интервалами."""
+    _require_plugin(code)
+    source = _vocab(code)
+    progress = load_progress(db, pilot.id if pilot else 0, code)
+    slugs_all = [s for s in (source.get_all_slugs() or []) if s]
+    needle = q.strip().casefold()
+    if needle:
+        picked: list[str] = []
+        for slug in slugs_all:
+            entry = source.get_word(slug)
+            hay = slug.casefold()
+            if entry is not None and entry.lemma:
+                hay = f"{slug} {entry.lemma}".casefold()
+            if needle in hay:
+                picked.append(slug)
+            if len(picked) >= limit:
+                break
+        return _warehouse_rows(source, code, progress, picked)
+    return _warehouse_rows(source, code, progress, progress.get_due_cards(slugs_all, limit=limit))
 
 
 # --- Грамматика плагина ----------------------------------------------------
