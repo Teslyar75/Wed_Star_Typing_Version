@@ -1,4 +1,4 @@
-import { speakText } from "../english/speak";
+import { speakText } from "../speech/speak";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Virtuoso } from "react-virtuoso";
 import { t } from "../i18n";

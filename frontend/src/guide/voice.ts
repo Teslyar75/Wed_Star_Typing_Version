@@ -1,4 +1,4 @@
-import { speakUtterance, stopSpeaking } from "../english/speak";
+import { speakUtterance, stopSpeaking } from "../speech/speak";
 import { useRadio } from "../radio/radioStore";
 import { guideById } from "./guides";
 

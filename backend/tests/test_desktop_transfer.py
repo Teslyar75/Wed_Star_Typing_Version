@@ -107,7 +107,7 @@ def _sessions(pid: int) -> int:
 
 
 def _known_the(pid: int) -> int:
-    from app.api_english import CardProgress, VocabWord
+    from app.english_models import CardProgress, VocabWord
 
     db = SessionLocal()
     try:

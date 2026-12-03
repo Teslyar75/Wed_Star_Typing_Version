@@ -1,7 +1,7 @@
 /** Зона Документы: список / корзина / редактор, autosave, Markdown-лента, экспорт/импорт. */
 import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
 import { t, getLang } from "../i18n";
-import { speakUtterance, stopSpeaking } from "../english/speak";
+import { speakUtterance, stopSpeaking } from "../speech/speak";
 import { registerGoHandler, setDeepRoute, setZoneScreens } from "../shell/routeStore";
 import { createEpoch, isAbortError } from "../shell/requestEpoch";
 import { observeBox } from "../shell/resizeGuard";

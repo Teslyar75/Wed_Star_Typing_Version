@@ -52,7 +52,7 @@ export default function ContinueHub({ onOpenLibrary, onOpenReader, onOpenLanguag
         /* guest */
       }
       try {
-        const p = await fetch("/api/english/progress", { credentials: "include" });
+        const p = await fetch("/api/languages/en/progress", { credentials: "include" });
         if (p.ok) {
           const j = await p.json();
           setDue(typeof j.due === "number" ? j.due : null);

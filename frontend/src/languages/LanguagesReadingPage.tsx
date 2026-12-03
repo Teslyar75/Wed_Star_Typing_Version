@@ -11,7 +11,7 @@ import {
   fetchReadingSentences,
   postReadingRecord,
 } from "./api";
-import { speakText } from "../english/speak";
+import { speakText } from "../speech/speak";
 import { speechRecognitionCtor, type LangRecognition } from "./speech";
 
 type Props = {

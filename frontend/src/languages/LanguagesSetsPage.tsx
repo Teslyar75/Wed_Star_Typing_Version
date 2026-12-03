@@ -1,7 +1,7 @@
 /** Страница наборов слов (частотные + CEFR). */
 import { useEffect, useState } from "react";
 import { t } from "../i18n";
-import { speakText } from "../english/speak";
+import { speakText } from "../speech/speak";
 import type { LangCode, LanguageProfile, LanguageProgress, LanguageSetSummary  } from "./types";
 import { fetchLanguageSetWords, fetchLanguageCefrLevels, fetchLanguageCefrWords, postLanguageKnown } from "./api";
 

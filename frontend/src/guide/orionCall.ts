@@ -1,6 +1,6 @@
 /** Вызов Ориона: приветствие → микрофон (ru) → команда (шутка / смена волны). */
-import { ensureMicPermission, listenPhrase, webSpeechAvailable } from "../english/asr";
-import { stopSpeaking } from "../english/speak";
+import { ensureMicPermission, listenPhrase, webSpeechAvailable } from "../speech/asr";
+import { stopSpeaking } from "../speech/speak";
 import { useRadio } from "../radio/radioStore";
 import { parseOrionCommand } from "./orionCommands";
 import { useGuide } from "./guideStore";
