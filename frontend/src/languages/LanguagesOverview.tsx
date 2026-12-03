@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import type { LanguagePlugin, LanguageProfile, LanguageProgress, LangCode, LangPage } from "./types";
 import { fetchLanguageWordOfDay } from "./api";
+import { todayRing, ringColorVar } from "./overviewToday";
 
 type Props =
   | {
@@ -30,7 +31,7 @@ function AccRingMini({ pct, sub }: { pct: number; sub: string }) {
   const r = 46;
   const circ = 2 * Math.PI * r;
   const frac = Math.max(0, Math.min(1, pct / 100));
-  const col = pct >= 100 ? "var(--st-ok)" : pct >= 50 ? "var(--st-accent)" : "var(--st-cyan)";
+  const col = ringColorVar(pct);
   return (
     <div className="en-ring">
       <div className="en-ring-title">{t("daily_goal")}</div>
@@ -115,9 +116,7 @@ export default function LanguagesOverview(props: Props) {
 
   // Режим: обзор конкретного языка (после выбора)
   const { plugin, progress, settings, onStartLesson, onQuickMission, onOpenSet, onScanWord, onBack } = props;
-  const goal = settings?.daily_goal ?? 30;
-  const xpToday = progress.xp.by_day?.[new Date().toISOString().split("T")[0]] ?? 0;
-  const pct = goal > 0 ? Math.min(100, (100 * xpToday) / goal) : 0;
+  const { xp, goal, pct, sub } = todayRing(progress);
 
   // Загрузка "слова дня"
   useEffect(() => {
@@ -232,7 +231,7 @@ export default function LanguagesOverview(props: Props) {
         <aside className="inst-panel lang-today tone-amber">
           <h3>{t("lang_course_today")}</h3>
           <div className="lang-today-body">
-            <AccRingMini pct={pct} sub={`${xpToday} / ${goal} XP`} />
+            <AccRingMini pct={pct} sub={sub} />
             <ul className="tele-list lang-today-stats">
               <li className="tele-time">
                 <span className="lab">{t("to_review")}</span>

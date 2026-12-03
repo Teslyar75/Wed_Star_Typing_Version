@@ -265,6 +265,7 @@ export interface LanguageProgress {
     latency_ms: number;
     quality: number | null;
   }>;
+  today?: { date: string; xp: number; goal: number };
 }
 
 export interface LanguageSettings {
