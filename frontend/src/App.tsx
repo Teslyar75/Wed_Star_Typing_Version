@@ -50,6 +50,7 @@ const ASK_CREW_KEY = "st_ask_crew_on_start";
 type SpaceProfile = "frost" | "light" | "full";
 
 const EnglishPanel = lazy(() => import("./english/EnglishPanel"));
+const LanguagesPanel = lazy(() => import("./languages/LanguagesPanel"));
 const SpeedReadPanel = lazy(() => import("./speedread/SpeedReadPanel"));
 const MissionsPanel = lazy(() => import("./missions/MissionsPanel"));
 const SettingsHub = lazy(() => import("./settings/SettingsHub"));
@@ -553,6 +554,9 @@ export default function App() {
         </LazyTab>
         <LazyTab when={tab === "english"}>
           <EnglishPanel />
+        </LazyTab>
+        <LazyTab when={tab === "languages"}>
+          <LanguagesPanel />
         </LazyTab>
         <LazyTab when={tab === "speedread"}>
           <SpeedReadPanel onOpenBridge={() => setTab("bridge")} />
