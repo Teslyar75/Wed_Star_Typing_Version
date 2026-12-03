@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.english_models import PracticeTask, _practice_view
+from app.api_english import PracticeTask, _practice_view
 from app.auth_deps import get_current_pilot
 from app.db import get_db
 from app.pilots import Pilot

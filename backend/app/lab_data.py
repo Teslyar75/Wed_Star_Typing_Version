@@ -678,7 +678,7 @@ def pilot_payload_from_db(db: Any, pilot_id: int) -> tuple[dict, dict, dict, dic
     """Собрать eng/stats/sr/lib dicts из web-БД для collect_from_payload."""
     from datetime import date as date_cls
 
-    from app.english_models import CardProgress, VocabWord
+    from app.api_english import CardProgress, VocabWord
     from app.api_library import PilotText
     from app.api_missions import DrillProgress
     from app.api_speedread import SpeedResult

@@ -267,7 +267,7 @@ def _commit_stpilot(c: TestClient, files: dict[str, bytes], *, mode: str, force:
 
 
 def _row_counts(pilot_id: int) -> tuple[int, int, int]:
-    from app.english_models import SpeechAttempt
+    from app.api_english import SpeechAttempt
     from app.api_speedread import SpeedResult
     from app.sessions import TypingSession
 
@@ -442,7 +442,7 @@ def test_warehouse_flips_ok_best() -> None:
     files["english.json"] = json.dumps(en, ensure_ascii=False).encode()
     _commit_stpilot(c, files, mode="merge")
 
-    from app.english_models import CardProgress, EnglishSettings, VocabWord
+    from app.api_english import CardProgress, EnglishSettings, VocabWord
 
     pid = c.get("/api/pilots/me").json()["id"]
     db = SessionLocal()
@@ -482,7 +482,7 @@ def test_lab_slug_not_in_vocab() -> None:
     r = _commit_stpilot(c, files, mode="new")
     assert r["report"]["words_known"] == 1
 
-    from app.english_models import VocabWord
+    from app.api_english import VocabWord
 
     pid = c.get("/api/pilots/me").json()["id"]
     db = SessionLocal()
@@ -500,7 +500,7 @@ def test_merge_preserves_web_card_and_xp() -> None:
     c = TestClient(app)
     _register(c, "We")
     pid = c.get("/api/pilots/me").json()["id"]
-    from app.english_models import CardProgress, ReviewLog, VocabWord
+    from app.api_english import CardProgress, ReviewLog, VocabWord
     from app.pilots import Pilot
 
     db = SessionLocal()

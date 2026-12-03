@@ -41,7 +41,7 @@ describe("todayRing", () => {
   });
 
   it("falls back to by_day and daily_goal when today is absent", () => {
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split("T")[0];
     const progress = makeProgress({
       xp: { total: 1000, by_day: { [todayStr]: 12 } },
       settings: { ...makeProgress().settings, daily_goal: 30 },
@@ -54,7 +54,7 @@ describe("todayRing", () => {
   });
 
   it("defaults goal to 30 when daily_goal is 0", () => {
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split("T")[0];
     const progress = makeProgress({
       xp: { total: 1000, by_day: { [todayStr]: 15 } },
       settings: { ...makeProgress().settings, daily_goal: 0 },
@@ -74,7 +74,7 @@ describe("todayRing", () => {
   });
 
   it("sub matches format '12 / 30 XP'", () => {
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split("T")[0];
     const progress = makeProgress({
       xp: { total: 1000, by_day: { [todayStr]: 12 } },
       settings: { ...makeProgress().settings, daily_goal: 30 },

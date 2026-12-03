@@ -108,7 +108,7 @@ describe("English ranks from backend", () => {
   it("EN_RANKS mirror backend ENGLISH_RANKS (order and names)", async () => {
     const fs = await import("node:fs");
     const path = await import("node:path");
-    const src = fs.readFileSync(path.resolve(process.cwd(), "../backend/app/english_models.py"), "utf-8");
+    const src = fs.readFileSync(path.resolve(process.cwd(), "../backend/app/api_english.py"), "utf-8");
     const block = src.slice(src.indexOf("ENGLISH_RANKS = ["), src.indexOf("]", src.indexOf("ENGLISH_RANKS = [")));
     const names = [...block.matchAll(/\(\d+, "([^"]+)"\)/g)].map((m) => m[1]);
     expect(names).toEqual(EN_RANKS);

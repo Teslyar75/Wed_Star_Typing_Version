@@ -5,7 +5,7 @@ import { pageOf } from "../docs/docsApi";
 import { registerGoHandler, setDeepRoute, setZoneScreens } from "../shell/routeStore";
 import { createEpoch, isAbortError } from "../shell/requestEpoch";
 import { observeBox } from "../shell/resizeGuard";
-import { speakUtterance, stopSpeaking } from "../speech/speak";
+import { speakUtterance, stopSpeaking } from "../english/speak";
 import {
   CopyBtn,
   MediaViewer,

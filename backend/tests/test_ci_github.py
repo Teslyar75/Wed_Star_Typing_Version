@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from app.english_models import _ensure_seeded_for
+from app.api_english import _ensure_seeded_for
 from app.db import SessionLocal, engine
 
 
@@ -47,7 +47,7 @@ def test_ensure_seeded_skips_when_ci(monkeypatch) -> None:
 
 
 def test_e2e_seed_is_tiny_and_done() -> None:
-    from app.english_models import FALLBACK_SEED, VocabWord, _seed_vocab_body
+    from app.api_english import FALLBACK_SEED, VocabWord, _seed_vocab_body
     from app.db import SessionLocal, engine
 
     VocabWord.__table__.create(bind=engine, checkfirst=True)

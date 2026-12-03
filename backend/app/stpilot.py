@@ -344,7 +344,7 @@ def _avatar_data(pkg: Package) -> str:
 
 
 def _word_ids(db: Session, slugs: set[str], report: dict) -> dict[str, int]:
-    from app.english_models import VocabWord, _seed_vocab
+    from app.api_english import VocabWord, _seed_vocab
 
     out: dict[str, int] = {}
     slugs = {s for s in slugs if isinstance(s, str) and s.strip()}
@@ -371,7 +371,7 @@ def _word_ids(db: Session, slugs: set[str], report: dict) -> dict[str, int]:
 
 def apply_package(db: Session, pkg: Package, pilot, *, merge: bool) -> dict[str, Any]:
     """Перенести пакет в пилота (без commit). Возвращает отчёт и client-часть для браузера."""
-    from app.english_models import CardProgress, EnglishList, EnglishListItem, EnglishSettings, SpeechAttempt
+    from app.api_english import CardProgress, EnglishList, EnglishListItem, EnglishSettings, SpeechAttempt
     from app.api_library import PilotText
     from app.api_missions import DrillProgress, PilotKeyStat
     from app.api_radio import PilotRadioFav
@@ -925,7 +925,7 @@ def import_library(db: Session, pkg: Package, pilot, report: dict) -> None:
 # ---------------------------------------------------------------------------- экспорт
 def export_stpilot(db: Session, pilot) -> bytes:
     """Веб → .stpilot в формате десктопа (pilots.export): manifest + data/…"""
-    from app.english_models import CardProgress, EnglishList, EnglishListItem, SpeechAttempt, VocabWord
+    from app.api_english import CardProgress, EnglishList, EnglishListItem, SpeechAttempt, VocabWord
     from app.api_missions import DrillProgress, PilotKeyStat
     from app.api_radio import PilotRadioFav
     from app.api_speedread import SpeedResult
@@ -993,7 +993,7 @@ def export_stpilot(db: Session, pilot) -> bytes:
     attempts = [{"ts": a.created_at.timestamp() if a.created_at else 0, "slug": wid.get(a.word_id, ""),
                  "mode": a.mode, "score": a.score, "ok": bool(a.ok)}
                 for a in db.query(SpeechAttempt).filter_by(pilot_id=pilot.id).all()]
-    from app.english_models import EnglishSettings
+    from app.api_english import EnglishSettings
 
     es = db.query(EnglishSettings).filter_by(pilot_id=pilot.id).first()
     try:

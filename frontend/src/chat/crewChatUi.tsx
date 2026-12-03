@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import { mdToHtml } from "../docs/docsMd";
-import { speakUtterance, stopSpeaking } from "../speech/speak";
+import { speakUtterance, stopSpeaking } from "../english/speak";
 
 export function fmtWhen(ts: number): string {
   if (!ts) return "";

@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api_catalog import router as catalog_router
-from app.english_models import router as english_router
+from app.api_english import router as english_router
 from app.api_library import router as library_router
 from app.api_migrate import router as migrate_router
 from app.api_import import router as import_router
@@ -49,7 +49,7 @@ async def lifespan(_app: FastAPI):
     from app.translate_jobs import ensure_worker
 
     ensure_worker()
-    from app.english_models import start_seed_worker
+    from app.api_english import start_seed_worker
 
     start_seed_worker()
     import threading

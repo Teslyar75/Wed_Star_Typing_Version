@@ -10,7 +10,7 @@ os.environ["DATABASE_URL"] = "sqlite:///./test_practice_items.db"
 
 from fastapi.testclient import TestClient
 
-from app.english_models import VocabWord
+from app.api_english import VocabWord
 from app.db import Base, SessionLocal, engine, init_db
 from app.main import app
 

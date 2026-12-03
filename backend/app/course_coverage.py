@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app import course_progress as course
 from app import english_packs as packs
 from app import grammar_data as gdata
-from app.english_models import PracticeRep, PracticeTask, PracticeTaskEvent, VocabWord, _practice_items
+from app.api_english import PracticeRep, PracticeTask, PracticeTaskEvent, VocabWord, _practice_items
 from app.pilots import Pilot
 from app.teacher_access import group_student_ids, teacher_student_ids
 

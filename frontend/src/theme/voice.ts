@@ -54,7 +54,7 @@ export function missionTitle(num: number | undefined, base: string, lang: string
 }
 
 /** Звание английского раздела (backend ENGLISH_RANKS) в мире скина (`en_rank.<базовое>`). */
-/** Базовая лестница званий «Английского» (= backend/app/english_models.py ENGLISH_RANKS). */
+/** Базовая лестница званий «Английского» (= backend/app/api_english.py ENGLISH_RANKS). */
 export const EN_RANKS = ["Кадет EN", "Слушатель", "Голос экипажа", "Переводчик", "Лингвист флота"];
 
 export function enRank(rank: string | undefined | null, lang: string): string {

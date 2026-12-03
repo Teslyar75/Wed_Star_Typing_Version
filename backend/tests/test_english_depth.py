@@ -63,7 +63,7 @@ def test_set_page_limit_in_sql() -> None:
 
     from sqlalchemy import event
 
-    from app.english_models import VocabWord
+    from app.api_english import VocabWord
     from app.db import SessionLocal, engine
 
     prefix = f"zzp{uuid.uuid4().hex[:6]}"
@@ -116,7 +116,7 @@ def test_set_page_limit_in_sql() -> None:
 
 def test_default_set_is_unlocked_for_guest() -> None:
     """Стартовый набор открыт гостю: десктопный дефолт top-1000, не top-3000."""
-    from app.english_models import DEFAULT_EN_SETTINGS
+    from app.api_english import DEFAULT_EN_SETTINGS
 
     client.cookies.clear()
     default = DEFAULT_EN_SETTINGS["current_set"]
@@ -157,7 +157,7 @@ def test_warehouse_run_flow() -> None:
     if not w.get("sentences"):
         import json as _json
 
-        from app.english_models import VocabWord
+        from app.api_english import VocabWord
         from app.db import SessionLocal
 
         with SessionLocal() as db:

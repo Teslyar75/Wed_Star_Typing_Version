@@ -1,7 +1,7 @@
 """Shared teacher models and helpers.
 
 Kept small to avoid circular imports: api_teacher.py may import _practice_view
-from english_models.py, while english_models.py imports membership helpers from here.
+from api_english.py, while api_english.py imports membership helpers from here.
 """
 
 from __future__ import annotations
