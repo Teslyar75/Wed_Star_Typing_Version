@@ -611,6 +611,14 @@ def get_content_source() -> ContentSource:
     return _LocalStaminaSource()
 
 
+def reset_content_source_module() -> None:
+    """Reset any module-level state in content_source.
+    
+    This is useful for tests that modify environment variables and reload the module.
+    """
+    pass
+
+
 # --- Backward-compatible vocab accessor --------------------------------------
 
 

@@ -49,12 +49,12 @@ needs_desktop = pytest.mark.skipif(DESKTOP is None, reason="desktop catalog not 
 class TestContentSourceProtocol:
     """Test that both implementations satisfy the ContentSource protocol."""
 
-    def test_local_source_implements_protocol(self):
+    def test_local_source_implements_protocol(self, monkeypatch):
         """LocalStaminaSource should implement all ContentSource methods."""
         if DESKTOP is None:
             pytest.skip("desktop not available")
-        os.environ["STAMINA_REPO_ROOT"] = DESKTOP
-        os.environ["CONTENT_SOURCE"] = "local"
+        monkeypatch.setenv("STAMINA_REPO_ROOT", DESKTOP)
+        monkeypatch.setenv("CONTENT_SOURCE", "local")
         # Re-import to pick up env
         import importlib
         from app import content_source
@@ -62,18 +62,20 @@ class TestContentSourceProtocol:
         source = content_source.get_content_source()
         assert isinstance(source, ContentSource)
         assert isinstance(source, _LocalStaminaSource)
+        content_source.reset_content_source_module()
 
-    def test_http_source_implements_protocol(self):
+    def test_http_source_implements_protocol(self, monkeypatch):
         """HttpContentSource should implement all ContentSource methods."""
-        os.environ["CONTENT_SOURCE"] = "http"
-        os.environ["CONTENT_API_URL"] = "https://api.example.com"
-        os.environ["CONTENT_API_TOKEN"] = "test-token"
+        monkeypatch.setenv("CONTENT_SOURCE", "http")
+        monkeypatch.setenv("CONTENT_API_URL", "https://api.example.com")
+        monkeypatch.setenv("CONTENT_API_TOKEN", "test-token")
         import importlib
         from app import content_source
         importlib.reload(content_source)
         source = content_source.get_content_source()
         assert isinstance(source, ContentSource)
-        assert isinstance(source, _HttpContentSource)
+        assert isinstance(source, content_source._HttpContentSource)
+        content_source.reset_content_source_module()
 
 
 @needs_desktop
