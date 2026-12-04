@@ -125,6 +125,18 @@ if not "%DESKTOP_DATA_HOST%"=="" (
   echo       Desktop data not found - transfer by name disabled
 )
 
+REM Движок языков (stamina) — соседний клон десктопа, READ-ONLY.
+REM Без него DE/FR/ES/IT отвечают 503, остальной сайт работает.
+if "%STAMINA_REPO_HOST%"=="" for %%I in ("%~dp0..") do if exist "%%~fI\stamina\languages\core" set "STAMINA_REPO_HOST=%%~fI"
+if "%STAMINA_REPO_HOST%"=="" for %%I in ("%~dp0..\My_Stamina") do if exist "%%~fI\stamina\languages\core" set "STAMINA_REPO_HOST=%%~fI"
+if "%STAMINA_REPO_HOST%"=="" for %%I in ("%~dp0..\My_New_Stamina") do if exist "%%~fI\stamina\languages\core" set "STAMINA_REPO_HOST=%%~fI"
+if not "%STAMINA_REPO_HOST%"=="" if "%STAMINA_REPO_ROOT%"=="" set "STAMINA_REPO_ROOT=/stamina-src"
+if not "%STAMINA_REPO_HOST%"=="" (
+  echo       Language engine: !STAMINA_REPO_HOST! ^(read-only^)
+) else (
+  echo       Language engine not found - languages will answer 503
+)
+
 REM Older Docker ships Compose v1 ("docker-compose"). The stack needs v2.
 docker compose version >nul 2>&1
 if errorlevel 1 goto no_compose

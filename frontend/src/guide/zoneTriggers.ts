@@ -8,7 +8,7 @@ export const ZONE_NAME_KEY: Record<string, string> = {
   cargo: "own_text",
   log: "flight_log",
   bridgeSettings: "bridge_settings",
-  english: "english",
+  languages: "languages",
   speed: "speed",
   lounge: "lounge",
   radio: "radio",

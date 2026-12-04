@@ -70,6 +70,25 @@ else
   unset DESKTOP_DATA_HOST DESKTOP_DATA_DIR
 fi
 
+# Движок языков (stamina): словари DE/FR/ES/IT, грамматика, чтение.
+# Ищем соседний десктопный клон; нет его — языковая зона отвечает 503.
+if [ -z "${STAMINA_REPO_HOST:-}" ]; then
+  for d in "../My_Stamina" ".." "../My_New_Stamina"; do
+    if [ -d "$d/stamina/languages/core" ]; then
+      STAMINA_REPO_HOST="$(cd "$d" && pwd)"
+      break
+    fi
+  done
+fi
+if [ -n "${STAMINA_REPO_HOST:-}" ] && [ -d "$STAMINA_REPO_HOST/stamina/languages/core" ]; then
+  export STAMINA_REPO_HOST
+  export STAMINA_REPO_ROOT=/stamina-src
+  say "Движок языков (read-only): $STAMINA_REPO_HOST"
+else
+  unset STAMINA_REPO_HOST STAMINA_REPO_ROOT
+  warn "Движок языков не найден — «Иностранные языки» будет отвечать 503."
+fi
+
 
 # Автообновление с GitHub (origin/master, только ff-only). WEB_NO_AUTOUPDATE=1 — выключить.
 if [ -z "${CI:-}" ] && [ "${WEB_NO_AUTOUPDATE:-0}" != "1" ] && [ -d .git ]; then

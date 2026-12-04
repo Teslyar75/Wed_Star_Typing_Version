@@ -1,0 +1,438 @@
+/** Страница повторения (review) для иностранных языков с SM2 scheduler. */
+import { useCallback, useEffect, useRef, useState } from "react";
+import { t } from "../i18n";
+import type { LangCode,
+  LanguageProfile,
+  LanguageProgress,
+  LanguageSettings,
+ } from "./types";
+import {
+  fetchLanguageReview,
+  fetchLanguageLookup,
+  fetchLanguageWord,
+  postLanguageKnown,
+  postLanguageReview,
+} from "./api";
+
+type Props = {
+  lang: LangCode;
+  profile: LanguageProfile;
+  progress: LanguageProgress;
+  settings: LanguageProgress["settings"] | null;
+  onDuck: (on: boolean) => void;
+  onBack: () => void;
+};
+
+type SM2Card = {
+  slug: string;
+  word: string;
+  pos: string;
+  rank: number;
+  ease_factor: number;
+  interval: number;
+  repetitions: number;
+  due_date: string;
+  last_review: string | null;
+};
+
+type QualitySlot = {
+  key: string;
+  group: "A" | "B" | "C" | "D" | "E";
+  threshold: number;
+  label: string;
+  passed: boolean;
+};
+
+type ReviewCard = {
+  slug: string;
+  word: string;
+  pos: string;
+  rank: number;
+  translation: string;
+  sentences: Array<{ en?: string; text?: string; ru?: string; translation?: string; quality_done?: boolean }>;
+  difficulty: string;
+};
+
+const QUALITY_GROUPS = [
+  { key: "a0", group: "A" as const, threshold: 80, label: "Слово" },
+  { key: "b10", group: "B" as const, threshold: 80, label: "Фраза" },
+  { key: "c0", group: "C" as const, threshold: 85, label: "Перевод" },
+  { key: "d0", group: "D" as const, threshold: 80, label: "Аудио" },
+  { key: "e0", group: "E" as const, threshold: 0, label: "Своё" },
+];
+
+const GRADES = [
+  { id: 0, label: "Again", description: "Повторить через 1 день", color: "error" },
+  { id: 3, label: "Hard", description: "Сложно, через 1 день", color: "amber" },
+  { id: 4, label: "Good", description: "Хорошо, через 3 дня", color: "success" },
+  { id: 5, label: "Easy", description: "Легко, через 7 дней", color: "success" },
+];
+
+const INTERVALS = [0, 1, 3, 7]; // days for each grade
+
+export default function LanguagesReviewPage({
+  lang,
+  onBack,
+}: Props) {
+  const [cards, setCards] = useState<ReviewCard[]>([]);
+  const [currentCardIndex, setCurrentCardIndex] = useState(0);
+  const [currentSentenceIndex, setCurrentSentenceIndex] = useState(0);
+  const [showTranslation, setShowTranslation] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [grade, setGrade] = useState<number>(4); // default Good (SM-2 quality 4 = Good)
+  const [qualitySlots, setQualitySlots] = useState<QualitySlot[]>(
+    QUALITY_GROUPS.map((g) => ({ ...g, passed: false }))
+  );
+  const [qualityData, setQualityData] = useState<{
+    n_sents: number;
+    goal: number;
+    slots: Record<string, [number | null, string]>;
+    self: number;
+  }>({ n_sents: 0, goal: 20, slots: {}, self: 0 });
+  const [loading, setLoading] = useState(false);
+  const [hint, setHint] = useState<string>("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const sentenceRef = useRef<HTMLDivElement>(null);
+  const speakingRef = useRef<boolean>(false);
+  const recognitionRef = useRef<any>(null);
+
+  // Initialize Speech Recognition
+  useEffect(() => {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      setHint(t("mic_not_supported"));
+      return;
+    }
+    const recognition = new SpeechRecognition();
+    recognition.lang = { de: "de-DE", fr: "fr-FR", es: "es-ES", it: "it-IT", en: "en-US" }[lang];
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 3;
+    recognition.continuous = false;
+    recognitionRef.current = recognition;
+
+    recognition.onresult = (event: any) => {
+      const transcript = event.results[0][0].transcript.trim();
+      setHint(`Распознано: "${transcript}"`);
+    };
+
+    recognition.onerror = (event: any) => {
+      setHint(`Ошибка микрофона: ${event.error}`);
+    };
+
+    return () => {
+      recognition.abort();
+    };
+  }, [lang]);
+
+  // Load cards when component mounts - get words that are due for review
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    fetchLanguageReview(lang, 40)
+      .then((rows) => {
+        if (cancelled) return;
+        setCards(
+          rows.map((r) => ({
+            slug: r.slug,
+            word: r.word,
+            pos: r.pos,
+            rank: r.rank,
+            translation: r.translation,
+            sentences: (r.sentences || []) as ReviewCard["sentences"],
+            difficulty: r.difficulty || "",
+          })),
+        );
+      })
+      .catch((e) => console.error(e))
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [lang]);
+
+  // Load sentences for current card
+  useEffect(() => {
+    if (cards.length === 0 || currentCardIndex >= cards.length) return;
+    const card = cards[currentCardIndex];
+    setCurrentSentenceIndex(0);
+    setShowTranslation(false);
+    setGrade(4); // reset to Good (SM-2 quality 4 = Good)
+    setQualitySlots(QUALITY_GROUPS.map((g) => ({ ...g, passed: false })));
+    setQualityData({ n_sents: 0, goal: 20, slots: {}, self: 0 });
+  }, [cards, currentCardIndex]);
+
+  const currentCard = cards[currentCardIndex] || null;
+  const currentSentence = currentCard?.sentences[currentSentenceIndex] || null;
+
+  // Speak text
+  const speakText = useCallback(async (text: string, slow = false) => {
+    if (!text || speakingRef.current) return;
+    speakingRef.current = true;
+    try {
+      await fetch(`/api/tts?text=${encodeURIComponent(text)}&lang=${lang}`, {
+        credentials: "include",
+      });
+    } catch (e) {
+      setHint(t("tts_error"));
+    } finally {
+      speakingRef.current = false;
+    }
+  }, [lang]);
+
+  // Record grade: порт десктопного _grade_review — SM-2 интервал + попытка в журнал.
+  const recordGrade = useCallback(
+    async (gradeId: number) => {
+      const card = cards[currentCardIndex];
+      if (!card) return;
+      const qualityMap: Record<number, number> = { 0: 0, 3: 3, 4: 4, 5: 5 };
+      const quality = qualityMap[gradeId] ?? 4;
+      setGrade(gradeId);
+      try {
+        await postLanguageReview(lang, { slug: card.slug, quality });
+      } catch (e) {
+        console.error(e);
+        return;
+      }
+      // Карточка снимается с очереди после оценки (как на десктопе _grade_review).
+      if (currentCardIndex + 1 < cards.length) {
+        setCurrentCardIndex((c) => c + 1);
+      } else {
+        setHint(t("review_complete"));
+      }
+    },
+    [cards, currentCardIndex, lang],
+  );
+
+  // Advance to next card or sentence
+  const advance = useCallback(() => {
+    if (currentCardIndex + 1 < cards.length) {
+      setCurrentCardIndex((c) => c + 1);
+      setCurrentSentenceIndex(0);
+    } else {
+      // End of queue
+      setHint(t("review_complete"));
+    }
+  }, [cards.length, currentCardIndex]);
+
+  // Keyboard navigation
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      switch (e.key) {
+        case "ArrowRight":
+          e.preventDefault();
+          // Next sentence
+          if (currentSentenceIndex + 1 < (currentCard?.sentences?.length || 0)) {
+            setCurrentSentenceIndex((i) => i + 1);
+          }
+          break;
+        case "ArrowLeft":
+          e.preventDefault();
+          // Previous sentence
+          setCurrentSentenceIndex((i) => Math.max(i - 1, 0));
+          break;
+        case "1": // Again
+          e.preventDefault();
+          recordGrade(0);
+          break;
+        case "2": // Hard
+          e.preventDefault();
+          recordGrade(3);
+          break;
+        case "3": // Good
+          e.preventDefault();
+          recordGrade(4);
+          break;
+        case "4": // Easy
+          e.preventDefault();
+          recordGrade(5);
+          break;
+        case "Escape":
+          onBack();
+          break;
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [currentCard, currentSentenceIndex, onBack]);
+
+  // If no cards loaded, show empty state
+  if (!loading && cards.length === 0) {
+    return (
+      <div className="lang-review" data-testid="lang-review">
+        <div className="lang-page-header">
+          <button type="button" className="hud-btn" onClick={onBack}>
+            ← {t("back")}
+          </button>
+          <h2>{t("review")}</h2>
+        </div>
+        <div className="lang-review-empty">
+          <p>{t("no_review_cards")}</p>
+          <p className="muted">{t("review_hint_load")}</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="lang-review" data-testid="lang-review" onKeyDown={(e) => e.key !== "Escape" && true}>
+      <div className="lang-page-header">
+        <button type="button" className="hud-btn" onClick={onBack}>
+          ← {t("back")}
+        </button>
+        <h2>{t("review_practice")} {lang.toUpperCase()}</h2>
+        <div className="lang-review-nav">
+          <button
+            type="button"
+            className="hud-btn small"
+            onClick={() => setCurrentCardIndex((i) => Math.max(i - 1, 0))}
+            disabled={currentCardIndex === 0}
+            aria-label={t("prev_card")}
+          >
+            ◀ {t("card")}
+          </button>
+          <span className="lang-review-pos">
+            {currentCard?.word} · {currentCard?.pos?.toUpperCase()}
+          </span>
+          <button
+            type="button"
+            className="hud-btn small"
+            onClick={() => setCurrentCardIndex((i) => Math.min(currentCardIndex + 1, cards.length - 1))}
+            disabled={currentCardIndex + 1 >= cards.length}
+            aria-label={t("next_card")}
+          >
+            {t("card")} ▶
+          </button>
+        </div>
+      </div>
+
+      <div className="lang-review-panel">
+        <div className="lang-review-header">
+          <span className="lang-review-word">{currentCard?.word}</span>
+          <span className="lang-review-meta">#{currentCard?.rank} · {currentCard?.pos?.toUpperCase()}</span>
+        </div>
+
+        <div className="lang-review-quality-panel">
+          <div>{t("quality")} {qualityData.n_sents}/{qualityData.goal}</div>
+          <div className="lang-review-slots">
+            {qualitySlots.map((slot, i) => (
+              <div
+                key={slot.key}
+                className={`quality-slot ${slot.passed ? "filled" : ""} ${i === 0 ? "current" : ""}`}
+                title={`${slot.label}: ${slot.passed ? t("passed") : t("not_passed")}`}
+              >
+                {slot.passed ? "✓" : "○"}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="lang-review-sentence">
+          {currentSentence ? (
+            <>
+              <p className="lang-sentence-text">{currentSentence.en}</p>
+              <p className={`lang-sentence-translation ${showTranslation ? "visible" : ""}`}>
+                {showTranslation
+                  ? currentSentence.ru || t("no_translation")
+                  : t("translation_hidden")}
+              </p>
+            </>
+          ) : (
+            <p className="muted">{t("no_sentences")}</p>
+          )}
+        </div>
+
+        <div className="lang-review-tools">
+          <button
+            type="button"
+            className="hud-btn"
+            onClick={() => speakText(currentSentence?.en || "", false)}
+            disabled={speakingRef.current}
+            aria-label={t("speak_sentence")}
+          >
+            🔊 {t("sentence")}
+          </button>
+          <button
+            type="button"
+            className="hud-btn"
+            onClick={() => speakText(currentSentence?.en || "", true)}
+            disabled={speakingRef.current}
+            aria-label={t("speak_slow")}
+          >
+            🐢 {t("slowly")}
+          </button>
+          <button
+            type="button"
+            className="hud-btn"
+            onClick={() => setShowTranslation((prev) => !prev)}
+            aria-label={t("toggle_translation")}
+          >
+            {showTranslation ? "👁" : "👁‍🗨"} {t("translation")}
+          </button>
+          <div className="lang-review-grade-selector">
+            {GRADES.map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                className={`hud-btn ${grade === g.id ? "active" : ""}`}
+                onClick={() => recordGrade(g.id)}
+                aria-label={g.label}
+              >
+                {g.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="lang-review-nav-bottom">
+          <button
+            type="button"
+            className="hud-btn"
+            onClick={() => setCurrentSentenceIndex((i) => Math.max(currentSentenceIndex - 1, 0))}
+            disabled={currentSentenceIndex === 0}
+          >
+            ◀ {t("sentence")}
+          </button>
+          <span>{t("sentence")} {String(currentSentenceIndex + 1).padStart(2, "0")} / {String(currentCard?.sentences?.length || 1).padStart(2, "0")}</span>
+          <button
+            type="button"
+            className="hud-btn"
+            onClick={() => setCurrentSentenceIndex((i) => Math.min(currentSentenceIndex + 1, (currentCard?.sentences?.length || 1) - 1))}
+            disabled={currentSentenceIndex >= (currentCard?.sentences?.length || 1) - 1}
+          >
+            {t("sentence")} ▶
+          </button>
+        </div>
+
+        {hint && (
+          <div className="lang-review-feedback">
+            {hint}
+          </div>
+        )}
+
+        <div className="lang-review-bottom-nav">
+          <button
+            type="button"
+            className="hud-btn"
+            onClick={() => setCurrentCardIndex((i) => Math.max(currentCardIndex - 1, 0))}
+            disabled={currentCardIndex === 0}
+          >
+            ◀ {t("card")}
+          </button>
+          <button
+            type="button"
+            className="hud-btn"
+            onClick={() => setCurrentCardIndex((i) => Math.min(currentCardIndex + 1, cards.length - 1))}
+            disabled={currentCardIndex + 1 >= cards.length}
+          >
+            {t("card")} ▶
+          </button>
+          <span className="muted tip">{t("review_tip")}</span>
+        </div>
+        </div>
+       
+      {/* Styles moved to CSS module - style jsx not supported in Vite */}
+    </div>
+  );
+}

@@ -23,7 +23,7 @@ import type { EnPage, EnProgress, EnSettings } from "./types";
 
 const EN_LABEL: Record<EnPage, string> = {
   overview: "en_overview",
-  sets: "en_star_maps",
+  sets: "en_sets_hub",
   scanner: "en_scanner",
   practice: "en_missions",
   review: "en_systems_check",
@@ -35,10 +35,19 @@ const EN_LABEL: Record<EnPage, string> = {
   settings: "en_settings",
 };
 
-const PAGES: { id: EnPage; labelKey: string }[] = EN_PAGES.map((id) => ({
-  id,
-  labelKey: EN_LABEL[id],
-}));
+const PAGES: { id: EnPage; labelKey: string }[] = [
+  { id: "overview", labelKey: EN_LABEL.overview },
+  { id: "sets", labelKey: EN_LABEL.sets },
+  { id: "scanner", labelKey: EN_LABEL.scanner },
+  { id: "practice", labelKey: EN_LABEL.practice },
+  { id: "review", labelKey: EN_LABEL.review },
+  { id: "warehouse", labelKey: EN_LABEL.warehouse },
+  { id: "book", labelKey: EN_LABEL.book },
+  { id: "lists", labelKey: EN_LABEL.lists },
+  { id: "log", labelKey: EN_LABEL.log },
+  { id: "settings", labelKey: EN_LABEL.settings },
+  { id: "grammar", labelKey: EN_LABEL.grammar },
+];
 
 /** Корневые селекторы активной EN-поверхности — скрытая подстраница не должна оставаться в DOM. */
 export const EN_SURFACE: Record<EnPage, string> = {

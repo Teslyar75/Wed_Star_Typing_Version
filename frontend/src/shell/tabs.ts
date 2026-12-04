@@ -5,11 +5,13 @@ export type Tab =
   | "log"
   | "bridgeSettings"
   | "english"
-  | "speed"
+  | "speedread"
   | "lounge"
   | "radio"
   | "comm"
   | "docs"
   | "orion"
   | "lab"
-  | "settings";
+  | "terraformer"
+  | "settings"
+  | "languages";
