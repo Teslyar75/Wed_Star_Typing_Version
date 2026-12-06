@@ -4,6 +4,9 @@ import { initReactI18next } from "react-i18next";
 /** UI-ключи + stamina JSON (ключ = русская фраза). */
 const UI: Record<string, Record<string, string>> = {
   ru: {
+    en_gram_screen: "⛶ ЭКРАН",
+    en_gram_screen_exit: "✕ ФОКУС  Esc",
+    en_gram_screen_hint: "Только урок на весь экран (Esc — выход)",
     lang_lists_empty: "Отсеков пока нет",
     level_label: "Уровень:",
     sectors_sets: "СЕКТОРЫ · НАБОРЫ",
@@ -1383,6 +1386,9 @@ const UI: Record<string, Record<string, string>> = {
     vocab_loading: "Загрузка словаря…",
 },
   en: {
+    en_gram_screen: "⛶ SCREEN",
+    en_gram_screen_exit: "✕ FOCUS  Esc",
+    en_gram_screen_hint: "Lesson only, full screen (Esc to exit)",
     lang_lists_empty: "No bays yet",
     level_label: "Level:",
     sectors_sets: "SECTORS · SETS",
@@ -2770,6 +2776,9 @@ const UI: Record<string, Record<string, string>> = {
     grammar: "Grammar",
   },
   uk: {
+    en_gram_screen: "⛶ ЕКРАН",
+    en_gram_screen_exit: "✕ ФОКУС  Esc",
+    en_gram_screen_hint: "Лише урок на весь екран (Esc — вихід)",
     lang_lists_empty: "Відсіків ще немає",
     level_label: "Рівень:",
     sectors_sets: "СЕКТОРИ · НАБОРИ",
@@ -4148,6 +4157,9 @@ const UI: Record<string, Record<string, string>> = {
     grammar: "ГРАМАТИКА",
   },
   de: {
+    en_gram_screen: "⛶ BILDSCHIRM",
+    en_gram_screen_exit: "✕ FOKUS  Esc",
+    en_gram_screen_hint: "Nur die Lektion im Vollbild (Esc zum Verlassen)",
     lang_lists_empty: "Noch keine Frachträume",
     level_label: "Stufe:",
     sectors_sets: "SEKTOREN · SÄTZE",
@@ -5526,6 +5538,9 @@ const UI: Record<string, Record<string, string>> = {
     grammar: "GRAMMATIK",
   },
   es: {
+    en_gram_screen: "⛶ PANTALLA",
+    en_gram_screen_exit: "✕ FOCO  Esc",
+    en_gram_screen_hint: "Solo la lección a pantalla completa (Esc para salir)",
     lang_lists_empty: "Aún no hay compartimentos",
     level_label: "Nivel:",
     sectors_sets: "SECTORES · CONJUNTOS",
@@ -5688,6 +5703,9 @@ const UI: Record<string, Record<string, string>> = {
     grammar: "GRAMÁTICA",
   },
   fr: {
+    en_gram_screen: "⛶ ÉCRAN",
+    en_gram_screen_exit: "✕ FOCUS  Esc",
+    en_gram_screen_hint: "Leçon seule en plein écran (Esc pour sortir)",
     lang_lists_empty: "Pas encore de soutes",
     level_label: "Niveau :",
     sectors_sets: "SECTEURS · ENSEMBLES",
@@ -5850,6 +5868,9 @@ const UI: Record<string, Record<string, string>> = {
     grammar: "GRAMMAIRE",
   },
   it: {
+    en_gram_screen: "⛶ SCHERMO",
+    en_gram_screen_exit: "✕ FOCUS  Esc",
+    en_gram_screen_hint: "Solo la lezione a schermo intero (Esc per uscire)",
     lang_lists_empty: "Ancora nessun compartimento",
     level_label: "Livello:",
     sectors_sets: "SETTORI · SET",

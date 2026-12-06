@@ -244,7 +244,7 @@ export function handleTabNav(e: KeyboardEvent): boolean {
   if (e.ctrlKey || e.altKey || e.metaKey) return false;
   /* диалоги / палитры / справка — нативный Tab */
   if (
-    document.querySelector(".cmd-palette-overlay, .help-drawer.open, .help-modal, [role='dialog']")
+    document.querySelector(".cmd-palette-overlay, .help-drawer.open, .help-modal, .guide-dlg[role='dialog']")
   ) {
     const dlg = document.querySelector<HTMLElement>(
       ".cmd-palette, .help-drawer, .help-modal, [role='dialog']",

@@ -9505,9 +9505,14 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
 .en-grammar {
   display: flex;
   flex-direction: column;
+  /* Высота по остатку колонки, а не 100% от родителя: иначе низ урока уходит
+     за экран и внутренняя прокрутка не появляется. */
+  flex: 1 1 auto;
   min-height: 0;
-  height: 100%;
+  height: auto;
+  max-height: 100%;
   gap: 0.45rem;
+  overflow: hidden;
 }
 .en-grammar .gram-toolbar {
   display: flex;
@@ -9533,9 +9538,12 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
 .en-grammar .gram-sidebar,
 .en-grammar .gram-work {
   min-height: 0;
+  max-height: 100%;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-bottom: 0.5rem;
 }
 .en-grammar .gram-sidebar { padding-right: 0.1rem; }
 .en-grammar .gram-list,
@@ -9790,4 +9798,89 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
 @media (max-width: 1100px) {
   .lang-groups { flex-wrap: wrap; }
   .lang-sector { flex: 1 1 calc(50% - 6px); }
+}
+
+/* ── Иностранные языки: единственный отсек, где контент прокручивается ──
+   В остальных отсеках вместо прокрутки — вкладки. Здесь страница длинная
+   (обзор + наборы + телеметрия + слово дня), поэтому разрешаем вертикальную
+   прокрутку и держим шапку вкладок на месте. */
+.languages {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-bottom: 10px;
+}
+
+/* Шапка вкладок языка не уезжает при прокрутке. */
+.languages .lang-nav-row {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--st-bg, #050b14);
+  padding-bottom: 4px;
+}
+
+/* Вложенные области не создают вторую прокрутку. */
+.languages .lang-overview-grid,
+.languages .engine-grid {
+  overflow: visible;
+}
+
+/* Английский отсек внутри языкового — тот же скролл. */
+.languages .english {
+  height: auto;
+  max-height: none;
+  overflow: visible;
+}
+.languages .english .en-nav-row {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--st-bg, #050b14);
+}
+
+/* ── Грамматика, режим «ЭКРАН» (как десктопный ⛶) ────────────────────────
+   Остаётся только контент урока: список уроков, вкладки источников/уровней
+   и верхняя навигация отсека скрыты. Выход — кнопка, Esc или O. */
+.en-grammar.is-focus {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  padding: 10px 14px 14px;
+  background: var(--st-bg, #050b14);
+  height: auto;
+  max-height: none;
+}
+
+.en-grammar.is-focus .gram-toolbar,
+.en-grammar.is-focus .gram-sidebar,
+.en-grammar.is-focus .en-nav-row,
+.en-grammar.is-focus .en-scan-form {
+  display: none;
+}
+
+.en-grammar.is-focus .gram-grid {
+  grid-template-columns: minmax(0, 1fr);
+  height: 100%;
+}
+
+.en-grammar.is-focus .gram-work {
+  max-height: 100%;
+  padding: 0 4px;
+}
+
+/* Кнопка выхода остаётся видимой в правом верхнем углу. */
+.en-grammar .gram-screen-btn { margin-left: auto; }
+.en-grammar.is-focus .gram-screen-btn {
+  position: fixed;
+  top: 10px;
+  right: 16px;
+  z-index: 1300;
+  display: inline-flex;
 }

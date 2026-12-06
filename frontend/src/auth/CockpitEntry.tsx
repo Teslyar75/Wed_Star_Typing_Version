@@ -685,6 +685,8 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
         return;
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // Пробел печатается в полях (позывной «George Orwell»), а не жмёт кнопку.
+      if (inField && e.key === " ") return;
       const stop = () => {
         e.preventDefault();
         e.stopPropagation();

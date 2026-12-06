@@ -269,12 +269,28 @@ export default function GrammarPage() {
     }
   };
 
+  /* «ЭКРАН»: как на десктопе — только контент урока, без навигации и списка.
+     Выход — кнопка, Esc или двойной Esc; состояние только у этой страницы. */
+  const [focusMode, setFocusMode] = useState(false);
+  useEffect(() => {
+    if (!focusMode) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" || e.key.toLowerCase() === "o" || e.key.toLowerCase() === "щ") {
+        e.preventDefault();
+        e.stopPropagation();
+        setFocusMode(false);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [focusMode]);
+
   const exercises = arr<GrammarExercise>(lesson?.exercises);
   const answered = exercises.filter((ex) => verdicts[ex.id]).length;
   const correct = exercises.filter((ex) => verdicts[ex.id]?.correct).length;
 
   return (
-    <div className="en-grammar" data-testid="grammar-page">
+    <div className={`en-grammar${focusMode ? " is-focus" : ""}`} data-testid="grammar-page">
       <div className="gram-toolbar">
         <div className="gram-source-tabs" role="tablist" aria-label={t("en_grammar_tab")}>
           {SOURCES.map((id) => (
@@ -291,6 +307,16 @@ export default function GrammarPage() {
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          className="hud-btn gram-screen-btn"
+          data-gram-screen
+          aria-pressed={focusMode}
+          onClick={() => setFocusMode((on) => !on)}
+          title={t("en_gram_screen_hint")}
+        >
+          {focusMode ? t("en_gram_screen_exit") : t("en_gram_screen")}
+        </button>
         <div className="gram-level-tabs">
           {levels.map((code) => (
             <button
