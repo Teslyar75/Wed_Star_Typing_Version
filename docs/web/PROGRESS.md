@@ -68,6 +68,8 @@ Actions: [https://github.com/Teslyar75/Wed_Star_Typing_Version/actions](https://
 
 ## В работе (локально, без PR/CI)
 
+| Прогресс VIM (сервер) | `agent/orion/web-vim-trainer` | `trainer_progress` + `api_trainer_progress.py`: `GET /trainers/{t}/progress`, `POST .../lessons/{id}/done` (идемпотентно, гость — 401); фронт сливает серверный прогресс с локальным кэшем | backend **14 passed** (+2 skip); фронт **263 passed**, `tsc` чисто |
+
 | VIM-тренажёр (веб) | `agent/orion/web-vim-trainer` | порт `vim_engine.py` → `frontend/src/lounge/vim/` (`engine.ts` состояние и движения, `operations.ts` операторы/режимы/регистры, `lessons.ts` проверка `expect`); `VimTrainer.tsx` + `VimGame.tsx`, карточка в лобби; 6 ключей в 7 языках | **17** тестов движка + **4** компонента; `tsc` чисто, `npm run build` ок, весь фронт **263 passed** |
 
 | Задача | Ветка | Что сделано | Проверки |
