@@ -71,6 +71,8 @@ def init_db() -> None:
     from app import api_monkeytype as _mt  # noqa: F401
     from app import teacher_access as _teacher  # noqa: F401
     from app import course_progress as _course  # noqa: F401
+    from app import api_orion as _orion  # noqa: F401 — orion_* таблицы нужны _ensure_columns
+    from app import content_models as _content  # noqa: F401 — общая база контента
 
     Base.metadata.create_all(bind=engine)
     _ensure_columns()
