@@ -18,12 +18,32 @@ export type VimLesson = {
   desc?: string;
   grid: string[];
   hint?: string;
-  hints?: string[];
   tasks?: string[];
   focus?: string[];
   expect?: Expect;
   goal_pos?: [number, number];
   target?: string;
+  exam?: boolean;
+  hints?: string[];
+};
+
+/** Песочница — копия PRACTICE_GRID из десктопа: без цели и оценки. */
+const PRACTICE_LESSON: VimLesson = {
+  id: "practice",
+  title: "ПЕСОЧНИЦА · СВОБОДНАЯ ТРЕНИРОВКА",
+  keys: "h j k l · w b e · gg/G · f/t/% · x/r/~ · i Esc · v Esc · yy/p · . · q/@ · / :",
+  hint: "Попробуй любые команды. Цели и оценки нет; F2 — справка, F3 — изоляция Esc.",
+  grid: [
+    "the quick brown ",
+    "fox (jumps) over",
+    "  the lazy dog  ",
+    "find f/t, % here",
+    "one two three   ",
+    "  indented line ",
+    "@ move: hjkl w b",
+    "try q-record @a ",
+  ],
+  tasks: [],
 };
 
 type Props = {
@@ -44,15 +64,21 @@ const SPECIAL: Record<string, string> = {
 export default function VimTrainer({ lessons, topics = [], completed, onComplete, onLobby }: Props) {
   const [index, setIndex] = useState(0);
   const [reference, setReference] = useState(false);
+  const [sandbox, setSandbox] = useState(false);
+  const [escIsolated, setEscIsolated] = useState(true);
+  const [hintIndex, setHintIndex] = useState(0);
+  const [idleKeys, setIdleKeys] = useState(0);
   const [message, setMessage] = useState("");
   const [messageOk, setMessageOk] = useState(false);
   const [version, setVersion] = useState(0); // перерисовка сетки
   const wrapRef = useRef<HTMLDivElement>(null);
   const field = useFieldSize(wrapRef);
-  const lesson = lessons[index];
+  const lesson = sandbox ? PRACTICE_LESSON : lessons[index];
+  const isExam = Boolean(lesson?.exam);
   const stateRef = useRef<VimState | null>(null);
   const ctxRef = useRef<CheckContext | null>(null);
   const pendingCount = useRef("");
+  const handlerRef = useRef<(e: KeyboardEvent) => void>(() => undefined);
 
   const resetLesson = useCallback(
     (item: VimLesson | undefined) => {
@@ -76,8 +102,10 @@ export default function VimTrainer({ lessons, topics = [], completed, onComplete
   );
 
   useEffect(() => {
-    resetLesson(lessons[index]);
-  }, [index, lessons, resetLesson]);
+    resetLesson(lesson);
+    setHintIndex(0);
+    setIdleKeys(0);
+  }, [lesson, resetLesson]);
 
   const finish = useCallback(() => {
     if (!lesson) return;
@@ -85,6 +113,24 @@ export default function VimTrainer({ lessons, topics = [], completed, onComplete
     setMessageOk(true);
     onComplete(index);
   }, [lesson, onComplete]);
+
+  const showHint = useCallback(() => {
+    if (isExam) {
+      setMessage(t("vim_exam_no_hints"));
+      setMessageOk(false);
+      return;
+    }
+    const hints = lesson?.hints?.length ? lesson.hints : [lesson?.hint ?? ""].filter(Boolean);
+    if (!hints.length) {
+      setMessage(t("vim_no_hints"));
+      setMessageOk(false);
+      return;
+    }
+    const idx = hintIndex % hints.length;
+    setHintIndex((value) => value + 1);
+    setMessage(t("vim_hint_n").replace("{0}", String(idx + 1)).replace("{1}", String(hints.length)).replace("{2}", hints[idx]!));
+    setMessageOk(false);
+  }, [isExam, lesson, hintIndex]);
 
   const applyKey = useCallback(
     (raw: string, ctrl: boolean) => {
@@ -94,6 +140,11 @@ export default function VimTrainer({ lessons, topics = [], completed, onComplete
 
       const key = SPECIAL[raw] ?? raw;
       if (!key) return;
+
+      if (key === "?" && state.mode === "NORMAL") {
+        showHint();
+        return;
+      }
 
       // Счётчик — как на десктопе: цифры копятся до команды.
       if (/^[1-9]$/.test(key)) {
@@ -116,12 +167,20 @@ export default function VimTrainer({ lessons, topics = [], completed, onComplete
     [lesson, index, completed, finish],
   );
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
+  const onKey = (e: KeyboardEvent) => {
       if (e.metaKey) return;
       if (e.key === "F2") {
         e.preventDefault();
         setReference((open) => !open);
+        return;
+      }
+      if (e.key === "F3") {
+        e.preventDefault();
+        setEscIsolated((on) => {
+          setMessage(on ? t("vim_esc_free") : t("vim_esc_isolated"));
+          setMessageOk(false);
+          return !on;
+        });
         return;
       }
       if (reference) {
@@ -144,10 +203,15 @@ export default function VimTrainer({ lessons, topics = [], completed, onComplete
       if (!usable) return;
       e.preventDefault();
       applyKey(e.key, e.ctrlKey);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [applyKey, onLobby, reference]);
+  };
+
+  // Обработчик хранится в ref: слушатель ставится один раз и всегда вызывает свежую версию.
+  handlerRef.current = onKey;
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => handlerRef.current(e);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
 
   const state = stateRef.current;
   const rows = useMemo(() => (state ? gridText(state) : []), [state, version]);
@@ -204,7 +268,10 @@ export default function VimTrainer({ lessons, topics = [], completed, onComplete
           <button type="button" className="hud-btn" onClick={next} disabled={index >= lessons.length - 1}>
             ▶
           </button>
-          <span className={`vim-mode mode-${mode.toLowerCase()}`}>{mode}</span>
+          <span className={`vim-mode mode-${mode.toLowerCase()}`}>
+            {mode === "COMMAND" ? `${state?.commandPrefix}${state?.command}` : mode}
+          </span>
+          {isExam && <span className="vim-exam">{t("vim_exam")}</span>}
           <span className="vim-keys muted">{lesson.keys}</span>
           <span className="vim-pos muted">
             @ {pos[0]},{pos[1]}
@@ -214,6 +281,14 @@ export default function VimTrainer({ lessons, topics = [], completed, onComplete
           </span>
           <button
             type="button"
+            className={`hud-btn${sandbox ? " amber" : ""}`}
+            onClick={() => setSandbox((on) => !on)}
+            data-testid="vim-sandbox-toggle"
+          >
+            {t("vim_sandbox")}
+          </button>
+          <button
+            type="button"
             className="hud-btn"
             onClick={() => setReference((open) => !open)}
             data-testid="vim-reference-toggle"
@@ -221,6 +296,14 @@ export default function VimTrainer({ lessons, topics = [], completed, onComplete
             {t("vim_reference_title")} F2
           </button>
         </div>
+
+        {mode === "COMMAND" && (
+          <div className="vim-cmdline" data-testid="vim-cmdline">
+            {state?.commandPrefix}
+            {state?.command}
+            <span className="vim-cmd-cursor">▏</span>
+          </div>
+        )}
 
         <pre
           className="vim-grid"

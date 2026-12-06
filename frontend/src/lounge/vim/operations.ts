@@ -554,6 +554,61 @@ export function processKey(
 }
 
 function processKeyImpl(state: VimState, key: string, ctrl = false, shift = false): void {
+  // Строка команд ': ' и '/' — Esc отменяет, Enter исполняет, Backspace стирает.
+  if (state.mode === "COMMAND") {
+    if (key === "escape") {
+      state.command = "";
+      state.commandPrefix = "";
+      state.mode = "NORMAL";
+      return;
+    }
+    if (key === "backspace") {
+      state.command = state.command.slice(0, -1);
+      return;
+    }
+    if (key === "return" || key === "enter") {
+      runCommand(state);
+      return;
+    }
+    if (key === "space") {
+      state.command += " ";
+      return;
+    }
+    if (key.length === 1) state.command += key;
+    return;
+  }
+
+  if (key === "?") {
+    state.message = "hint";
+    return;
+  }
+
+  if (state.macroRecording) {
+    if (key === "q") {
+      state.macros.a = [...state.macroKeys];
+      state.macroRecording = false;
+      state.message = `macro:${state.macros.a.length}`;
+    } else {
+      state.macroKeys.push(key);
+    }
+    return;
+  }
+
+  if (key === "q" && !ctrl) {
+    state.macroRecording = true;
+    state.macroKeys = [];
+    return;
+  }
+
+  if (key === "@") {
+    const replay = state.macros.a ?? [];
+    if (replay.length) {
+      state.macroReplayed = true;
+      for (const token of [...replay]) processKey(state, token);
+    }
+    return;
+  }
+
   if (/^[1-9]$/.test(key)) {
     state.pendingCount += key;
     return;
@@ -612,6 +667,35 @@ function processKeyImpl(state: VimState, key: string, ctrl = false, shift = fals
     else if (key === "return" || key === "enter") handleEnter(state);
     else if (key === "space") insertChar(state, " ");
     else if (key.length === 1) insertChar(state, key);
+    return;
+  }
+
+  if (key === "?") {
+    state.message = "hint";
+    return;
+  }
+
+  if (key === "q" && !ctrl) {
+    state.macroRecording = true;
+    state.macroKeys = [];
+    return;
+  }
+  if (state.macroRecording) {
+    if (key === "q") {
+      state.macros.a = [...state.macroKeys];
+      state.macroRecording = false;
+      state.message = `macro:${state.macros.a.length}`;
+    } else {
+      state.macroKeys.push(key);
+    }
+    return;
+  }
+  if (key === "@") {
+    const replay = state.macros.a ?? [];
+    if (replay.length) {
+      state.macroReplayed = true;
+      for (const token of [...replay]) processKey(state, token);
+    }
     return;
   }
 
@@ -683,6 +767,13 @@ function processKeyImpl(state: VimState, key: string, ctrl = false, shift = fals
     applyLinewise(state, state.lastOp, state.y, state.y + Math.max(count, state.lastCount || 0));
     state.lastOp = "";
     state.lastCount = 0;
+    return;
+  }
+
+  if (key === ":" || key === "/") {
+    state.command = "";
+    state.commandPrefix = key;
+    state.mode = "COMMAND";
     return;
   }
 
@@ -912,6 +1003,173 @@ function searchNext(state: VimState, forward: boolean, count = 1): void {
     state.x = Math.max(0, lines[hit]!.indexOf(pattern));
   }
   clampCursor(state);
+}
+
+/** Диапазон строк из адреса `:%`, `:2,5`, `:$`, `:3`. */
+function parseRange(state: VimState, addr: string): [number, number] {
+  const last = Math.max(0, state.grid.length - 1);
+  const lineOf = (token: string): number => {
+    const text = token.trim();
+    if (!text || text === ".") return state.y;
+    if (text === "$") return last;
+    const n = Number.parseInt(text, 10);
+    return Number.isNaN(n) ? state.y : n - 1;
+  };
+  const clamp = (line: number): number => Math.max(0, Math.min(line, last));
+  const text = addr.trim();
+  if (!text) return [state.y, state.y];
+  if (text === "%") return [0, last];
+  if (text.includes(",")) {
+    const [left, right] = text.split(",", 2) as [string, string];
+    const a = clamp(lineOf(left));
+    const b = clamp(lineOf(right));
+    return a <= b ? [a, b] : [b, a];
+  }
+  const one = clamp(lineOf(text));
+  return [one, one];
+}
+
+function takeAddress(raw: string): [string, string] {
+  let i = 0;
+  while (i < raw.length && /[0-9.,$%]/.test(raw[i]!)) i += 1;
+  return [raw.slice(0, i), raw.slice(i).trim()];
+}
+
+/** `s/old/new/flags` — как `_parse_substitution` на десктопе. */
+function parseSubstitution(text: string): [string, string, string] | null {
+  if (!text.startsWith("s/")) return null;
+  const rest = text.slice(2);
+  const parts: string[] = [];
+  let current = "";
+  for (let i = 0; i < rest.length; i++) {
+    const ch = rest[i]!;
+    if (ch === "\\" && i + 1 < rest.length) {
+      current += "\\" + rest[i + 1];
+      i += 1;
+      continue;
+    }
+    if (ch === "/") {
+      parts.push(current);
+      current = "";
+      continue;
+    }
+    current += ch;
+  }
+  parts.push(current);
+  if (parts.length < 2) return null;
+  return [parts[0]!, parts[1]!, parts[2] ?? ""];
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Выполнить строку команд. Возвращает сообщение; состояние приводится в NORMAL. */
+export function runCommand(state: VimState): string {
+  const prefix = state.commandPrefix;
+  const text = state.command.trim();
+  const typed = `${prefix}${text}`;
+  state.mode = "NORMAL";
+  state.command = "";
+  state.commandPrefix = "";
+  if (!text) return "";
+
+  if (prefix === "/") {
+    state.searchPattern = text;
+    state.searchForward = true;
+    const found = searchNextFrom(state, true);
+    state.message = found ? `/${text}` : "Совпадений не найдено";
+    return state.message;
+  }
+
+  const [addr, rest] = takeAddress(text);
+
+  if (rest.startsWith("s/")) {
+    const parsed = parseSubstitution(rest);
+    if (!parsed) {
+      state.message = "Ошибка команды: s";
+      return state.message;
+    }
+    const [old, replacement, flags] = parsed;
+    const ignoreCase = flags.toLowerCase().includes("i");
+    const all = flags.toLowerCase().includes("g");
+    const pattern = new RegExp(escapeRegExp(old), ignoreCase ? "gi" : "g");
+    const [start, end] = parseRange(state, addr);
+    let total = 0;
+    const changes: Array<[number, string]> = [];
+    for (let y = start; y <= end && y < state.grid.length; y++) {
+      const row = state.grid[y]!.join("");
+      const hits = row.match(pattern);
+      if (!hits?.length) continue;
+      let next = row;
+      if (all) {
+        next = row.replace(pattern, replacement);
+        total += hits.length;
+      } else {
+        // Только первое вхождение: заменить его и остановиться.
+        const first = row.search(pattern);
+        if (first < 0) continue;
+        next = row.slice(0, first) + replacement + row.slice(first + hits[0]!.length);
+        total += 1;
+      }
+      changes.push([y, next]);
+    }
+    if (!total) {
+      state.message = "Совпадений не найдено";
+      return state.message;
+    }
+    saveState(state);
+    for (const [y, next] of changes) state.grid[y] = next.split("");
+    clampCursor(state);
+    state.message = `Заменено вхождений: ${total}`;
+    return state.message;
+  }
+
+  if (rest === "d") {
+    const [start, end] = parseRange(state, addr);
+    saveState(state);
+    storeRegister(state, state.grid.slice(start, end + 1).map((row) => row.join("")));
+    state.grid.splice(start, end - start + 1);
+    if (!state.grid.length) state.grid.push([]);
+    state.y = Math.min(start, state.grid.length - 1);
+    state.x = 0;
+    clampCursor(state);
+    state.message = `Удалено строк: ${end - start + 1}`;
+    return state.message;
+  }
+
+  if (!rest && /^\d+$/.test(addr)) {
+    const line = Number.parseInt(addr, 10) - 1;
+    if (line < 0 || line >= state.grid.length) {
+      state.message = `Строка ${addr} вне диапазона`;
+      return state.message;
+    }
+    state.y = line;
+    state.x = 0;
+    clampCursor(state);
+    state.message = `Строка ${addr}`;
+    return state.message;
+  }
+
+  state.message = `Клавиши: ${typed}`;
+  return state.message;
+}
+
+function searchNextFrom(state: VimState, forward: boolean): boolean {
+  const pattern = state.searchPattern;
+  if (!pattern) return false;
+  const lines = gridText(state);
+  const order: number[] = [];
+  if (forward) for (let y = state.y + 1; y < lines.length; y++) order.push(y);
+  if (forward) for (let y = 0; y <= state.y; y++) order.push(y);
+  else for (let y = state.y - 1; y >= 0; y--) order.push(y);
+  if (!forward) for (let y = lines.length - 1; y >= state.y; y--) order.push(y);
+  const hit = order.find((y) => lines[y]!.includes(pattern));
+  if (hit === undefined) return false;
+  state.y = hit;
+  state.x = Math.max(0, lines[hit]!.indexOf(pattern));
+  clampCursor(state);
+  return true;
 }
 
 export type { Mode };

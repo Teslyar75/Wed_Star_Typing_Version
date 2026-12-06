@@ -61,6 +61,7 @@ def build_vim_lessons() -> list[dict]:
                 "module_id": str(lesson.get("module") or ""),
                 "title_key": str(lesson.get("title") or ""),
                 "keys": str(lesson.get("keys") or ""),
+                "exam": bool(lesson.get("exam")),
                 "body": lesson,
             }
         )
@@ -117,7 +118,8 @@ def seed_trainer(trainer: str, version: str) -> dict:
                     module_id=item["module_id"],
                     title_key=item["title_key"],
                     keys=item["keys"],
-                    body_json=_dump(item["body"]),
+                    body_json=_dump({**item["body"], "exam": item["exam"]}),
+
                 )
             )
         for item in refs:

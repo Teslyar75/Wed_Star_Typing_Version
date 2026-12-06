@@ -83,6 +83,54 @@ describe("тренажёр VIM", () => {
     expect(onComplete).not.toHaveBeenCalled();
   });
 
+  it("открывает песочницу кнопкой и не засчитывает урок", () => {
+    const { onComplete } = mount();
+    const sandbox = container.querySelector<HTMLElement>('[data-testid="vim-sandbox-toggle"]')!;
+    act(() => sandbox.click());
+    const grid = container.querySelector(".vim-grid")!;
+    expect(grid.textContent!.replace(/\u00a0/g, " ")).toContain("the quick brown");
+    press("x");
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  it("в песочнице работают команды, включая :s", () => {
+    mount();
+    const sandbox = container.querySelector<HTMLElement>('[data-testid="vim-sandbox-toggle"]')!;
+    act(() => sandbox.click());
+    press(":");
+    for (const ch of "%s/the/THE/g") press(ch);
+    const line = container.querySelector('[data-testid="vim-cmdline"]');
+    expect(line?.textContent).toContain("%s/the/THE/g");
+    press("Enter");
+    expect(container.querySelector(".vim-grid")!.textContent!.replace(/\u00a0/g, " ")).toContain(
+      "THE quick brown",
+    );
+  });
+
+  it("на экзамене подсказка закрыта", () => {
+    mount({
+      lessons: [{ ...LESSON, id: "course_exam", title: "Экзамен", exam: true }],
+    });
+    press("?");
+    expect(container.textContent).toContain("Экзамен: без подсказок");
+  });
+
+  it("F3 переключает изоляцию Esc", () => {
+    mount();
+    press("F3");
+    expect(container.textContent).toContain("Два Esc подряд — выход");
+    press("F3");
+    expect(container.textContent).toContain("Esc изолирован");
+  });
+
+  it("показывает строку команд в режиме COMMAND", () => {
+    mount();
+    press(":");
+    expect(container.querySelector('[data-testid="vim-cmdline"]')).not.toBeNull();
+    press("Escape");
+    expect(container.querySelector('[data-testid="vim-cmdline"]')).toBeNull();
+  });
+
   it("показывает позицию курсора", () => {
     mount();
     press("l");

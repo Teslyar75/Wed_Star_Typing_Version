@@ -4,7 +4,7 @@
  * Чистые функции над состоянием, без React и DOM.
  */
 
-export type Mode = "NORMAL" | "INSERT" | "VISUAL" | "VISUAL_LINE";
+export type Mode = "NORMAL" | "INSERT" | "VISUAL" | "VISUAL_LINE" | "COMMAND";
 
 export type VimState = {
   grid: string[][];
@@ -28,6 +28,18 @@ export type VimState = {
   searchPattern: string;
   searchForward: boolean;
   saved: boolean;
+  /** Строка команд `:` / `/` — как на десктопе, режим COMMAND. */
+  command: string;
+  commandPrefix: ":" | "/" | "";
+  /** Подсветка найденного: индексы строк и позиции. */
+  searchHits: Array<[number, number]>;
+  /** Сообщение последней команды (`Урок пройден`, результаты `:s` и т.п.). */
+  message: string;
+  /** Запись макроса в регистр a: q — начать, q — остановить, @ — проиграть. */
+  macroRecording: boolean;
+  macroKeys: string[];
+  macros: Record<string, string[]>;
+  macroReplayed: boolean;
 };
 
 const isWord = (ch: string): boolean => /[0-9A-Za-zА-Яа-яЁё_]/.test(ch);
@@ -60,6 +72,14 @@ export function initFromGrid(lines: string[]): VimState {
     searchPattern: "",
     searchForward: true,
     saved: false,
+    command: "",
+    commandPrefix: "",
+    searchHits: [],
+    message: "",
+    macroRecording: false,
+    macroKeys: [],
+    macros: {},
+    macroReplayed: false,
   };
   for (let y = 0; y < grid.length; y++) {
     for (let x = 0; x < grid[y]!.length; x++) {
