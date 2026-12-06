@@ -93,6 +93,7 @@ def _ensure_columns() -> None:
         ("vocab_words", "rank", "INTEGER DEFAULT 0"),
         ("vocab_words", "meta", "TEXT DEFAULT ''"),
         ("card_progress", "known", "INTEGER DEFAULT 0"),
+        ("card_progress", "mark", "VARCHAR(16) DEFAULT ''"),
         ("card_progress", "my_tr", "VARCHAR(256) DEFAULT ''"),
         ("card_progress", "wh_state", "VARCHAR(16) DEFAULT ''"),
         ("card_progress", "wh_runs", "INTEGER DEFAULT 0"),
@@ -119,6 +120,16 @@ def _ensure_columns() -> None:
                 names = {r[1] for r in rows}
                 if col not in names:
                     conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {typedef}"))
+            # Старые «знаю» из сканера десктопа жили в known; переносим их в mark.
+            try:
+                conn.execute(
+                    text(
+                        "UPDATE card_progress SET mark = 'known' "
+                        "WHERE known = 1 AND IFNULL(mark, '') = ''"
+                    )
+                )
+            except Exception:  # noqa: BLE001 — таблица может отсутствовать в самых старых БД
+                pass
             # Публичные книги каталога (аддитивно).
             try:
                 conn.execute(
@@ -145,6 +156,13 @@ def _ensure_columns() -> None:
             ).fetchone()
             if not exists:
                 conn.execute(text(f'ALTER TABLE "{table}" ADD COLUMN "{col}" {typedef}'))
+
+        conn.execute(
+            text(
+                "UPDATE card_progress SET mark = 'known' "
+                "WHERE known = 1 AND COALESCE(mark, '') = ''"
+            )
+        )
 
         conn.execute(
             text(

@@ -203,22 +203,49 @@ PAGE_SIZE = 24  # 6x4, как СТАНДАРТ и десктопный CefrPage
 
 def cefr_page(level: str, block: int = 0, page: int = 0, page_size: int = PAGE_SIZE) -> dict:
     """Одна порция карточек: блок 50, внутри страница 24. Не отдаём все слова уровня."""
+    data = cefr_page_items(cefr_words(level), block, page, page_size)
+    data["total"] = len(cefr_words(level))
+    return data
+
+
+def cefr_page_items(items: list[dict], block: int = 0, page: int = 0, page_size: int = PAGE_SIZE) -> dict:
+    """Страница внутри блока 50 — для уже отфильтрованного списка слов."""
     per = max(1, min(int(page_size or PAGE_SIZE), PAGE_SIZE))
-    blocks = cefr_blocks(level)
-    n = max(1, len(blocks))
+    n = max(1, (len(items) + BLOCK_SIZE - 1) // BLOCK_SIZE)
     bi = max(0, min(int(block), n - 1))
-    items = blocks[bi]
-    pages = max(1, (len(items) + per - 1) // per)
+    block_items = items[bi * BLOCK_SIZE:(bi + 1) * BLOCK_SIZE]
+    pages = max(1, (len(block_items) + per - 1) // per)
     pi = max(0, min(int(page), pages - 1))
-    chunk = items[pi * per:(pi + 1) * per]
+    chunk = block_items[pi * per:(pi + 1) * per]
     return {
         "block": bi,
         "blocks": n,
         "page": pi,
         "pages": pages,
         "page_size": per,
-        "block_words": len(items),
-        "total": sum(len(b) for b in blocks),
+        "block_words": len(block_items),
+        "total": len(items),
+        "words": chunk,
+    }
+
+
+def cefr_offset_page(items: list[dict], offset: int = 0, limit: int = PAGE_SIZE) -> dict:
+    """Сквозная нарезка уровня без блоков: «Ещё слова» листает дальше 50."""
+    per = max(1, min(int(limit or PAGE_SIZE), 120))
+    total = len(items)
+    off = max(0, int(offset or 0))
+    pages = max(1, (total + per - 1) // per)
+    chunk = items[off:off + per]
+    return {
+        "offset": off,
+        "limit": per,
+        "page": off // per,
+        "pages": pages,
+        "page_size": per,
+        "blocks": max(1, (total + BLOCK_SIZE - 1) // BLOCK_SIZE),
+        "block": 0,
+        "block_words": total,
+        "total": total,
         "words": chunk,
     }
 
@@ -237,6 +264,7 @@ def card_view(w: dict) -> dict:
         "difficulty": w.get("difficulty") or "easy",
         "rank": int(w.get("cefr_order") or 0) + 1,
         "known": bool(w.get("known")),
+        "mark": w.get("mark") or "",
         "topic": w.get("topic") or "",
         "has_examples": bool(w.get("sentences")),
         "gaps": list(w.get("gaps") or []),

@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
-from sqlalchemy import Date, DateTime, Float, Integer, String, Text, UniqueConstraint, and_, case, func, or_
+from sqlalchemy import Date, DateTime, Float, Integer, String, Text, UniqueConstraint, and_, case, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column, Session
 
@@ -65,6 +65,8 @@ class CardProgress(Base):
     bin: Mapped[str] = mapped_column(String(32), default="inbox")  # inbox|favorite|learned
     english_xp: Mapped[int] = mapped_column(Integer, default=0)
     known: Mapped[int] = mapped_column(Integer, default=0)  # 1 = «ЗНАЮ» в сканере
+    # Быстрая сортировка Знаю/Не знаю: known | unknown | "" (основной список)
+    mark: Mapped[str] = mapped_column(String(16), default="")
     my_tr: Mapped[str] = mapped_column(String(256), default="")
     # Склад карточек (WAREHOUSE_CARDS.md): shelf | away | done | ""
     wh_state: Mapped[str] = mapped_column(String(16), default="")
@@ -182,6 +184,7 @@ class WordOut(BaseModel):
     sets: list[str] = []
     my_tr: str = ""
     known: bool = False
+    mark: str = ""
     wh_state: str = ""
     wh_runs: int = 0
     wh_goal: int = 2
@@ -232,6 +235,7 @@ def serialize_word(w: VocabWord, card: CardProgress | None = None) -> WordOut:
         sets=[str(x) for x in (m.get("sets") or [])],
         my_tr=(card.my_tr if card else "") or "",
         known=bool(card and card.known),
+        mark=(getattr(card, "mark", "") if card else "") or "",
         wh_state=(card.wh_state if card else "") or "",
         wh_runs=int(card.wh_runs if card else 0),
         wh_goal=int(card.wh_goal if card else 2) or 2,
@@ -364,6 +368,11 @@ class KnownIn(BaseModel):
     word_id: int
     known: bool = True
     my_tr: str = ""
+
+
+class MarkIn(BaseModel):
+    word_id: int
+    mark: str = ""
 
 
 class EnsureWordIn(BaseModel):
@@ -1435,7 +1444,17 @@ def _meta_text(key: str):
     return func.json_extract(raw, f"$.{key}")
 
 
-def _set_word_query(db: Session, set_id: str, q: str, pos: str, difficulty: str, status: str, length: str, pid: int):
+def _set_word_query(
+    db: Session,
+    set_id: str,
+    q: str,
+    pos: str,
+    difficulty: str,
+    status: str,
+    length: str,
+    pid: int,
+    mark: str = "all",
+):
     """Фильтры набора в SQL. Случайная сортировка применяется к id отдельно."""
     from app.english_vocab import SET_LIMIT, THEMATIC_SETS
 
@@ -1474,7 +1493,61 @@ def _set_word_query(db: Session, set_id: str, q: str, pos: str, difficulty: str,
         query = query.outerjoin(CardProgress, card_on).filter(or_(CardProgress.id.is_(None), CardProgress.known == 0))
     elif status == "review":
         query = query.join(CardProgress, card_on).filter(CardProgress.known == 0)
+
+    # Быстрая сортировка (плитки Знаю/Не знаю). Делаем через подзапрос, чтобы
+    # не столкнуться с join из status=known/unknown/review.
+    mark_n = (mark or "all").lower()
+    if pid and mark_n == "known":
+        # legacy-карточки: known=1 без выставленного mark считаем «Знаю»
+        marked = db.query(CardProgress.word_id).filter(
+            CardProgress.pilot_id == pid,
+            or_(CardProgress.mark == "known", and_(CardProgress.known == 1, CardProgress.mark == "")),
+        )
+        query = query.filter(VocabWord.id.in_(marked))
+    elif pid and mark_n == "unknown":
+        marked = db.query(CardProgress.word_id).filter(
+            CardProgress.pilot_id == pid, CardProgress.mark == "unknown"
+        )
+        query = query.filter(VocabWord.id.in_(marked))
+    elif pid and mark_n == "main":
+        marked = db.query(CardProgress.word_id).filter(
+            CardProgress.pilot_id == pid,
+            or_(
+                CardProgress.mark.in_(["known", "unknown"]),
+                and_(CardProgress.known == 1, CardProgress.mark == ""),
+            ),
+        )
+        query = query.filter(~VocabWord.id.in_(marked))
     return query
+
+
+def _set_mark_counts(
+    db: Session,
+    set_id: str,
+    q: str,
+    pos: str,
+    difficulty: str,
+    length: str,
+    pid: int,
+) -> dict:
+    """Счётчики плиток Знаю/Не знаю по всему набору (без учёта фильтра mark)."""
+    base = _set_word_query(db, set_id, q, pos, difficulty, "all", length, pid)
+    total = base.count()
+    if not pid:
+        return {"main": total, "known": 0, "unknown": 0}
+    sub = base.with_entities(VocabWord.id).subquery()
+    rows = (
+        db.query(CardProgress.mark, func.count(CardProgress.id))
+        .filter(
+            CardProgress.pilot_id == pid,
+            CardProgress.word_id.in_(select(sub.c.id)),
+        )
+        .group_by(CardProgress.mark)
+        .all()
+    )
+    known = sum(int(n) for m, n in rows if (m or "") == "known")
+    unknown = sum(int(n) for m, n in rows if (m or "") == "unknown")
+    return {"main": max(0, total - known - unknown), "known": known, "unknown": unknown}
 
 
 def _ordered_set_page(
@@ -1521,6 +1594,7 @@ def words_in_set(
     difficulty: str = "",
     status: str = "all",
     length: str = "all",
+    mark: str = "all",
     sort: str = "todo",
     seed: int = 1,
     db: Session = Depends(get_db),
@@ -1544,17 +1618,25 @@ def words_in_set(
     offset = max(0, offset)
     status_n = (status or "all").lower()
     length_n = (length or "all").lower()
+    mark_n = (mark or "all").lower()
+    if mark_n not in ("all", "main", "known", "unknown"):
+        raise HTTPException(400, "mark must be all|main|known|unknown")
     sort_n = (sort or "freq").lower()
+    q_n = q
+    pos_n = (pos or "").strip().lower()
+    diff_n = (difficulty or "").strip().lower()
     query = _set_word_query(
         db,
         set_id,
-        q,
-        (pos or "").strip().lower(),
-        (difficulty or "").strip().lower(),
+        q_n,
+        pos_n,
+        diff_n,
         status_n,
         length_n,
         pid,
+        mark_n,
     )
+    marks = _set_mark_counts(db, set_id, q_n, pos_n, diff_n, length_n, pid)
     worked_words = course.worked_keys(db, pid, "en", "word")
     worked_ids = {int(k[2:]) for k in worked_words if k.startswith("w:") and k[2:].isdigit()}
     total, rows = _ordered_set_page(query, sort_n, seed, offset, limit, db, worked_ids)
@@ -1570,7 +1652,42 @@ def words_in_set(
     page = [serialize_word(r, cards.get(r.id)) for r in rows]
     for row in page:
         row.worked = row.id in worked_ids
-    return {"set_id": set_id, "total": total, "offset": offset, "items": page, **access}
+    return {
+        "set_id": set_id,
+        "total": total,
+        "offset": offset,
+        "items": page,
+        "mark": mark_n,
+        "marks": marks,
+        **access,
+    }
+
+
+@router.post("/mark")
+def mark_word(
+    body: MarkIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Быстрая сортировка слова: known | unknown | "" (вернуть в основной список)."""
+    w = db.get(VocabWord, body.word_id)
+    if w is None:
+        raise HTTPException(404, "word not found")
+    value = (body.mark or "").strip().lower()
+    if value == "main":
+        value = ""
+    if value not in ("known", "unknown", ""):
+        raise HTTPException(400, "mark must be known|unknown|main|")
+    pid = pilot.id if pilot else 0
+    card = _card(db, pid, body.word_id)
+    card.mark = value
+    card.known = 1 if value == "known" else 0
+    meta = _parse_meta(w.meta)
+    if value == "known" and (meta.get("sentences") or (w.example or "").strip()):
+        if (card.wh_state or "") not in ("away", "done"):
+            card.wh_state = "shelf"
+    db.commit()
+    return {"ok": True, "word_id": body.word_id, "mark": card.mark, "known": bool(card.known)}
 
 
 @router.post("/known")
@@ -1585,6 +1702,11 @@ def mark_known(
     pid = pilot.id if pilot else 0
     card = _card(db, pid, body.word_id)
     card.known = 1 if body.known else 0
+    # Держим быструю сортировку в согласии со старой галочкой сканера.
+    if body.known:
+        card.mark = "known"
+    elif (card.mark or "") == "known":
+        card.mark = ""
     if body.my_tr.strip():
         card.my_tr = body.my_tr.strip()[:240]
     meta = _parse_meta(w.meta)
@@ -2417,7 +2539,8 @@ def _ensure_vocab_from_pack(db: Session, rec: dict) -> VocabWord:
         translation=str(rec.get("ru") or rec.get("translation") or "")[:256],
         example=example[:500] if example else "",
         slug=slug[:80],
-        rank=int(rec.get("cefr_order") or rec.get("rank") or 0) + 1,
+        # CEFR-порядок не равен частотному: не пускаем слова уровня в частотные наборы.
+        rank=int(rec.get("rank") or 0),
         meta=json.dumps(meta, ensure_ascii=False),
     )
     db.add(row)
@@ -2478,6 +2601,27 @@ def _pilot_known_slugs(db: Session, pid: int | None) -> set[str]:
             out.add(slug.lower())
         if word:
             out.add(word.lower())
+    return out
+
+
+def _cefr_mark_map(db: Session, pid: int | None, level: str) -> dict[str, str]:
+    """slug → mark для одного уровня. Чанками, чтобы не упереться в лимит IN."""
+    if not pid:
+        return {}
+    slugs = [str(s) for s in packs.cefr_slugs(level) if s]
+    out: dict[str, str] = {}
+    step = 400
+    for i in range(0, len(slugs), step):
+        part = slugs[i:i + step]
+        rows = (
+            db.query(VocabWord.slug, CardProgress.mark)
+            .join(CardProgress, CardProgress.word_id == VocabWord.id)
+            .filter(CardProgress.pilot_id == pid, VocabWord.slug.in_(part))
+            .all()
+        )
+        for slug, mark in rows:
+            if slug:
+                out[str(slug).lower()] = (mark or "")
     return out
 
 
@@ -2761,14 +2905,20 @@ def cefr_level(
     block: int = 0,
     page: int = 0,
     page_size: int = 24,
+    offset: int | None = None,
+    limit: int = 24,
+    mark: str = "all",
     db: Session = Depends(get_db),
     pilot: Pilot | None = Depends(get_optional_pilot),
 ) -> dict:
-    """Порция карточек: только этот уровень, страница 24, без hub_stats на 8 файлах."""
+    """Порция карточек уровня. offset/limit — сквозная лента, block/page — старый режим."""
     if level not in {lv for lv, _t, _d in packs.LEVELS}:
         raise HTTPException(404, "cefr_level")
     if not packs.cefr_path(level).exists():
         raise HTTPException(404, "cefr_level")
+    mark_n = (mark or "all").lower()
+    if mark_n not in ("all", "main", "known", "unknown"):
+        raise HTTPException(400, "mark must be all|main|known|unknown")
     pid = pilot.id if pilot else None
     dev = is_developer(pilot)
     rows = _cefr_level_info(db, pid, stop_at=level, warm_only=False, developer=dev)
@@ -2780,13 +2930,44 @@ def cefr_level(
             "block": 0, "blocks": 0, "page": 0, "pages": 0, "words": [], **info,
             "hint": hint,
         }
-    data = packs.cefr_page(level, block, page, page_size)
+
+    mark_map = _cefr_mark_map(db, pid, level)
+    marks = {"main": 0, "known": 0, "unknown": 0}
+    decorated: list[dict] = []
+    for raw in packs.cefr_words(level):
+        w = dict(raw)  # не мутируем кэш packs
+        value = mark_map.get((w.get("slug") or "").lower(), "")
+        w["mark"] = value
+        if value == "known":
+            marks["known"] += 1
+        elif value == "unknown":
+            marks["unknown"] += 1
+        else:
+            marks["main"] += 1
+        decorated.append(w)
+
+    filtered = decorated
+    if mark_n in ("main", "known", "unknown"):
+        want = "" if mark_n == "main" else mark_n
+        filtered = [w for w in decorated if (w.get("mark") or "") == want]
+
+    if offset is not None:
+        data = packs.cefr_offset_page(filtered, offset, limit)
+    else:
+        data = packs.cefr_page_items(filtered, block, page, page_size)
+
     chunk = data["words"]
     slugs = [w["slug"] for w in chunk]
     known = _known_slugs(db, pid, slugs)
     for w in chunk:
-        w["known"] = w["slug"] in known
+        w["known"] = bool(w.get("known")) or w["slug"] in known or w.get("mark") == "known"
     _attach_ids(db, chunk)
+    for w in chunk:
+        if not w.get("id"):
+            try:
+                w["id"] = _ensure_vocab_from_pack(db, w).id
+            except HTTPException:
+                w["id"] = 0
     words = [packs.card_view(w) for w in chunk]
     return {
         "level": level,
@@ -2800,6 +2981,10 @@ def cefr_level(
         "page_size": data["page_size"],
         "block_size": packs.BLOCK_SIZE,
         "block_words": data["block_words"],
+        "offset": data.get("offset"),
+        "limit": data.get("limit"),
+        "mark": mark_n,
+        "marks": marks,
         "total": info["total"] if info and info["total"] else data["total"],
         "known": info["known"] if info else 0,
         "words": words,
