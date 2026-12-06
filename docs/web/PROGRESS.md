@@ -68,6 +68,8 @@ Actions: [https://github.com/Teslyar75/Wed_Star_Typing_Version/actions](https://
 
 ## В работе (локально, без PR/CI)
 
+| VIM-тренажёр (веб) | `agent/orion/web-vim-trainer` | порт `vim_engine.py` → `frontend/src/lounge/vim/` (`engine.ts` состояние и движения, `operations.ts` операторы/режимы/регистры, `lessons.ts` проверка `expect`); `VimTrainer.tsx` + `VimGame.tsx`, карточка в лобби; 6 ключей в 7 языках | **17** тестов движка + **4** компонента; `tsc` чисто, `npm run build` ок, весь фронт **263 passed** |
+
 | Задача | Ветка | Что сделано | Проверки |
 | --- | --- | --- | --- |
 | Общая база (контент) | `agent/orion/web-vim-trainer` от `origin/agent/orion/web-foreign-languages` | `backend/app/content_models.py` — 10 таблиц (`content_words/examples/grammar_lessons/grammar_tables/lessons/references/strings`, `content_versions`, `trainer_progress`, `sync_events`); `backend/app/seed_content.py` — сид VIM из десктопа (55 уроков, 28 тем справки); `db.py` — регистрация моделей и починка `orion_prefs` на чистой базе; решение в `docs/web/SHARED_DATABASE.md` | `tests/test_seed_content.py` 3 passed (в т.ч. идемпотентность); `test_content_source.py`/`test_catalog.py` — как на базовой линии (4 failed/4 errors были и до правок, нужен каталог десктопа) |
