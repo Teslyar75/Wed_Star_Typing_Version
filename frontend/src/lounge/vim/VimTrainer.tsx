@@ -8,6 +8,7 @@ import { useFieldSize } from "../useFieldSize";
 import { gridText, initFromGrid, type VimState } from "./engine";
 import { processKey } from "./operations";
 import { checkExpect, type CheckContext, type Expect } from "./lessons";
+import VimReference, { type VimTopic } from "./VimReference";
 import "./vim.css";
 
 export type VimLesson = {
@@ -27,6 +28,7 @@ export type VimLesson = {
 
 type Props = {
   lessons: VimLesson[];
+  topics?: VimTopic[];
   completed: number[];
   onComplete: (lessonIndex: number) => void;
   onLobby: () => void;
@@ -39,8 +41,9 @@ const SPECIAL: Record<string, string> = {
   " ": "space",
 };
 
-export default function VimTrainer({ lessons, completed, onComplete, onLobby }: Props) {
+export default function VimTrainer({ lessons, topics = [], completed, onComplete, onLobby }: Props) {
   const [index, setIndex] = useState(0);
+  const [reference, setReference] = useState(false);
   const [message, setMessage] = useState("");
   const [messageOk, setMessageOk] = useState(false);
   const [version, setVersion] = useState(0); // перерисовка сетки
@@ -116,6 +119,18 @@ export default function VimTrainer({ lessons, completed, onComplete, onLobby }: 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey) return;
+      if (e.key === "F2") {
+        e.preventDefault();
+        setReference((open) => !open);
+        return;
+      }
+      if (reference) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          setReference(false);
+        }
+        return;
+      }
       if (e.key === "Escape" && e.ctrlKey) {
         e.preventDefault();
         onLobby();
@@ -132,7 +147,7 @@ export default function VimTrainer({ lessons, completed, onComplete, onLobby }: 
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [applyKey, onLobby]);
+  }, [applyKey, onLobby, reference]);
 
   const state = stateRef.current;
   const rows = useMemo(() => (state ? gridText(state) : []), [state, version]);
@@ -197,6 +212,14 @@ export default function VimTrainer({ lessons, completed, onComplete, onLobby }: 
           <span className={`vim-msg${messageOk ? " ok" : ""}`} data-testid="vim-message">
             {message}
           </span>
+          <button
+            type="button"
+            className="hud-btn"
+            onClick={() => setReference((open) => !open)}
+            data-testid="vim-reference-toggle"
+          >
+            {t("vim_reference_title")} F2
+          </button>
         </div>
 
         <pre
@@ -228,6 +251,18 @@ export default function VimTrainer({ lessons, completed, onComplete, onLobby }: 
             </div>
           ))}
         </pre>
+
+        {reference && (
+          <VimReference
+            topics={topics}
+            onClose={() => setReference(false)}
+            onOpenLesson={(lessonId) => {
+              const target = lessons.findIndex((item) => item.id === lessonId);
+              if (target >= 0) setIndex(target);
+              setReference(false);
+            }}
+          />
+        )}
 
         <div className="vim-tasks muted">
           {(lesson.tasks ?? []).map((task) => (

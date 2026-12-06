@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { t } from "../../i18n";
 import GameShell from "../GameShell";
 import VimTrainer, { type VimLesson } from "./VimTrainer";
+import type { VimTopic } from "./VimReference";
 
 const DONE_KEY = "st_vim_done";
 
@@ -31,6 +32,7 @@ function writeLocal(done: number[]): void {
 
 export default function VimGame({ onLobby, onScore }: Props) {
   const [lessons, setLessons] = useState<VimLesson[] | null>(null);
+  const [topics, setTopics] = useState<VimTopic[]>([]);
   const [error, setError] = useState("");
   const [completed, setCompleted] = useState<number[]>(() => readLocal());
 
@@ -45,6 +47,17 @@ export default function VimGame({ onLobby, onScore }: Props) {
         setLessons(body.lessons ?? []);
       } catch (err) {
         if (alive) setError(err instanceof Error ? err.message : String(err));
+      }
+    })();
+    // Справка F2 — отдельный запрос: без неё тренажёр всё равно работает.
+    (async () => {
+      try {
+        const res = await fetch("/api/lounge/trainers/vim/references", { credentials: "include" });
+        if (!res.ok) return;
+        const body = (await res.json()) as { topics?: VimTopic[] };
+        if (alive) setTopics(body.topics ?? []);
+      } catch {
+        /* справка не критична */
       }
     })();
     return () => {
@@ -143,6 +156,7 @@ export default function VimGame({ onLobby, onScore }: Props) {
   return (
     <VimTrainer
       lessons={lessons}
+      topics={topics}
       completed={completed}
       onComplete={onComplete}
       onLobby={onLobby}
