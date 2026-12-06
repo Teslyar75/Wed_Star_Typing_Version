@@ -33,9 +33,20 @@ def client(tmp_path, monkeypatch):
         )
         db.commit()
 
+    from app.db import get_db
     from app.main import app
 
-    return TestClient(app)
+    def _override():
+        db = Session()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = _override
+    client = TestClient(app)
+    yield client
+    app.dependency_overrides.pop(get_db, None)
 
 
 def _register(client: TestClient) -> None:
