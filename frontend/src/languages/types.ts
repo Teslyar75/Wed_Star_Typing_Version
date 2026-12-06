@@ -22,6 +22,12 @@ export interface LanguagePlugin {
   sections: string[];
   freq_sets: FreqSet[];
   cefr_levels: string[];
+  /** Плашка языка: уровень по XP и заполнение — как в десктопном отсеке. */
+  xp?: number;
+  level?: string;
+  started?: boolean;
+  segments?: number;
+  segments_total?: number;
 }
 
 export interface FreqSet {

@@ -4,6 +4,8 @@ import { initReactI18next } from "react-i18next";
 /** UI-ключи + stamina JSON (ключ = русская фраза). */
 const UI: Record<string, Record<string, string>> = {
   ru: {
+    level_label: "Уровень:",
+    sectors_sets: "СЕКТОРЫ · НАБОРЫ",
     vim_sandbox: "ПЕСОЧНИЦА",
     vim_exam: "ЭКЗАМЕН",
     vim_exam_no_hints: "Экзамен: без подсказок",
@@ -1380,6 +1382,8 @@ const UI: Record<string, Record<string, string>> = {
     vocab_loading: "Загрузка словаря…",
 },
   en: {
+    level_label: "Level:",
+    sectors_sets: "SECTORS · SETS",
     vim_sandbox: "SANDBOX",
     vim_exam: "EXAM",
     vim_exam_no_hints: "Exam: no hints",
@@ -2764,6 +2768,8 @@ const UI: Record<string, Record<string, string>> = {
     grammar: "Grammar",
   },
   uk: {
+    level_label: "Рівень:",
+    sectors_sets: "СЕКТОРИ · НАБОРИ",
     vim_sandbox: "ПІСОЧНИЦЯ",
     vim_exam: "ІСПИТ",
     vim_exam_no_hints: "Іспит: без підказок",
@@ -4139,6 +4145,8 @@ const UI: Record<string, Record<string, string>> = {
     grammar: "ГРАМАТИКА",
   },
   de: {
+    level_label: "Stufe:",
+    sectors_sets: "SEKTOREN · SÄTZE",
     vim_sandbox: "SANDBOX",
     vim_exam: "PRÜFUNG",
     vim_exam_no_hints: "Prüfung: keine Hinweise",
@@ -5514,6 +5522,8 @@ const UI: Record<string, Record<string, string>> = {
     grammar: "GRAMMATIK",
   },
   es: {
+    level_label: "Nivel:",
+    sectors_sets: "SECTORES · CONJUNTOS",
     vim_sandbox: "ARENERO",
     vim_exam: "EXAMEN",
     vim_exam_no_hints: "Examen: sin pistas",
@@ -5673,6 +5683,8 @@ const UI: Record<string, Record<string, string>> = {
     grammar: "GRAMÁTICA",
   },
   fr: {
+    level_label: "Niveau :",
+    sectors_sets: "SECTEURS · ENSEMBLES",
     vim_sandbox: "BAC À SABLE",
     vim_exam: "EXAMEN",
     vim_exam_no_hints: "Examen : sans indices",
@@ -5832,6 +5844,8 @@ const UI: Record<string, Record<string, string>> = {
     grammar: "GRAMMAIRE",
   },
   it: {
+    level_label: "Livello:",
+    sectors_sets: "SETTORI · SET",
     vim_sandbox: "ARENA",
     vim_exam: "ESAME",
     vim_exam_no_hints: "Esame: senza suggerimenti",

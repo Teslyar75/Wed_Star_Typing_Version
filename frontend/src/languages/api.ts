@@ -83,6 +83,11 @@ interface LanguageBackendRow {
   native_name: string;
   flag: string;
   available_sections?: string[];
+  xp?: number;
+  level?: string;
+  started?: boolean;
+  segments?: number;
+  segments_total?: number;
 }
 
 export async function fetchLanguages(): Promise<LanguagePlugin[]> {
@@ -101,6 +106,11 @@ export async function fetchLanguages(): Promise<LanguagePlugin[]> {
     sections: row.available_sections ?? [],
     freq_sets: [],
     cefr_levels: [],
+    xp: row.xp ?? 0,
+    level: row.level ?? "A1",
+    started: Boolean(row.started),
+    segments: row.segments ?? 0,
+    segments_total: row.segments_total ?? 10,
   }));
 }
 

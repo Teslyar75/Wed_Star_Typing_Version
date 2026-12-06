@@ -59,17 +59,27 @@ function AccRingMini({ pct, sub }: { pct: number; sub: string }) {
 }
 
 function LanguageCard({ plugin, onSelectLanguage }: { plugin: LanguagePlugin; onSelectLanguage: (lang: LangCode) => void }) {
+  const total = plugin.segments_total ?? 10;
+  const filled = Math.max(0, Math.min(total, plugin.segments ?? 0));
+  const tone = filled >= total ? "done" : plugin.started ? "ready" : "idle";
   return (
     <button
       type="button"
-      className="lang-sector tone-ready"
+      className={`lang-sector tone-${tone}`}
       onClick={() => onSelectLanguage(plugin.code)}
+      data-lang={plugin.code}
     >
-      <div className="lang-sector-flag">{plugin.flag_emoji}</div>
-      <div className="lang-sector-code">{plugin.code.toUpperCase()}</div>
+      <div className="lang-sector-top">
+        <span className="lang-sector-code">{plugin.code.toUpperCase()}</span>
+        <span className="lang-sector-sub">{plugin.name_native}</span>
+      </div>
       <div className="lang-sector-name">{plugin.name_target}</div>
-      <div className="lang-sector-sub">{plugin.name_native}</div>
-      <div className="lang-sector-level">{t("beginner")}</div>
+      <div className="lang-sector-level">{t("level_label")} {plugin.level || "A1"}</div>
+      <div className="lang-sector-bars" aria-hidden>
+        {Array.from({ length: total }, (_, i) => (
+          <span key={i} className={`lang-sector-bar${i < filled ? " on" : ""}`} />
+        ))}
+      </div>
     </button>
   );
 }
@@ -86,30 +96,18 @@ export default function LanguagesOverview(props: Props) {
     // Режим: выбор языка (сетка 4 карточки)
     return (
       <div className="lang-overview-grid">
-        <div className="lang-left-col">
-          <aside className="inst-panel lang-today tone-amber">
-            <h3>{t("lang_course_today")}</h3>
-            <div className="lang-today-body">
-              <p className="muted">{t("lang_select_hint")}</p>
-            </div>
-          </aside>
-
-          <section className="lang-sectors-wrap">
-            <h3 className="lang-sec-title">{t("languages")}</h3>
-            <div className="lang-groups">
-              {props.plugins.map((plugin) => (
-                <LanguageCard plugin={plugin} onSelectLanguage={props.onSelectLanguage} />
-              ))}
-            </div>
-          </section>
-        </div>
-
-        <div className="lang-right-col">
-          <aside className="inst-panel lang-info">
-            <h3>{t("lang_info")}</h3>
-            <p className="muted">{t("lang_select_prompt")}</p>
-          </aside>
-        </div>
+        <section className="lang-sectors-wrap">
+          <h3 className="lang-sec-title">{t("sectors_sets")}</h3>
+          <div className="lang-groups">
+            {props.plugins.map((plugin) => (
+              <LanguageCard
+                key={plugin.code}
+                plugin={plugin}
+                onSelectLanguage={props.onSelectLanguage}
+              />
+            ))}
+          </div>
+        </section>
       </div>
     );
   }

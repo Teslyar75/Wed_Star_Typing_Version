@@ -10,9 +10,13 @@ import sys
 from functools import lru_cache
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
 
+from app.auth_deps import get_optional_pilot
 from app.config import settings
+from app.db import get_db
+from app.pilots import Pilot
 
 router = APIRouter(prefix="/api", tags=["languages"])
 
@@ -82,8 +86,15 @@ def _table(code: str) -> dict[str, str]:
 
 
 @router.get("/languages")
-def languages() -> dict:
-    """Все языки, которые можно учить в основном приложении."""
+def languages(
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Все языки, которые можно учить в основном приложении.
+
+    Плашка показывает уровень и заполнение — как в десктопном отсеке:
+    уровень считается по XP пилота в этом языке.
+    """
     _ensure_repo_path()
     try:
         from stamina.languages.core import get_registry
@@ -93,11 +104,26 @@ def languages() -> dict:
         return {"languages": []}
     rows = []
     from app.api_language_learning import _sections
+    from app.language_badge import badge_for
+    from app.language_progress import load_progress
 
+    pid = pilot.id if pilot else 0
     for plugin in plugins:
         # Разделы считаются по фактически доступному контенту плагина,
         # а не по списку заявленных возможностей.
         sections = _sections(plugin)
+        xp_total = 0
+        cards_known = cards_total = 0
+        if pid:
+            progress = load_progress(db, pid, plugin.code)
+            xp_total = int(progress.data.get("xp", {}).get("total", 0) or 0)
+            cards = progress.data.get("cards") or {}
+            cards_total = len(cards)
+            cards_known = sum(
+                1 for card in cards.values()
+                if isinstance(card, dict) and (card.get("known") or card.get("learned"))
+            )
+        badge = badge_for(xp_total, cards_total, cards_known)
         rows.append(
             {
                 "code": plugin.code,
@@ -105,6 +131,8 @@ def languages() -> dict:
                 "native_name": plugin.name_native,
                 "flag": plugin.flag_emoji,
                 "available_sections": sections,
+                "xp": xp_total,
+                **badge,
             }
         )
     return {"languages": rows}
