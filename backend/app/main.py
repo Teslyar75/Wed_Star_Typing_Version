@@ -75,7 +75,7 @@ app.add_middleware(
         "http://localhost",
         "http://127.0.0.1",
     ],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )

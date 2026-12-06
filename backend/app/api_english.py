@@ -1,4 +1,4 @@
-"""АНГЛИЙСКИЙ: словарь (seed из stamina), SM-2, склад due-карт."""
+﻿"""АНГЛИЙСКИЙ: словарь (seed из stamina), SM-2, склад due-карт."""
 
 from __future__ import annotations
 
@@ -3440,6 +3440,93 @@ def practice_tasks_list(
         .all()
     )
     return {"tasks": [_practice_view(db, t, pilot.id) for t in rows]}
+# -------------------------------------------------------
+# Practice Task Students Management
+# -------------------------------------------------------
+
+@router.get("/practice/tasks/{task_id}/students")
+def practice_task_students(
+    task_id: int,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Список студентов с их статусами по задаче."""
+    task = db.get(PracticeTask, task_id)
+    if task is None:
+        raise HTTPException(404, "task not found")
+    
+    pilot_id = pilot.id if pilot else 0
+    all_pilots = db.query(Pilot).all()
+    
+    existing = db.query(PracticeTaskStudent).filter(
+        PracticeTaskStudent.task_id == task_id
+    ).all()
+    status_map = {s.pilot_id: s.status for s in existing}
+    
+    result = []
+    for p in all_pilots:
+        result.append({
+            "pilot_id": p.id,
+            "callsign": p.callsign,
+            "status": status_map.get(p.id, "not_done"),
+            "is_creator": p.id == task.creator_id,
+        })
+
+    return {"students": result}
+@router.post("/practice/tasks/{task_id}/update-students")
+
+def update_task_students(
+    task_id: int,
+    selected_ids: list,
+    new_status: str,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Обновление статусов выделенных студентов."""
+    task = db.get(PracticeTask, task_id)
+    if task is None:
+        raise HTTPException(404, "task not found")
+@router.delete("/practice/tasks/{task_id}/students/{pilot_id}")
+def delete_task_student(
+    task_id: int,
+    pilot_id: int,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Удаление студента из списка по задаче."""
+    task = db.get(PracticeTask, task_id)
+    if task is None:
+        raise HTTPException(404, "task not found")
+    
+    pilot_id_to_remove = pilot.id if pilot else 0
+    
+    # Remove the student record for this task
+    db.query(PracticeTaskStudent).filter(
+        PracticeTaskStudent.task_id == task_id,
+        PracticeTaskStudent.pilot_id == pilot_id_to_remove
+    ).delete()
+    db.commit()
+    
+    return {"removed": pilot_id_to_remove}
+
+    
+    pilot_id = pilot.id if pilot else 0
+    
+    # Remove existing records for this task
+    db.query(PracticeTaskStudent).filter(
+        PracticeTaskStudent.task_id == task_id
+    ).delete()
+    
+    # Add new records for selected students
+    for pid in selected_ids:
+        db.add(PracticeTaskStudent(
+            task_id=task_id,
+            pilot_id=pilot_id,
+            status=new_status,
+        ))
+    db.commit()
+    
+    return {"updated": len(selected_ids), "status": new_status}
 
 
 @router.get("/practice/tasks/{task_id}")
