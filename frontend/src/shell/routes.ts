@@ -84,6 +84,7 @@ export const LANGUAGES_PAGES = [
   "review",
   "warehouse",
   "book",
+  "lists",
   "log",
   "settings",
   "grammar",

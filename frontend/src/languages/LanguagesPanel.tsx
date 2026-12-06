@@ -12,6 +12,7 @@ import LanguagesReadingPage from "./LanguagesReadingPage";
 import LanguagesReviewPage from "./LanguagesReviewPage";
 import LanguagesWarehousePage from "./LanguagesWarehousePage";
 import LanguagesBookPage from "./LanguagesBookPage";
+import LanguagesListsPage from "./LanguagesListsPage";
 import LanguagesLogPage from "./LanguagesLogPage";
 import LanguagesSettingsPage from "./LanguagesSettingsPage";
 import LanguagesGrammarPage from "./LanguagesGrammarPage";
@@ -27,6 +28,7 @@ const LANG_LABEL: Record<LangPage, string> = {
   review: "review",
   warehouse: "warehouse",
   book: "book",
+  lists: "lists",
   log: "log",
   settings: "settings",
   grammar: "grammar",
@@ -45,6 +47,7 @@ export const LANG_SURFACE: Record<LangPage, string> = {
   review: ".lang-review",
   warehouse: ".lang-warehouse",
   book: ".lang-book",
+  lists: ".lang-lists",
   log: ".lang-log",
   settings: ".lang-settings",
   grammar: ".lang-grammar",

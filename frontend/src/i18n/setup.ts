@@ -4,6 +4,7 @@ import { initReactI18next } from "react-i18next";
 /** UI-ключи + stamina JSON (ключ = русская фраза). */
 const UI: Record<string, Record<string, string>> = {
   ru: {
+    lang_lists_empty: "Отсеков пока нет",
     level_label: "Уровень:",
     sectors_sets: "СЕКТОРЫ · НАБОРЫ",
     vim_sandbox: "ПЕСОЧНИЦА",
@@ -1382,6 +1383,7 @@ const UI: Record<string, Record<string, string>> = {
     vocab_loading: "Загрузка словаря…",
 },
   en: {
+    lang_lists_empty: "No bays yet",
     level_label: "Level:",
     sectors_sets: "SECTORS · SETS",
     vim_sandbox: "SANDBOX",
@@ -2768,6 +2770,7 @@ const UI: Record<string, Record<string, string>> = {
     grammar: "Grammar",
   },
   uk: {
+    lang_lists_empty: "Відсіків ще немає",
     level_label: "Рівень:",
     sectors_sets: "СЕКТОРИ · НАБОРИ",
     vim_sandbox: "ПІСОЧНИЦЯ",
@@ -4145,6 +4148,7 @@ const UI: Record<string, Record<string, string>> = {
     grammar: "ГРАМАТИКА",
   },
   de: {
+    lang_lists_empty: "Noch keine Frachträume",
     level_label: "Stufe:",
     sectors_sets: "SEKTOREN · SÄTZE",
     vim_sandbox: "SANDBOX",
@@ -5522,6 +5526,7 @@ const UI: Record<string, Record<string, string>> = {
     grammar: "GRAMMATIK",
   },
   es: {
+    lang_lists_empty: "Aún no hay compartimentos",
     level_label: "Nivel:",
     sectors_sets: "SECTORES · CONJUNTOS",
     vim_sandbox: "ARENERO",
@@ -5683,6 +5688,7 @@ const UI: Record<string, Record<string, string>> = {
     grammar: "GRAMÁTICA",
   },
   fr: {
+    lang_lists_empty: "Pas encore de soutes",
     level_label: "Niveau :",
     sectors_sets: "SECTEURS · ENSEMBLES",
     vim_sandbox: "BAC À SABLE",
@@ -5844,6 +5850,7 @@ const UI: Record<string, Record<string, string>> = {
     grammar: "GRAMMAIRE",
   },
   it: {
+    lang_lists_empty: "Ancora nessun compartimento",
     level_label: "Livello:",
     sectors_sets: "SETTORI · SET",
     vim_sandbox: "ARENA",

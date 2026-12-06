@@ -18,6 +18,7 @@ import type {
   LanguageGrammarCheckIn,
   LanguageGrammarCheckOut,
   LanguageWord,
+  LanguageListRow,
 } from "./types";
 
 export interface ReadingQueueItem {
@@ -446,4 +447,60 @@ export async function fetchLanguageWordOfDay(code: string): Promise<WordOfDay> {
   const res = await fetch(`${BASE}/${code}/word-of-day`, { credentials: "include" });
   if (!res.ok) throw new Error("Failed to fetch word of day");
   return res.json();
+}
+// --- Отсеки языка (DE/FR/ES/IT): личные списки в прогрессе языка ---
+
+export async function fetchLanguageLists(code: string): Promise<LanguageListRow[]> {
+  const res = await fetch(`${BASE}/${code}/lists`, { credentials: "include" });
+  if (!res.ok) return [];
+  return (await res.json()) as LanguageListRow[];
+}
+
+export async function createLanguageList(code: string, name: string): Promise<LanguageListRow> {
+  const res = await fetch(`${BASE}/${code}/lists`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+  if (!res.ok) throw new Error("list create failed");
+  return (await res.json()) as LanguageListRow;
+}
+
+export async function deleteLanguageList(code: string, listId: string): Promise<void> {
+  const res = await fetch(`${BASE}/${code}/lists/${encodeURIComponent(listId)}`, {
+    method: "DELETE",
+    credentials: "include",
+  });
+  if (!res.ok) throw new Error("list delete failed");
+}
+
+export async function fetchLanguageListWords(code: string, listId: string): Promise<LanguageWord[]> {
+  const res = await fetch(`${BASE}/${code}/lists/${encodeURIComponent(listId)}/words`, {
+    credentials: "include",
+  });
+  if (!res.ok) return [];
+  const body = (await res.json()) as { items?: LanguageWord[] };
+  return body.items ?? [];
+}
+
+export async function addLanguageListWord(code: string, listId: string, slug: string): Promise<void> {
+  const res = await fetch(`${BASE}/${code}/lists/${encodeURIComponent(listId)}/words`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slug }),
+  });
+  if (!res.ok) throw new Error("list add failed");
+}
+
+export async function removeLanguageListWord(
+  code: string,
+  listId: string,
+  slug: string,
+): Promise<void> {
+  await fetch(`${BASE}/${code}/lists/${encodeURIComponent(listId)}/words/${encodeURIComponent(slug)}`, {
+    method: "DELETE",
+    credentials: "include",
+  });
 }

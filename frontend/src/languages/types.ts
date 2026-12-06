@@ -10,6 +10,7 @@ export type LangPage =
   | "review"
   | "warehouse"
   | "book"
+  | "lists"
   | "log"
   | "settings"
   | "grammar";
@@ -306,4 +307,11 @@ export interface LanguageOverviewCourse {
   streak: number;
   best_streak: number;
   session_len: number;
+}
+/** Строка отсека языка: те же поля, что у английского `/lists`. */
+export interface LanguageListRow {
+  id: string;
+  name: string;
+  kind: "favorite" | "custom";
+  count: number;
 }
