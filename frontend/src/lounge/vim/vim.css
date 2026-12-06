@@ -1,0 +1,52 @@
+﻿/* Тренажёр VIM: сетка, тулбар, режимы — по виду десктопного тренера. */
+.vim-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.vim-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font: 12px/1.4 ui-monospace, monospace;
+}
+
+.vim-mode {
+  padding: 2px 8px;
+  border: 1px solid var(--st-line, #2a3a4a);
+  border-radius: 3px;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+}
+
+.vim-mode.mode-insert { color: var(--st-ok, #3dba7a); border-color: currentColor; }
+.vim-mode.mode-visual,
+.vim-mode.mode-visual_line { color: var(--st-warn, #f0a030); border-color: currentColor; }
+.vim-mode.mode-normal { color: var(--st-cyan, #3ec6e0); border-color: currentColor; }
+
+.vim-msg { color: var(--st-muted, #8598a8); }
+.vim-msg.ok { color: var(--st-ok, #3dba7a); }
+
+.vim-grid {
+  margin: 0;
+  padding: 8px 10px;
+  background: #0b141c;
+  border: 1px solid var(--st-line, #22303c);
+  border-radius: 4px;
+  overflow: auto;
+  font-family: ui-monospace, "Cascadia Mono", monospace;
+  white-space: pre;
+  flex: 0 0 auto;
+}
+
+.vim-row { display: block; }
+.vim-cell { display: inline-block; min-width: 1ch; color: #d8e6f2; }
+.vim-cell.selected { background: rgba(240, 160, 48, 0.22); }
+.vim-cell.cursor { background: var(--st-cyan, #3ec6e0); color: #061018; }
+
+.vim-tasks { font-size: 12px; line-height: 1.6; }
+.vim-empty { padding: 24px; text-align: center; }

@@ -5,8 +5,9 @@ import { registerGoHandler, setDeepRoute } from "../shell/routeStore";
 import SnakeGame from "./SnakeGame";
 import TetrisGame from "./TetrisGame";
 import BreakoutGame from "./BreakoutGame";
+import VimGame from "./vim/VimGame";
 
-type GameId = "tetris" | "snake" | "breakout";
+type GameId = "tetris" | "snake" | "breakout" | "vim";
 
 type GameMeta = {
   id: GameId;
@@ -29,6 +30,13 @@ const GAMES: GameMeta[] = [
     titleKey: "snake",
     subKey: "lounge_snake_sub",
     blurbKey: "lounge_snake_blurb",
+    tone: "ok",
+  },
+  {
+    id: "vim",
+    titleKey: "lounge_vim_title",
+    subKey: "lounge_vim_sub",
+    blurbKey: "lounge_vim_blurb",
     tone: "ok",
   },
   {
@@ -67,6 +75,15 @@ function Preview({ id, tone }: { id: GameId; tone: GameMeta["tone"] }) {
             <rect x="120" y="20" width="12" height="12" className="food" />
           </>
         )}
+        {id === "vim" && (
+          <>
+            <rect x="20" y="18" width="160" height="54" rx="3" opacity="0.35" />
+            {Array.from({ length: 4 }, (_, r) => (
+              <rect key={r} x="28" y={26 + r * 11} width={120 - r * 18} height="6" opacity={0.75 - r * 0.12} />
+            ))}
+            <rect x="28" y="70" width="8" height="8" />
+          </>
+        )}
         {id === "breakout" && (
           <>
             {Array.from({ length: 3 }, (_, r) =>
@@ -92,7 +109,7 @@ function Preview({ id, tone }: { id: GameId; tone: GameMeta["tone"] }) {
 
 export default function LoungePanel() {
   const [active, setActive] = useState<GameId | null>(null);
-  const [records, setRecords] = useState<Record<GameId, number>>({ tetris: 0, snake: 0, breakout: 0 });
+  const [records, setRecords] = useState<Record<GameId, number>>({ tetris: 0, snake: 0, breakout: 0, vim: 0 });
   const [msg, setMsg] = useState("");
 
   useEffect(() => {
@@ -114,15 +131,16 @@ export default function LoungePanel() {
         setActive(null);
         return;
       }
-      if (leaf === "tetris" || leaf === "snake" || leaf === "breakout") setActive(leaf);
+      if (leaf === "tetris" || leaf === "snake" || leaf === "breakout" || leaf === "vim") setActive(leaf);
+      if (leaf === "vim") setActive("vim");
     });
     return () => registerGoHandler(null);
   }, []);
 
   const refreshRecords = useCallback(async () => {
-    const next = { tetris: 0, snake: 0, breakout: 0 };
+    const next = { tetris: 0, snake: 0, breakout: 0, vim: 0 };
     await Promise.all(
-      (["tetris", "snake", "breakout"] as GameId[]).map(async (g) => {
+      (["tetris", "snake", "breakout", "vim"] as GameId[]).map(async (g) => {
         try {
           const rows = (await (await fetch(`/api/lounge/scores?game=${g}&limit=1`)).json()) as {
             score: number;
@@ -175,6 +193,9 @@ export default function LoungePanel() {
         )}
         {active === "breakout" && (
           <BreakoutGame record={records.breakout} onLobby={backToLobby} onScore={onScore} />
+        )}
+        {active === "vim" && (
+          <VimGame onLobby={backToLobby} onScore={onScore} />
         )}
       </section>
     );
