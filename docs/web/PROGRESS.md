@@ -78,6 +78,12 @@ Actions: [https://github.com/Teslyar75/Wed_Star_Typing_Version/actions](https://
 
 | Задача | Ветка | Что сделано | Проверки |
 | --- | --- | --- | --- |
+| Словари из десктопа в базу | `agent/orion/web-vim-trainer` | `seed_vocab.py` кладёт DE/ES/FR/IT из десктопных `vocab_*.json` в `content_words`/`content_examples`; `db_vocab.py` — читатель с интерфейсом десктопного `VocabSource`. **72 144 слова, 163 014 предложений**; порядок слияния уровней как у десктопа (`words.update` по slug) | `test_seed_vocab` 2 passed; сверка с десктопом по каждому уровню совпала (DE A1 306 … C2 8993) |
+| Плашки языков | `agent/orion/web-vim-trainer` | `language_badge.py`: уровень по XP (300/800/1500/3000/5000) и 10 сегментов; `/api/languages` отдаёт `level/started/segments/xp`; CSS плашек — тёмная панель, скошенный угол, зелёная рамка, код и нативное имя по углам | бэкенд 4 passed; `LanguagesOverview.test.tsx` 5 passed; фронт 303 passed |
+| Отсеки DE/FR/ES/IT | `agent/orion/web-vim-trainer` | `api_language_lists.py` (списки в прогрессе языка, гость 401, «Избранное» не удаляется) + вкладка `LanguagesListsPage.tsx` с созданием, импортом и экспортом | бэкенд 7 passed; страница 5 passed |
+| Грамматика: прокрутка и «ЭКРАН» | `agent/orion/web-vim-trainer` | отсек языков прокручивается (единственное исключение из правила «без прокрутки»), шапка вкладок sticky; кнопка `⛶ ЭКРАН` оставляет только урок, выход — Esc или O | `GrammarScreen.test.tsx` 3 passed; фронт 303 passed |
+| Вход в кабину: пробел и Enter | `agent/orion/web-vim-trainer` | пробел печатается в поле позывного; Enter/пробел принадлежат кнопке в фокусе; диалог Ориона не глушит клавиши и не блокирует Tab (`role="status"`) | фронт 303 passed, `tsc` чисто |
+
 | Общая база (контент) | `agent/orion/web-vim-trainer` от `origin/agent/orion/web-foreign-languages` | `backend/app/content_models.py` — 10 таблиц (`content_words/examples/grammar_lessons/grammar_tables/lessons/references/strings`, `content_versions`, `trainer_progress`, `sync_events`); `backend/app/seed_content.py` — сид VIM из десктопа (55 уроков, 28 тем справки); `db.py` — регистрация моделей и починка `orion_prefs` на чистой базе; решение в `docs/web/SHARED_DATABASE.md` | `tests/test_seed_content.py` 3 passed (в т.ч. идемпотентность); `test_content_source.py`/`test_catalog.py` — как на базовой линии (4 failed/4 errors были и до правок, нужен каталог десктопа) |
 
 
