@@ -27,6 +27,7 @@ from app.api_quotes import router as quotes_router
 from app.api_languages import router as languages_router
 from app.api_language_learning import router as language_learning_router
 from app.api_lounge import router as lounge_router
+from app.api_trainers import router as trainers_router
 from app.api_radio import router as radio_router
 from app.api_slideshow import router as slideshow_router
 from app.api_reader import router as reader_router
@@ -95,6 +96,7 @@ app.include_router(import_router)
 app.include_router(radio_router)
 app.include_router(slideshow_router)
 app.include_router(lounge_router)
+app.include_router(trainers_router)
 app.include_router(tts_router)
 app.include_router(orion_router)
 app.include_router(guide_router)
