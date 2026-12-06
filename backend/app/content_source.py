@@ -602,6 +602,10 @@ def get_content_source() -> ContentSource:
     For "http", requires CONTENT_API_URL and CONTENT_API_TOKEN.
     """
     source_type = os.environ.get("CONTENT_SOURCE", "local").lower()
+    if source_type == "db":
+        from app.content_db_source import _DbContentSource
+
+        return _DbContentSource()
     if source_type == "http":
         base_url = os.environ.get("CONTENT_API_URL")
         token = os.environ.get("CONTENT_API_TOKEN")

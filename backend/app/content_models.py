@@ -178,3 +178,19 @@ class SyncEvent(Base):
     payload_json: Mapped[str] = mapped_column(Text, default="{}")
     created_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     applied_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+class ContentLanguage(Base):
+    """Описатель языка: название, флаг, уровни, наборы. Заменяет импорт плагина."""
+
+    __tablename__ = "content_languages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    content_version: Mapped[str] = mapped_column(String(24), index=True)
+    code: Mapped[str] = mapped_column(String(8), unique=True, index=True)
+    name_target: Mapped[str] = mapped_column(String(64), default="")
+    name_native: Mapped[str] = mapped_column(String(64), default="")
+    flag_emoji: Mapped[str] = mapped_column(String(16), default="")
+    cefr_levels_json: Mapped[str] = mapped_column(Text, default="[]")
+    freq_sets_json: Mapped[str] = mapped_column(Text, default="[]")
+    thematic_sets_json: Mapped[str] = mapped_column(Text, default="{}")
+    order_no: Mapped[int] = mapped_column(Integer, default=0)
