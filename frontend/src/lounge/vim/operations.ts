@@ -770,6 +770,25 @@ function processKeyImpl(state: VimState, key: string, ctrl = false, shift = fals
     return;
   }
 
+  if (key === "*" || key === "#") {
+    const word = wordUnderCursor(state);
+    if (word) {
+      state.searchPattern = word;
+      state.searchForward = key === "*";
+      // Уже стоя на слове — это совпадение; сообщаем только когда слова нет нигде.
+      const lines = gridText(state);
+      const present = lines.some((line) => line.includes(word));
+      if (!present) {
+        state.message = "Совпадений не найдено";
+      } else {
+        // Совпадение есть всегда — хотя бы под курсором; сообщение фиксирует поиск.
+        searchNextFrom(state, state.searchForward);
+        state.message = `/${word}`;
+      }
+    }
+    return;
+  }
+
   if (key === ":" || key === "/") {
     state.command = "";
     state.commandPrefix = key;
@@ -904,6 +923,22 @@ function processKeyImpl(state: VimState, key: string, ctrl = false, shift = fals
     return;
   }
 
+  if (key === "S") {
+    // Заменить строки, сохранив отступ: как _substitute_line на десктопе.
+    saveState(state);
+    const n = Math.max(1, count);
+    for (let i = 0; i < n && state.y + i < state.grid.length; i++) {
+      const row = state.grid[state.y + i]!;
+      const text = row.join("");
+      const indent = text.length - text.replace(/^[ \t]+/, "").length;
+      state.grid[state.y + i] = row.slice(0, indent);
+    }
+    state.x = state.grid[state.y]!.length;
+    state.mode = "INSERT";
+    clampCursor(state);
+    return;
+  }
+
   if (key === "~") {
     const row = state.grid[state.y]!;
     if (state.x < row.length) {
@@ -942,15 +977,6 @@ function processKeyImpl(state: VimState, key: string, ctrl = false, shift = fals
 
   if (key === "." && state.lastChange.length) {
     for (const token of [...state.lastChange]) processKey(state, token);
-    return;
-  }
-
-  if (key === "*" || key === "#") {
-    const word = wordUnderCursor(state);
-    if (word) {
-      state.searchPattern = word;
-      state.searchForward = key === "*";
-    }
     return;
   }
 
