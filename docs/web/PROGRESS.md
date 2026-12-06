@@ -68,6 +68,8 @@ Actions: [https://github.com/Teslyar75/Wed_Star_Typing_Version/actions](https://
 
 ## В работе (локально, без PR/CI)
 
+| Полный паритет VIM | `agent/orion/web-vim-trainer` | экзамен (`exam` из базы, подсказки закрыты), песочница PRACTICE_GRID, изоляция Esc (F3), макросы `q`/`@`, строка команд `:` и `/` (режим COMMAND), `:s/old/new/[gi]` с диапазонами `%`/`N,M`/`$`, `:d`, `:N`, подсветка найденного | фронт **285 passed** (61 файл), `tsc` чисто, `npm run build` ок; backend **14 passed** (+2 skip) |
+
 | Справка F2 (VIM) | `agent/orion/web-vim-trainer` | `VimReference.tsx`: темы из базы (`/references`, 28 тем), поиск по команде/описанию, карточка клавиши с примером, пометки «работает / упрощено / только в VIM», кнопка «К уроку»; F2 и Esc в тренажёре | фронт **269 passed**, `tsc` чисто, `npm run build` ок |
 
 | Прогресс VIM (сервер) | `agent/orion/web-vim-trainer` | `trainer_progress` + `api_trainer_progress.py`: `GET /trainers/{t}/progress`, `POST .../lessons/{id}/done` (идемпотентно, гость — 401); фронт сливает серверный прогресс с локальным кэшем | backend **14 passed** (+2 skip); фронт **263 passed**, `tsc` чисто |
