@@ -4,9 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from app.auth_deps import get_optional_pilot
 from app.content_source import get_content_source
-from app.pilots import Pilot
 
 router = APIRouter(prefix="/api/lounge", tags=["lounge"])
 
@@ -52,16 +50,3 @@ def trainer_references(trainer: str) -> dict:
         "content_version": source.manifest().get("content_version"),
         "topics": topics,
     }
-
-
-@router.post("/trainers/{trainer}/lessons/{lesson_id}/done")
-def trainer_lesson_done(
-    trainer: str,
-    lesson_id: str,
-    pilot: Pilot | None = Depends(get_optional_pilot),
-) -> dict:
-    """Отметка урока. Сохранение прогресса добавим вместе с trainer_progress."""
-    name = _trainer(trainer)
-    if get_content_source().trainer_lesson(name, lesson_id) is None:
-        raise HTTPException(404, "lesson not found")
-    return {"trainer": name, "lesson_id": lesson_id, "saved": False, "pilot": bool(pilot)}
