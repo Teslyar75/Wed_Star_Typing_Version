@@ -1,4 +1,4 @@
-﻿/** Отсек «VIM» в лобби: уроки из общей базы, прогресс в localStorage. */
+﻿/** Отсек «VIM» в лобби: уроки из общей базы, прогресс на сервере + локальный кэш. */
 import { useCallback, useEffect, useState } from "react";
 import { t } from "../../i18n";
 import GameShell from "../GameShell";
@@ -11,7 +11,7 @@ type Props = {
   onScore?: (score: number) => void;
 };
 
-function readDone(): number[] {
+function readLocal(): number[] {
   try {
     const raw = localStorage.getItem(DONE_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
@@ -21,10 +21,18 @@ function readDone(): number[] {
   }
 }
 
+function writeLocal(done: number[]): void {
+  try {
+    localStorage.setItem(DONE_KEY, JSON.stringify(done));
+  } catch {
+    /* приватный режим: прогресс останется только в памяти */
+  }
+}
+
 export default function VimGame({ onLobby, onScore }: Props) {
   const [lessons, setLessons] = useState<VimLesson[] | null>(null);
   const [error, setError] = useState("");
-  const [completed, setCompleted] = useState<number[]>(() => readDone().filter((n) => n >= 0));
+  const [completed, setCompleted] = useState<number[]>(() => readLocal());
 
   useEffect(() => {
     let alive = true;
@@ -44,21 +52,56 @@ export default function VimGame({ onLobby, onScore }: Props) {
     };
   }, []);
 
+  // Серверный прогресс: уроки хранятся по id, в интерфейсе — по индексу.
+  useEffect(() => {
+    if (!lessons) return;
+    let alive = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/lounge/trainers/vim/progress", { credentials: "include" });
+        if (!res.ok) return;
+        const body = (await res.json()) as { done?: string[] };
+        const ids = new Set(body.done ?? []);
+        if (!ids.size || !alive) return;
+        const fromServer = lessons
+          .map((lesson, index) => (ids.has(lesson.id) ? index : -1))
+          .filter((index) => index >= 0);
+        setCompleted((prev) => {
+          const merged = [...new Set([...prev, ...fromServer])].sort((a, b) => a - b);
+          writeLocal(merged);
+          return merged;
+        });
+      } catch {
+        /* без сети работаем на локальном кэше */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [lessons]);
+
   const onComplete = useCallback(
     (lessonIndex: number) => {
+      let added = false;
       setCompleted((prev) => {
         if (prev.includes(lessonIndex)) return prev;
-        const next = [...prev, lessonIndex];
-        try {
-          localStorage.setItem(DONE_KEY, JSON.stringify(next));
-        } catch {
-          /* приватный режим — прогресс только в памяти */
-        }
-        onScore?.(next.length * 100);
+        added = true;
+        const next = [...prev, lessonIndex].sort((a, b) => a - b);
+        writeLocal(next);
         return next;
       });
+      if (!added) return;
+      onScore?.(100);
+      const lesson = lessons?.[lessonIndex];
+      if (!lesson) return;
+      void fetch(`/api/lounge/trainers/vim/lessons/${encodeURIComponent(lesson.id)}/done`, {
+        method: "POST",
+        credentials: "include",
+      }).catch(() => {
+        /* гость или офлайн: прогресс уже сохранён локально */
+      });
     },
-    [onScore],
+    [lessons, onScore],
   );
 
   if (error) {
