@@ -70,6 +70,12 @@ Actions: [https://github.com/Teslyar75/Wed_Star_Typing_Version/actions](https://
 
 | Задача | Ветка | Что сделано | Проверки |
 | --- | --- | --- | --- |
+| Общая база (контент) | `agent/orion/web-vim-trainer` от `origin/agent/orion/web-foreign-languages` | `backend/app/content_models.py` — 10 таблиц (`content_words/examples/grammar_lessons/grammar_tables/lessons/references/strings`, `content_versions`, `trainer_progress`, `sync_events`); `backend/app/seed_content.py` — сид VIM из десктопа (55 уроков, 28 тем справки); `db.py` — регистрация моделей и починка `orion_prefs` на чистой базе; решение в `docs/web/SHARED_DATABASE.md` | `tests/test_seed_content.py` 3 passed (в т.ч. идемпотентность); `test_content_source.py`/`test_catalog.py` — как на базовой линии (4 failed/4 errors были и до правок, нужен каталог десктопа) |
+
+
+
+| Задача | Ветка | Что сделано | Проверки |
+| --- | --- | --- | --- |
 | S6b — языки DE/FR/IT/ES | `agent/pickle/s6b-languages` | панель + 11 подстраниц, зона `languages`, API чтения; ключи чтения добавлены в de/ru/uk | backend **289 passed**; `localeKeys.test.ts` **6 passed** |
 
 Источник контента — десктоп `agent/pickle/advanced-grammar-c2` (`7252a27`), оттуда же Rules/check. В вебе лежит только компактный снимок 20 JSON в `backend/app/data/english/grammar/advanced` (для Docker); `GRAMMAR_ADVANCED_LESSONS_DIR` переопределяет путь на актуальный десктоп. Команда `docker-compose.yml` монтирует `backend/app/data/english` в `/english-data`, поэтому снимок доступен без соседнего клона десктопа.
