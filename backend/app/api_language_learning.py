@@ -148,6 +148,27 @@ def _engine_or_none(code: str):
         return None
 
 
+#: Разделы, которые есть только у английского: он живёт отдельным пакетом
+#: `stamina/english` со своими API (склад, глаголы, книга). Это возможности
+#: отсека, а не наполнение склада: пустой склад — всё равно раздел.
+EN_ONLY_SECTIONS = ("warehouse", "verbs", "books")
+
+
+def _english_content_present() -> bool:
+    """Есть ли на диске английский контент (словарь и грамматика)."""
+    root = settings.repo_root()
+    english = root / "stamina" / "english"
+    return (english / "data" / "vocab.json").is_file() or (
+        english / "grammar" / "lessons" / "index.json"
+    ).is_file()
+
+
+def _english_grammar_present() -> bool:
+    """У английского грамматика своя (`stamina.english.grammar`), не движок плагина."""
+    root = settings.repo_root()
+    return (root / "stamina" / "english" / "grammar" / "lessons" / "index.json").is_file()
+
+
 def _sections(plugin) -> list[str]:
     """Только разделы с реальным контентом, а не заявленные в метаданных."""
     sections: list[str] = []
@@ -165,6 +186,12 @@ def _sections(plugin) -> list[str]:
         sections.append("grammar")
     if engine and hasattr(engine, "tables") and engine.tables():
         sections.append("tables")
+    # Английский — отдельный пакет с собственными разделами (склад, глаголы, книга).
+    if plugin.code == "en" and _english_content_present():
+        sections.extend(EN_ONLY_SECTIONS)
+        # У него грамматика не через движок плагина (у EnglishGrammarEngine нет levels()).
+        if _english_grammar_present() and "grammar" not in sections:
+            sections.append("grammar")
     return list(dict.fromkeys(sections))
 
 
