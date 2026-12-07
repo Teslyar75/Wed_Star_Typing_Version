@@ -23,9 +23,7 @@ from pathlib import Path
 PORT = int(os.environ.get("WEB_UPDATE_PORT", "8766"))
 TOKEN = os.environ.get("WEB_UPDATE_TOKEN", "")
 REMOTE = os.environ.get("WEB_UPDATE_REMOTE", "origin")
-# Рабочая ветка, а не master: апдейтер делает ff-merge, и с master он
-# откатывал бы сайт на версию без текущей работы. Переопределяется env.
-BRANCH = os.environ.get("WEB_UPDATE_BRANCH", "agent/orion/web-vim-trainer")
+BRANCH = os.environ.get("WEB_UPDATE_BRANCH", "master")
 REPO = Path(__file__).resolve().parents[1]
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _lock = threading.Lock()
