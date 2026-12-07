@@ -63,4 +63,46 @@ describe("колесо мыши в грамматике", () => {
       dispose();
     }
   });
+
+  it("любой блок с ползунком крутится, даже если его нет в списке", () => {
+    const dispose = installNoWheelScroll();
+    try {
+      const box = document.createElement("div");
+      // произвольный класс: раньше такие гасились, потому что не в белом списке
+      box.className = "en-warehouse";
+      box.style.height = "100px";
+      box.style.overflowY = "auto";
+      const inner = document.createElement("div");
+      inner.style.height = "400px";
+      box.append(inner);
+      document.body.append(box);
+      // jsdom не считает layout — scrollHeight задаём вручную
+      Object.defineProperty(box, "scrollHeight", { value: 400, configurable: true });
+      Object.defineProperty(box, "clientHeight", { value: 100, configurable: true });
+      box.scrollTop = 50;
+
+      expect(wheelOn(inner), "склад карточек и подобные").toBe(true);
+      box.remove();
+    } finally {
+      dispose();
+    }
+  });
+
+  it("блок без ползунка по-прежнему не двигает кабину", () => {
+    const dispose = installNoWheelScroll();
+    try {
+      const box = document.createElement("div");
+      box.className = "not-scrollable";
+      box.style.overflowY = "hidden";
+      const inner = document.createElement("div");
+      box.append(inner);
+      document.body.append(box);
+      Object.defineProperty(box, "scrollHeight", { value: 400, configurable: true });
+      Object.defineProperty(box, "clientHeight", { value: 100, configurable: true });
+      expect(wheelOn(inner)).toBe(false);
+      box.remove();
+    } finally {
+      dispose();
+    }
+  });
 });

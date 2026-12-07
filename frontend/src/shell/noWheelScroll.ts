@@ -57,9 +57,34 @@ const WHEEL_OK =
 const TOUCH_OK =
   "canvas, input, textarea, select, [contenteditable='true'], " + WHEEL_OK;
 
+/** Можно ли прокручивать этот элемент: есть ползунок и контент больше окна. */
+function canScroll(el: Element, deltaY: number): boolean {
+  if (!(el instanceof HTMLElement)) return false;
+  const style = getComputedStyle(el);
+  const scrollable = /(auto|scroll|overlay)/.test(style.overflowY);
+  if (!scrollable) return false;
+  if (el.scrollHeight <= el.clientHeight + 1) return false;
+  // Уже упёрлись в край — даём событию уйти выше (прокрутится родитель).
+  if (deltaY < 0 && el.scrollTop <= 0) return false;
+  if (deltaY > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 1) return false;
+  return true;
+}
+
+/** Есть ли выше по дереву (или на самом элементе) что прокрутить колёсиком. */
+function scrollableAncestor(target: EventTarget | null, deltaY: number): Element | null {
+  let el = target instanceof Element ? target : null;
+  while (el && el !== document.documentElement) {
+    if (canScroll(el, deltaY)) return el;
+    el = el.parentElement;
+  }
+  return null;
+}
+
 function blockWheel(e: WheelEvent) {
   const t = e.target;
-  if (t instanceof Element && t.closest(WHEEL_OK)) return;
+  // Правило одно: колесо крутит там, где есть ползунок. Исключения по зонам
+  // больше не нужны — они и ломали прокрутку в воркспейсах вроде грамматики.
+  if (t instanceof Element && (t.closest(WHEEL_OK) || scrollableAncestor(t, e.deltaY))) return;
   e.preventDefault();
   e.stopPropagation();
 }
