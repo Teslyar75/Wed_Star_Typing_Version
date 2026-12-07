@@ -78,6 +78,10 @@ Actions: [https://github.com/Teslyar75/Wed_Star_Typing_Version/actions](https://
 
 | Задача | Ветка | Что сделано | Проверки |
 | --- | --- | --- | --- |
+| Колесо мыши везде, где есть ползунок | `agent/orion/web-vim-trainer` | `installNoWheelScroll` гасил колесо глобально, а работал только по белому списку зон — грамматика, склад, «Из книги», журнал в него не входили, поэтому крутился только ползунок. Белый список заменён универсальным правилом: колесо разрешено, если у элемента (или родителя) `overflow-y: auto/scroll` и контент больше окна; на краю прокрутки событие уходит выше. Списки зон оставлены только как быстрое исключение | `noWheelScroll.test.ts` **5 passed** (грамматика, языковой отсек, произвольный прокручиваемый блок, не-прокручиваемый блок, кабина не едет); фронт **318 passed** |
+| Вёрстка языков как у английского | `agent/orion/web-vim-trainer` | `.lang-overview-grid` — две колонки `1.7fr / 0.95fr` и `min-height: calc(100vh - 9rem)`, как `.en-overview-grid`; страницы языка (`sets/practice/reading/review/warehouse/lists/log/settings/grammar`) получили ту же высоту, чтобы окно не сжималось сверху | фронт **318 passed**; `tsc` чисто |
+| Вход своим десктопным профилем | `agent/orion/web-vim-trainer` | `POST /api/pilots/login-desktop`: PIN проверяется по профилю десктопа (`%APPDATA%\Stamina`), веб-пилот создаётся под тем же позывным; кнопка переноса больше не заблокирована без входа. Проверено на живом сервере: `George Orwell` / `1984` → 200, чужой PIN → 401 | `test_desktop_login` **3 passed** |
+
 | Словари читаются из базы | `agent/orion/web-vim-trainer` | `_vocab()` отдаёт `DbVocabSource` (общая база), флаг `CONTENT_VOCAB_FROM_DB`; пустая таблица — откат на прежний источник. Исправлен дефект: `get_word` открывал чужую сессию и молча возвращал `None` | `test_db_vocab_switch` 4 passed; языковые API **21 passed**; на живой базе DE A1 = 306 |
 | Секторы CEFR | `agent/orion/web-vim-trainer` | обзор языка: вместо частотных полос — уровни A1–C2 из `/cefr/levels` (код, число слов, «знаю N / M», 10 сегментов), как на десктопных скриншотах | `LanguagesCefrSectors.test.tsx` 4 passed; фронт **310 passed** |
 
