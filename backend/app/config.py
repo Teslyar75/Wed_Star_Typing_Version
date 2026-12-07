@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     # READ-ONLY каталог %APPDATA%\Stamina (хоста) для переноса профиля по имени + PIN.
     # Пусто = функция выключена (503 desktop_data_unavailable).
     desktop_data_dir: str = ""
+    # Словари языков читать из общей базы (сид `seed_vocab.py` из релиза десктопа).
+    # Пустая таблица — автоматический откат на прежний источник, чтобы зона не пропадала.
+    content_vocab_from_db: bool = True
     # Слайдшоу (E2): ключи только из окружения/.env (в git не попадают).
     unsplash_access_key: str = ""
     pexels_api_key: str = ""

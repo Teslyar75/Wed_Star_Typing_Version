@@ -21,6 +21,9 @@ from app.api_languages import _ensure_repo_path
 from app.auth_deps import get_current_pilot, get_optional_pilot
 from app.config import settings
 from app.content_source import get_content_source, get_vocab_source
+
+#: Словари из общей базы (см. `db_vocab.py`). Флаг — в настройках.
+CONTENT_VOCAB_FROM_DB = bool(getattr(settings, "content_vocab_from_db", True))
 from app.db import get_db
 from app.language_overview import build_overview, build_sectors, study_slugs
 from app.language_progress import (
@@ -117,8 +120,27 @@ def _require_plugin(code: str):
     return plugin
 
 
+def _db_vocab_ready(code: str) -> bool:
+    """Есть ли словарь языка в общей базе (сид из десктопа выполнен)."""
+    try:
+        from app.db_vocab import DbVocabSource
+
+        return DbVocabSource(code).count_all() > 0
+    except Exception:  # noqa: BLE001 — база может быть недоступна, это не повод падать
+        return False
+
+
 def _vocab(code: str):
-    """Get vocab source from content source (local or HTTP)."""
+    """Словарь языка: из общей базы, иначе прежний путь.
+
+    Целевой режим — база (`seed_vocab.py` кладёт словари из релиза десктопа).
+    Откат оставлен на случай пустой таблицы: пока сид не выполнен, работает
+    прежний источник, чтобы языковая зона не пропадала.
+    """
+    if CONTENT_VOCAB_FROM_DB and _db_vocab_ready(code):
+        from app.db_vocab import DbVocabSource
+
+        return DbVocabSource(code)
     return get_vocab_source(code)
 
 
