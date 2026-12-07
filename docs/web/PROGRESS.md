@@ -78,6 +78,9 @@ Actions: [https://github.com/Teslyar75/Wed_Star_Typing_Version/actions](https://
 
 | Задача | Ветка | Что сделано | Проверки |
 | --- | --- | --- | --- |
+| Словари читаются из базы | `agent/orion/web-vim-trainer` | `_vocab()` отдаёт `DbVocabSource` (общая база), флаг `CONTENT_VOCAB_FROM_DB`; пустая таблица — откат на прежний источник. Исправлен дефект: `get_word` открывал чужую сессию и молча возвращал `None` | `test_db_vocab_switch` 4 passed; языковые API **21 passed**; на живой базе DE A1 = 306 |
+| Секторы CEFR | `agent/orion/web-vim-trainer` | обзор языка: вместо частотных полос — уровни A1–C2 из `/cefr/levels` (код, число слов, «знаю N / M», 10 сегментов), как на десктопных скриншотах | `LanguagesCefrSectors.test.tsx` 4 passed; фронт **310 passed** |
+
 | Чистка после freellmapi | `agent/orion/web-vim-trainer` | удалены три stash-дубля (патчи сохранены в `_backups/freellmapi-stashes-20261207/`); `3b4af07` НЕ влит — в нём `allow_credentials=False` (ломает cookie-сессию пилота) и жёсткий путь `D:\\Star_Typing` в compose; из WIP взят только тест `fetchLanguages`; `.gitignore` получил `*.db.bak*` (бэкапы базы по 27 МБ не попадут в индекс) | фронт **306 passed**, `git check-ignore` подтверждает игнор |
 
 | Словари из десктопа в базу | `agent/orion/web-vim-trainer` | `seed_vocab.py` кладёт DE/ES/FR/IT из десктопных `vocab_*.json` в `content_words`/`content_examples`; `db_vocab.py` — читатель с интерфейсом десктопного `VocabSource`. **72 144 слова, 163 014 предложений**; порядок слияния уровней как у десктопа (`words.update` по slug) | `test_seed_vocab` 2 passed; сверка с десктопом по каждому уровню совпала (DE A1 306 … C2 8993) |
