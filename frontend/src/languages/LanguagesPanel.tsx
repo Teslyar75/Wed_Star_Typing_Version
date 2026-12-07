@@ -20,18 +20,20 @@ const EnglishPanel = lazy(() => import("../english/EnglishPanel"));
 import type { LangCode, LangPage, LanguagePlugin, LanguageProfile, LanguageProgress } from "./types";
 import { fetchLanguages, fetchLanguageProfile, fetchLanguageProgress } from "./api";
 
+/** Ключи словаря: у английского отсека они с префиксом `en_` — берём те же,
+ *  чтобы подписи вкладок читались по-русски, а не сырыми ключами. */
 const LANG_LABEL: Record<LangPage, string> = {
-  overview: "overview",
-  sets: "sets",
-  practice: "practice",
-  reading: "reading",
-  review: "review",
-  warehouse: "warehouse",
-  book: "book",
-  lists: "lists",
-  log: "log",
-  settings: "settings",
-  grammar: "grammar",
+  overview: "en_overview",
+  sets: "en_sets_hub",
+  practice: "en_missions",
+  reading: "en_reading",
+  review: "en_systems_check",
+  warehouse: "en_warehouse",
+  book: "en_from_book_tab",
+  lists: "en_lists",
+  log: "en_log",
+  settings: "en_settings",
+  grammar: "en_grammar_tab",
 };
 
 const PAGES: { id: LangPage; labelKey: string }[] = LANGUAGES_PAGES.map((id) => ({

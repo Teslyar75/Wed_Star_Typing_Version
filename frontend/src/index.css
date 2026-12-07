@@ -9884,3 +9884,89 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
   z-index: 1300;
   display: inline-flex;
 }
+
+/* ── Секторы языка (обзор): сетка карточек CEFR, как на десктопе ──────────
+   Без этих правил карточки шли столбиком и разъезжались. */
+.lang-sectors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 6px;
+  min-width: 0;
+}
+
+.lang-sector-loading { grid-column: 1 / -1; margin: 0; }
+
+/* Панель слов набора: список карточек и листание. */
+.lang-sets { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.lang-sets-grid,
+.lang-cefr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+.lang-set-card,
+.lang-cefr-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  text-align: left;
+  background: var(--st-panel, #081221);
+  border: 1px solid var(--st-line, #15314d);
+  border-radius: 3px;
+  color: var(--st-text, #d6f4ff);
+  cursor: pointer;
+}
+.lang-set-card:hover,
+.lang-cefr-card:hover,
+.lang-set-card.selected,
+.lang-cefr-card.selected { border-color: var(--st-cyan, #00e5ff); }
+.lang-set-header { display: flex; justify-content: space-between; gap: 6px; }
+.lang-set-code { font: 700 10px/1 ui-monospace, monospace; color: var(--st-ok, #3dff8a); }
+.lang-set-pct { font: 700 10px/1 ui-monospace, monospace; color: var(--st-muted); }
+.lang-set-title { font: 700 12px/1.25 inherit; }
+.lang-set-meta { font-size: 10px; }
+.lang-set-bar,
+.lang-cefr-bar {
+  height: 5px;
+  background: color-mix(in srgb, var(--st-panel) 70%, #000);
+  border: 1px solid var(--st-line);
+}
+.lang-set-bar > div,
+.lang-cefr-bar > div { height: 100%; background: var(--st-ok); }
+
+.lang-words-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  border-top: 1px solid var(--st-line);
+  padding-top: 8px;
+}
+.lang-words-header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.lang-words-header h3 { margin: 0; font-size: 13px; }
+.lang-blocks { display: flex; gap: 3px; flex-wrap: wrap; }
+.lang-block { min-width: 30px; height: 22px; font-size: 10px; }
+.lang-words-search { margin-left: auto; }
+.lang-words-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 5px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.lang-word-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  background: var(--st-panel);
+  border: 1px solid var(--st-line);
+  border-radius: 3px;
+}
+.lang-word-main { display: flex; justify-content: space-between; gap: 6px; align-items: baseline; }
+.lang-word-lemma { font-size: 13px; }
+.lang-word-pos { font-size: 9px; }
+.lang-word-actions { display: flex; gap: 3px; }
+.lang-word-actions .hud-btn { font-size: 9px; padding: 1px 5px; }
+.lang-pagination { display: flex; align-items: center; gap: 8px; }
