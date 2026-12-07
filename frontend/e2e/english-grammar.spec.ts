@@ -1,12 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { skipCrewAsk } from "./helpers";
+import { openEnglish, skipCrewAsk } from "./helpers";
 
 /** Десктоп → веб: та же книга C1/C2, те же правила проверки и навигация по уровню. */
 test("advanced grammar: C1/C2 split, rules and exact choice check", async ({ page }) => {
   await skipCrewAsk(page);
   await page.goto("/");
-  await page.locator('.nav-tab[data-zone="english"]').click();
-  await expect(page.locator(".english")).toBeVisible();
+  await openEnglish(page);
   await page
     .locator(".en-nav")
     .getByRole("button", { name: /грамматика|grammar|граматика|grammatik/i })

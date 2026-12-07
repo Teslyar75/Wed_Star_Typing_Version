@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openEnglish } from "./helpers";
 
 /** Звёздные карты в alt: сетка по окну (порт 5897486), страница без прокрутки. */
 async function boot(page: Page, skin: string) {
@@ -25,10 +26,8 @@ for (const skin of ["spaceship", "steampunk"]) {
     test(`starmaps fit ${skin} ${vp.width}`, async ({ page }) => {
       await page.setViewportSize(vp);
       await boot(page, skin);
-      await page.locator('.nav-tab[data-zone="english"]').click();
-      await expect(page.locator(".english")).toBeVisible();
-      await page.getByTestId("cmp-overview").click();
-      const item = page.locator('.cmp-menu [data-screen="sets"]').first();
+      await openEnglish(page);
+      const item = page.locator('[data-en-nav="sets"]');
       await expect(item).toBeVisible({ timeout: 60000 });
       await item.click();
       await expect(page.locator(".en-starmaps")).toBeVisible();

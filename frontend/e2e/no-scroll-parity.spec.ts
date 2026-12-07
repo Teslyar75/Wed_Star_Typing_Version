@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { enrollPilot } from "./helpers";
+import { enrollPilot, openEnglish } from "./helpers";
 
 /** Страница без прокрутки: scrollHeight - innerHeight ≤ 1 (WEB_PORT_PLAN). */
 async function pageOverflow(page: Page): Promise<number> {
@@ -72,11 +72,8 @@ for (const vp of VIEWS) {
   test(`no-scroll cefr + en journal ${vp.width}`, async ({ page }) => {
     await page.setViewportSize(vp);
     await boot(page);
-    await page.locator('.nav-tab[data-zone="english"]').click();
-    await expect(page.locator(".english")).toBeVisible();
-    const overview = page.getByTestId("cmp-overview");
-    if (await overview.count()) await overview.click();
-    const sets = page.locator('.cmp-menu [data-screen="sets"]').first();
+    await openEnglish(page);
+    const sets = page.locator('[data-en-nav="sets"]').first();
     if (await sets.count()) {
       await sets.click();
       const cefrTab = page.getByRole("button", { name: /CEFR/i }).first();
@@ -95,7 +92,7 @@ for (const vp of VIEWS) {
   test(`no-scroll speed journal ${vp.width}`, async ({ page }) => {
     await page.setViewportSize(vp);
     await boot(page);
-    await page.locator('.nav-tab[data-zone="speed"]').click();
+    await page.locator('.nav-tab[data-zone="speedread"]').click();
     const overview = page.getByTestId("cmp-overview");
     if (await overview.count()) await overview.click();
     const journal = page.locator('.cmp-menu [data-screen="journal"]').first();

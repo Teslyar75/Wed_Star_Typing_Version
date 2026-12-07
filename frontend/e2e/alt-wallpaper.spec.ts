@@ -28,7 +28,7 @@ for (const skin of ["spaceship", "steampunk"]) {
       await boot(page, skin);
       for (const [zone, file] of [
         ["bridge", "bridge"],
-        ["speed", "speedread"],
+        ["speedread", "speedread"],
         ["radio", "radio"],
       ]) {
         await page.locator(`.nav-tab[data-zone="${zone}"]`).click();

@@ -1,5 +1,14 @@
 import { expect, type Page } from "@playwright/test";
 
+/** Английский живёт внутри зоны «Иностранные языки»: вкладка, затем карточка EN. */
+export async function openEnglish(page: Page) {
+  await page.locator('.nav-tab[data-zone="languages"]').click();
+  const card = page.locator('[data-lang="en"]');
+  await expect(card.first()).toBeVisible({ timeout: 30_000 });
+  await card.first().click();
+  await expect(page.locator(".english")).toBeVisible({ timeout: 30_000 });
+}
+
 /** Не открывать шлюз экипажа на старте (гость). Совпадает с alt-спеками. */
 export async function skipCrewAsk(page: Page) {
   await page.addInitScript(() => {

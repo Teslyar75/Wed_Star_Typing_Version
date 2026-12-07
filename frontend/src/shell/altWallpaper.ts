@@ -6,6 +6,7 @@ const ZONE_FILE: Record<string, string> = {
   english: "english",
   languages: "english",
   speed: "speedread",
+  speedread: "speedread",
   lounge: "lounge",
   radio: "radio",
   settings: "settings",
