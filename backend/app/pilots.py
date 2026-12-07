@@ -81,7 +81,7 @@ def _verify_desktop(pin: str, hashed: str) -> bool:
 
     try:
         _algo, it, salt, h = hashed.split("$")
-        got = hashlib.pbkdf2_hmac("sha256", pin.encode("ascii"), bytes.fromhex(salt), int(it))
+        got = hashlib.pbkdf2_hmac("sha256", pin.encode("utf-8"), bytes.fromhex(salt), int(it))
         return hmac.compare_digest(got.hex(), h)
     except (ValueError, UnicodeEncodeError):
         return False

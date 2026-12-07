@@ -2,7 +2,7 @@
 import { getLang } from "../i18n";
 import { voiceLookup } from "../theme/voice";
 
-export type EntryView = "roster" | "first" | "wizard" | "import" | "honor";
+export type EntryView = "roster" | "first" | "wizard" | "import" | "honor" | "account";
 type Sec = { h: string; p: string[] };
 
 const RU: Record<EntryView | "keys", Sec[]> = {
@@ -20,7 +20,7 @@ const RU: Record<EntryView | "keys", Sec[]> = {
   wizard: [
     { h: "Шаг 1 — позывной", p: ["Позывной — 2–16 символов: буквы (рус/укр/лат), цифры, пробел, дефис. Он виден в экипаже и на доске почёта.", "Имя — необязательно, показывается под позывным."] },
     { h: "Шаг 2 — эмблема и цвет", p: ["16 эмблем — те же, что в десктопе. ←→ — эмблема, Tab — к цветам, ←→ — цвет."] },
-    { h: "Шаг 3 — скин и код", p: ["Скин — оформление кабины: Звездолёт, Батискаф, Стимпанк, Скрипторий, Неон-Сити, Сад дзен, Старая Англия. Превью справа меняется сразу.", "Код доступа необязателен (4–8 цифр). Без кода пилота может открыть любой, кто сидит за этим браузером."] },
+    { h: "Шаг 3 — скин и код", p: ["Скин — оформление кабины: Звездолёт, Батискаф, Стимпанк, Скрипторий, Неон-Сити, Сад дзен, Старая Англия. Превью справа меняется сразу.", "Код доступа необязателен (4–32 знака: цифры и буквы). Без кода пилота может открыть любой, кто сидит за этим браузером."] },
     { h: "Клавиши", p: ["Enter — далее / зачислить, Esc — шаг назад, Tab — следующее поле."] },
   ],
   import: [
@@ -30,6 +30,7 @@ const RU: Record<EntryView | "keys", Sec[]> = {
     { h: "Что переносится", p: ["Английский: карточки повторения (SM-2), «знаю», свои переводы, отсеки и избранное, склад, попытки с микрофоном, опыт.", "Набор: забеги, статистика клавиш, миссии, опыт и звание. Скорочтение, радио, библиотека, Lounge и Шульте.", "Кэши (idle_cache, vocab_lazy_v1, backups, cache, logs) не читаются. Повторный перенос не создаёт дублей."] },
   ],
   honor: [{ h: "Доска почёта", p: ["Пилоты по опыту, лучшей скорости и числу полётов. Esc или H — назад."] }],
+  account: [{ h: "Аккаунт по нику", p: ["Вход или регистрация единого аккаунта (/api/v1/auth) по нику и паролю (от 6 знаков).", "Кнопка «Придумать» генерирует стойкий 12-значный пароль без похожих символов 0/O и 1/l/I."] }],
   keys: [
     { h: "Все клавиши экрана", p: ["←→↑↓ — выбор пилота · PgUp/PgDn — страница · Enter — взлёт · цифры — код", "N — новый · I — перенос · G — гость · S / Shift+S — скин · H — доска почёта · Del — списать", "F1 — эта справка · Esc — назад / закрыть"] },
   ],
@@ -48,7 +49,7 @@ const UK: typeof RU = {
   wizard: [
     { h: "Крок 1 — позивний", p: ["2–16 символів: літери, цифри, пробіл, дефіс. Ім'я — необов'язково."] },
     { h: "Крок 2 — емблема і колір", p: ["16 емблем, як у десктопі. ←→ — вибір, Tab — до кольорів."] },
-    { h: "Крок 3 — скін і код", p: ["Скін — оформлення кабіни, прев'ю змінюється одразу. Код (4–8 цифр) — необов'язковий."] },
+    { h: "Крок 3 — скін і код", p: ["Скін — оформлення кабіни, прев'ю змінюється одразу. Код (4–32 знака: цифры и буквы) — необов'язковий."] },
     { h: "Клавіші", p: ["Enter — далі, Esc — назад, Tab — наступне поле."] },
   ],
   import: [
@@ -58,6 +59,7 @@ const UK: typeof RU = {
     { h: "Що переноситься", p: ["Англійська: картки SM-2, «знаю», свої переклади, відсіки, склад, спроби з мікрофоном, досвід. Набір: забіги, клавіші, місії, досвід. Швидкочитання, радіо, бібліотека, Lounge і Шульте.", "Кеші (idle_cache, vocab_lazy_v1, backups, cache, logs) не читаються. Повторне перенесення не створює дублів."] },
   ],
   honor: [{ h: "Дошка пошани", p: ["Пілоти за досвідом, швидкістю і польотами. Esc або H — назад."] }],
+  account: [{ h: "Акаунт за ніком", p: ["Вхід або реєстрація єдиного акаунта за ніком і паролем (від 6 символів).", "Кнопка «Придумати» створює надійний 12-символьний пароль без схожих 0/O та 1/l/I."] }],
   keys: [{ h: "Усі клавіші", p: ["←→↑↓ вибір · PgUp/PgDn сторінка · Enter зліт · цифри — код", "N новий · I перенос · G гість · S/Shift+S скін · H пошана · Del списати", "F1 довідка · Esc назад"] }],
 };
 
@@ -74,7 +76,7 @@ const EN: typeof RU = {
   wizard: [
     { h: "Step 1 — callsign", p: ["2–16 chars: letters, digits, space, hyphen. Name is optional."] },
     { h: "Step 2 — emblem & color", p: ["16 emblems, same as desktop. ←→ pick, Tab to colors."] },
-    { h: "Step 3 — skin & code", p: ["Skin is the cockpit look; preview updates instantly. A skin is a whole world: shapes, fonts, sounds and interface words change too (e.g. “Old England” — a Fleet Street newsroom clerk). Code (4–8 digits) is optional."] },
+    { h: "Step 3 — skin & code", p: ["Skin is the cockpit look; preview updates instantly. A skin is a whole world: shapes, fonts, sounds and interface words change too (e.g. “Old England” — a Fleet Street newsroom clerk). Code (4–32 chars: digits & letters) is optional."] },
     { h: "Keys", p: ["Enter next, Esc back, Tab next field."] },
   ],
   import: [
@@ -84,6 +86,7 @@ const EN: typeof RU = {
     { h: "What is carried over", p: ["English: SM-2 cards, known words, own translations, compartments, warehouse, mic attempts, XP. Typing: runs, key stats, missions, XP. Speed reading, radio, library, Lounge and Schulte.", "Caches (idle_cache, vocab_lazy_v1, backups, cache, logs) are skipped. Repeating the transfer never duplicates rows."] },
   ],
   honor: [{ h: "Honor board", p: ["Pilots by XP, best speed and flights. Esc or H — back."] }],
+  account: [{ h: "Account sign-in", p: ["Sign in or register a unified account with a nickname and password (6+ chars).", "Use Generate to create a strong 12-char password without ambiguous 0/O or 1/l/I."] }],
   keys: [{ h: "All keys", p: ["←→↑↓ select · PgUp/PgDn page · Enter take off · digits — code", "N new · I import · G guest · S/Shift+S skin · H honor · Del dismiss", "F1 help · Esc back"] }],
 };
 
@@ -100,7 +103,7 @@ const DE: typeof RU = {
   wizard: [
     { h: "Schritt 1 — Rufzeichen", p: ["2–16 Zeichen: Buchstaben, Ziffern, Leerzeichen, Bindestrich. Name optional."] },
     { h: "Schritt 2 — Emblem & Farbe", p: ["16 Embleme wie am Desktop. ←→ wählen, Tab zu Farben."] },
-    { h: "Schritt 3 — Skin & Code", p: ["Skin = Cockpit-Look, Vorschau sofort. Code (4–8 Ziffern) optional."] },
+    { h: "Schritt 3 — Skin & Code", p: ["Skin = Cockpit-Look, Vorschau sofort. Code (4–32 Zeichen: Ziffern & Buchstaben) optional."] },
     { h: "Tasten", p: ["Enter weiter, Esc zurück, Tab nächstes Feld."] },
   ],
   import: [
@@ -110,6 +113,7 @@ const DE: typeof RU = {
     { h: "Was übernommen wird", p: ["Englisch: SM-2-Karten, bekannte Wörter, eigene Übersetzungen, Fächer, Lager, Mikrofonversuche, XP. Tippen: Läufe, Tastenstatistik, Missionen, XP. Schnelllesen, Radio, Bibliothek, Lounge und Schulte.", "Caches (idle_cache, vocab_lazy_v1, backups, cache, logs) werden übersprungen. Wiederholte Übernahme erzeugt keine Duplikate."] },
   ],
   honor: [{ h: "Ehrentafel", p: ["Piloten nach XP, Tempo und Flügen. Esc oder H — zurück."] }],
+  account: [{ h: "Konto-Anmeldung", p: ["Anmelden oder ein einheitliches Konto mit Nickname und Passwort (ab 6 Zeichen) erstellen.", "„Erzeugen“ erstellt ein starkes 12-Zeichen-Passwort ohne verwechselbare 0/O oder 1/l/I."] }],
   keys: [{ h: "Alle Tasten", p: ["←→↑↓ wählen · Bild↑/↓ Seite · Enter Start · Ziffern — Code", "N neu · I Import · G Gast · S/Shift+S Skin · H Ehre · Entf entlassen", "F1 Hilfe · Esc zurück"] }],
 };
 
