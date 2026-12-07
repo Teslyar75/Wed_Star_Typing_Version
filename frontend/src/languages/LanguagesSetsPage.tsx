@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { t } from "../i18n";
 import { speakText } from "../english/speak";
+import { useGridNav } from "../english/useGridNav";
 import type { LangCode, LanguageProfile, LanguageProgress, LanguageSetSummary  } from "./types";
 import { fetchLanguageSetWords, fetchLanguageCefrLevels, fetchLanguageCefrWords, postLanguageKnown } from "./api";
 
@@ -104,8 +105,26 @@ export default function LanguagesSetsPage({ lang, profile, onOpenScanner }: Prop
     }
   };
 
-  const renderWordCard = (word: any) => (
-    <div key={word.slug} className="lang-word-card">
+  const activeList = selectedSet ? words : cefrWords;
+  const { index: navIdx, setIndex: setNavIdx } = useGridNav({
+    count: activeList.length,
+    cols: 1,
+    enabled: activeList.length > 0,
+    onActivate: (i) => {
+      if (activeList[i]) onOpenScanner(activeList[i].word);
+    },
+    onPrevPage: () => {
+      if (selectedSet && offset > 0) void loadSetWords(selectedSet.id, search, Math.max(0, offset - PAGE_SIZE));
+      else if (!selectedSet && cefrLevel && cefrPage > 0) void loadCefrWords(cefrLevel, search, cefrPage - 1);
+    },
+    onNextPage: () => {
+      if (selectedSet && offset + PAGE_SIZE < total) void loadSetWords(selectedSet.id, search, offset + PAGE_SIZE);
+      else if (!selectedSet && cefrLevel && cefrPage + 1 < cefrPages) void loadCefrWords(cefrLevel, search, cefrPage + 1);
+    },
+  });
+
+  const renderWordCard = (word: any, idx: number) => (
+    <div key={word.slug} data-grid-nav className={`lang-word-card${idx === navIdx ? " is-kbd-selected" : ""}`} onMouseEnter={() => setNavIdx(idx)}>
       <div className="lang-word-main">
         <div className="lang-word-text">
           <strong className="lang-word-lemma">{word.word}</strong>

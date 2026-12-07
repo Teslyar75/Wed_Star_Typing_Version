@@ -12,6 +12,7 @@ import type {
 } from "./types";
 import { fetchLanguageWordOfDay, fetchLanguageOverview, fetchLanguageCefrLevels } from "./api";
 import { todayRing, ringColorVar, streakText, quickMissionLabel } from "./overviewToday";
+import { useGridNav } from "../english/useGridNav";
 
 type Props =
   | {
@@ -66,14 +67,15 @@ function AccRingMini({ pct, sub }: { pct: number; sub: string }) {
   );
 }
 
-function LanguageCard({ plugin, onSelectLanguage }: { plugin: LanguagePlugin; onSelectLanguage: (lang: LangCode) => void }) {
+function LanguageCard({ plugin, selected, onHover, onSelectLanguage }: { plugin: LanguagePlugin; selected?: boolean; onHover?: () => void; onSelectLanguage: (lang: LangCode) => void }) {
   const total = plugin.segments_total ?? 10;
   const filled = Math.max(0, Math.min(total, plugin.segments ?? 0));
   const tone = filled >= total ? "done" : plugin.started ? "ready" : "idle";
   return (
     <button
       type="button"
-      className={`lang-sector tone-${tone}`}
+      className={`lang-sector tone-${tone}${selected ? " is-kbd-selected" : ""}`}
+      onMouseEnter={onHover}
       onClick={() => onSelectLanguage(plugin.code)}
       data-lang={plugin.code}
     >
@@ -100,17 +102,30 @@ export default function LanguagesOverview(props: Props) {
     activeTab.current = tab;
   }
 
-  if (isGridMode(props)) {
-    // Режим: выбор языка (сетка 4 карточки)
+  const gridMode = isGridMode(props);
+  const gridPlugins = gridMode ? props.plugins : [];
+  const { index: gridIdx, setIndex: setGridIdx } = useGridNav({
+    count: gridPlugins.length,
+    cols: Math.max(1, gridPlugins.length),
+    enabled: gridMode,
+    onActivate: (i) => {
+      if (gridMode && gridPlugins[i]) props.onSelectLanguage(gridPlugins[i].code);
+    },
+  });
+
+  if (gridMode) {
+    // Режим: выбор языка (сетка карточек — стрелки + Enter как на десктопе)
     return (
-      <div className="lang-overview-grid">
+      <div className="lang-overview-grid" data-grid-nav>
         <section className="lang-sectors-wrap">
           <h3 className="lang-sec-title">{t("sectors_sets")}</h3>
           <div className="lang-groups">
-            {props.plugins.map((plugin) => (
+            {props.plugins.map((plugin, idx) => (
               <LanguageCard
                 key={plugin.code}
                 plugin={plugin}
+                selected={idx === gridIdx}
+                onHover={() => setGridIdx(idx)}
                 onSelectLanguage={props.onSelectLanguage}
               />
             ))}

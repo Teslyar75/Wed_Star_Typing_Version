@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import type { EnWord } from "./types";
+import { useGridNav } from "./useGridNav";
 import { createEpoch, isAbortError } from "../shell/requestEpoch";
 import { observeBox } from "../shell/resizeGuard";
 import { useUiVariant } from "../shell/uiVariant";
@@ -243,6 +244,16 @@ export default function StarMapsPage({
 
   const cur = sets.find((s) => s.id === setId);
   const pages = Math.max(1, Math.ceil(total / pageSize));
+  const { index: navIdx, setIndex: setNavIdx } = useGridNav({
+    count: items.length,
+    cols: grid?.cols ?? 6,
+    enabled: items.length > 0,
+    onActivate: (i) => {
+      if (items[i]) onOpenScanner(items[i].word);
+    },
+    onPrevPage: () => setPage((p) => Math.max(0, p - 1)),
+    onNextPage: () => setPage((p) => (p + 1 < pages ? p + 1 : p)),
+  });
   const known = cur?.known ?? 0;
   const setTotalN = cur?.total ?? 0;
   const pct = Math.round((known / Math.max(1, setTotalN)) * 100);
@@ -362,7 +373,7 @@ export default function StarMapsPage({
             : undefined
         }
       >
-        {items.map((w) => {
+        {items.map((w, idx) => {
           const isFlip = !!flipped[w.id];
           const d = (w.difficulty || "medium").toLowerCase();
           const posLabel = POS_SHORT[(w.pos || "").toLowerCase()] || (w.pos || "?").toUpperCase();
@@ -370,7 +381,7 @@ export default function StarMapsPage({
           const back =
             (w.translation ? `${w.translation}${w.definition ? " — " : ""}` : "") + (w.definition || "") || "—";
           return (
-            <article key={w.id} className={`en-sm-tile ${w.known ? "known" : ""}`}>
+            <article key={w.id} data-grid-nav className={`en-sm-tile ${w.known ? "known" : ""}${idx === navIdx ? " is-kbd-selected" : ""}`} onMouseEnter={() => setNavIdx(idx)}>
               <button type="button" className="en-sm-tile-body" onClick={() => onOpenScanner(w.word)}>
                 <span className="en-sm-rank mono">#{w.rank || w.id}</span>
                 <span

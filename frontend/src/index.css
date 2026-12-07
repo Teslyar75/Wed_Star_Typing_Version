@@ -10053,3 +10053,6 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
 .en-verb-portal-cell.on { border-color: var(--st-cyan); background: color-mix(in srgb, var(--st-cyan) 14%, transparent); }
 .en-verb-portal-foot { border-top: 1px solid var(--st-line); padding-top: 0.45rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.6rem; }
 .en-verb-portal-active { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+
+/* Подсветка выбранной карточки/плитки при навигации стрелками */
+.is-kbd-selected { outline: 2px solid var(--st-cyan); outline-offset: -1px; }
