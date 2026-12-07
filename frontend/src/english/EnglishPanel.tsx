@@ -229,8 +229,12 @@ export default function EnglishPanel() {
     try {
       const wh = await fetch("/api/english/warehouse/cards?state=shelf", { credentials: "include", signal });
       if (alive() && wh.ok) {
-        const rows = (await wh.json()) as unknown[];
-        setWhCount(Array.isArray(rows) ? rows.length : 0);
+        const data = (await wh.json()) as unknown[] | { cards?: unknown[]; counts?: { shelf?: number; today?: number } };
+        if (Array.isArray(data)) {
+          setWhCount(data.length);
+        } else {
+          setWhCount(data.counts?.today || data.counts?.shelf || data.cards?.length || 0);
+        }
       }
     } catch (e) {
       if (isAbortError(e) || !alive()) return;

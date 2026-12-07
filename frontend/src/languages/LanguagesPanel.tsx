@@ -16,6 +16,7 @@ import LanguagesListsPage from "./LanguagesListsPage";
 import LanguagesLogPage from "./LanguagesLogPage";
 import LanguagesSettingsPage from "./LanguagesSettingsPage";
 import LanguagesGrammarPage from "./LanguagesGrammarPage";
+import LanguagesScannerPage from "./LanguagesScannerPage";
 const EnglishPanel = lazy(() => import("../english/EnglishPanel"));
 import type { LangCode, LangPage, LanguagePlugin, LanguageProfile, LanguageProgress } from "./types";
 import { fetchLanguages, fetchLanguageProfile, fetchLanguageProgress } from "./api";
@@ -25,6 +26,7 @@ import { fetchLanguages, fetchLanguageProfile, fetchLanguageProgress } from "./a
 const LANG_LABEL: Record<LangPage, string> = {
   overview: "en_overview",
   sets: "en_sets_hub",
+  scanner: "en_scanner",
   practice: "en_missions",
   reading: "en_reading",
   review: "en_systems_check",
@@ -44,6 +46,7 @@ const PAGES: { id: LangPage; labelKey: string }[] = LANGUAGES_PAGES.map((id) => 
 export const LANG_SURFACE: Record<LangPage, string> = {
   overview: ".lang-overview",
   sets: ".lang-sets",
+  scanner: ".lang-scanner",
   practice: ".lang-practice",
   reading: ".lang-reading",
   review: ".lang-review",
@@ -213,8 +216,9 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
 
   const openScanner = (word: string, back?: LangPage) => {
     const w = word.trim();
-    setScanBack(back ?? page);
+    setScanBack(back ?? (page === "scanner" ? scanBack : page));
     if (w) rememberScan(w);
+    setPage("scanner");
   };
 
   const go = (name: LangPage) => {
@@ -362,6 +366,18 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
           onOpenSet={openSets}
           onScanWord={(w) => openScanner(w, "overview")}
           onBack={backToGrid}
+        />
+      )}
+
+      {currentLang && page === "scanner" && (langProfile || STUB_PROG) && (
+        <LanguagesScannerPage
+          lang={currentLang}
+          initialQuery={scanSeed || scanQ}
+          _onDuck={onDuck}
+          backPage={scanBack === "lists" ? "sets" : scanBack}
+          onBack={() => go(scanBack === "scanner" ? "sets" : scanBack)}
+          _onNeighborWord={(w) => rememberScan(w)}
+          onStartMission={(mode, word) => startMission({ mode, source: "set", single: word })}
         />
       )}
 

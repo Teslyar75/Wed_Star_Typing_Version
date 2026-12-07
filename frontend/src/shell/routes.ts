@@ -79,6 +79,7 @@ export const TERRAFORMER_PAGES = ["bay", "trainer"] as const;
 export const LANGUAGES_PAGES = [
   "overview",
   "sets",
+  "scanner",
   "practice",
   "reading",
   "review",

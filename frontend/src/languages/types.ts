@@ -5,6 +5,7 @@ export type LangCode = "de" | "en" | "fr" | "es" | "it";
 export type LangPage =
   | "overview"
   | "sets"
+  | "scanner"
   | "practice"
   | "reading"
   | "review"
