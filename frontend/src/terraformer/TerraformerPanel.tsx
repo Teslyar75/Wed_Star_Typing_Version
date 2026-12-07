@@ -1,120 +1,83 @@
-/** Отсек «ТЕРРАФОРМЕР»: ангар (bay) + стратегия (trainer). Порт stamina/terraformer_bay.py + trainer. */
+/** Отсек Терраформер: Ангар 12 роботов + Изометрическая стратегия. */
 import { useEffect, useState } from "react";
 import { t } from "../i18n";
 import { registerGoHandler, setDeepRoute } from "../shell/routeStore";
+import { loadSelectedRobotId, saveSelectedRobotId } from "./robots";
+import { TerraformerBay } from "./TerraformerBay";
+import { TerraformerStrategy } from "./TerraformerStrategy";
+import "./terraformer.css";
 
-type ViewId = "bay" | "trainer";
+type Sub = "bay" | "trainer";
 
-const VIEWS: { id: ViewId; titleKey: string; subKey: string }[] = [
-  { id: "bay", titleKey: "terraformer_bay", subKey: "terraformer_bay_sub" },
-  { id: "trainer", titleKey: "terraformer_trainer", subKey: "terraformer_trainer_sub" },
-];
-
-function Preview({ view }: { view: ViewId }) {
-  return (
-    <div className={`terraformer-prev view-${view}`} aria-hidden>
-      <svg viewBox="0 0 200 90" preserveAspectRatio="xMidYMid meet">
-        {view === "bay" && (
-          <>
-            <rect x="60" y="20" width="80" height="50" rx="4" fill="currentColor" opacity="0.15" />
-            <circle cx="100" cy="45" r="18" fill="currentColor" opacity="0.3" />
-            <path d="M100 30 L100 40 M90 35 L110 35 M90 45 L110 45 M90 55 L110 55" stroke="currentColor" strokeWidth="2" opacity="0.5" />
-          </>
-        )}
-        {view === "trainer" && (
-          <>
-            <rect x="10" y="10" width="180" height="70" fill="currentColor" opacity="0.08" />
-            {Array.from({ length: 5 }, (_, r) =>
-              Array.from({ length: 8 }, (_, c) => (
-                <rect
-                  key={`${r}-${c}`}
-                  x={15 + c * 22}
-                  y={15 + r * 12}
-                  width="18"
-                  height="10"
-                  fill="currentColor"
-                  opacity={0.1 + r * 0.1}
-                />
-              )),
-            )}
-            <circle cx="100" cy="75" r="8" fill="currentColor" opacity="0.4" />
-            <path d="M100 75 L100 55 M95 60 L105 60" stroke="currentColor" strokeWidth="2" opacity="0.6" />
-          </>
-        )}
-      </svg>
-    </div>
-  );
-}
-
-export default function TerraformerPanel() {
-  const [active, setActive] = useState<ViewId | null>(null);
-  const [msg, setMsg] = useState("");
+export function TerraformerPanel() {
+  const [sub, setSub] = useState<Sub>("bay");
+  const [robotId, setRobotId] = useState<string>(() => loadSelectedRobotId());
 
   useEffect(() => {
-    if (active) {
-      const v = VIEWS.find((x) => x.id === active);
+    if (sub === "trainer") {
       setDeepRoute([
         { slug: "bay", label: t("terraformer_bay") },
-        { slug: active, label: v ? t(v.titleKey) : active },
+        { slug: "trainer", label: t("terraformer_trainer") },
       ]);
     } else {
       setDeepRoute([{ slug: "bay", label: t("terraformer_bay") }]);
     }
-  }, [active]);
+  }, [sub]);
 
   useEffect(() => {
     registerGoHandler((slugs) => {
       const leaf = slugs[slugs.length - 1];
-      if (!leaf || leaf === "bay") {
-        setActive(null);
-        return;
-      }
-      if (leaf === "trainer") setActive(leaf);
+      if (leaf === "trainer") setSub("trainer");
+      else setSub("bay");
     });
     return () => registerGoHandler(null);
   }, []);
 
-  const backToBay = () => {
-    setActive(null);
-    setMsg("");
+  const handleSelectRobot = (id: string) => {
+    setRobotId(id);
+    saveSelectedRobotId(id);
   };
 
-  if (active === "trainer") {
-    return (
-      <section className="terraformer terraformer-trainer" data-nav-lock aria-label={msg || undefined}>
-        <div className="trainer-placeholder">
-          <h3>{t("terraformer_trainer")}</h3>
-          <p className="muted">{t("terraformer_trainer_coming")}</p>
-          <button type="button" className="hud-btn" onClick={backToBay}>
-            ← {t("terraformer_back_to_bay")}
+  return (
+    <section className="tf-shell">
+      <div className="card tf-head">
+        <div>
+          <h2 style={{ margin: 0 }}>{t("terraformer")}</h2>
+          <span className="muted" style={{ fontSize: "0.82rem" }}>
+            {sub === "bay"
+              ? "Ангар · 12 моделей роботов (CEFR + S-серия)"
+              : "Изометрическая стратегия · добыча, платформы и озеленение"}
+          </span>
+        </div>
+        <div className="tf-head-actions">
+          <button
+            type="button"
+            className={`btn ${sub === "bay" ? "primary" : ""}`}
+            onClick={() => setSub("bay")}
+          >
+            🤖 {t("terraformer_bay")}
+          </button>
+          <button
+            type="button"
+            className={`btn ${sub === "trainer" ? "primary" : ""}`}
+            onClick={() => setSub("trainer")}
+          >
+            🌍 {t("terraformer_trainer")}
           </button>
         </div>
-      </section>
-    );
-  }
-
-  return (
-    <section className="terraformer terraformer-bay">
-      <header className="terraformer-head">
-        <h2 className="route-title terraformer-title">{t("terraformer")}</h2>
-        <p className="muted terraformer-sub">{t("terraformer_blurb_full")}</p>
-      </header>
-
-      <div className="terraformer-grid" data-nav-group="terraformer-views">
-        {VIEWS.map((v) => (
-          <article key={v.id} className="inst-panel terraformer-card">
-            <div className="lab">{t(v.subKey)}</div>
-            <h3 className="terraformer-view-title">{t(v.titleKey)}</h3>
-            <p className="terraformer-blurb">{t(`${v.id}_blurb`)}</p>
-            <Preview view={v.id} />
-            <button type="button" className="hud-btn terraformer-open-btn" onClick={() => setActive(v.id)}>
-              ▶ {t("terraformer_open")}
-            </button>
-          </article>
-        ))}
       </div>
 
-      <p className="muted terraformer-foot">{t("terraformer_controls")}</p>
+      {sub === "bay" ? (
+        <TerraformerBay
+          selectedId={robotId}
+          onSelectRobot={handleSelectRobot}
+          onLaunchStrategy={() => setSub("trainer")}
+        />
+      ) : (
+        <TerraformerStrategy robotId={robotId} onBackToBay={() => setSub("bay")} />
+      )}
     </section>
   );
 }
+
+export default TerraformerPanel;
