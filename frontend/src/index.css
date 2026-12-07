@@ -10005,3 +10005,17 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
 .lang-word-actions { display: flex; gap: 3px; }
 .lang-word-actions .hud-btn { font-size: 9px; padding: 1px 5px; }
 .lang-pagination { display: flex; align-items: center; gap: 8px; }
+
+/* ИЗ КНИГИ — режим практики предложений (паритет pages_book.py) */
+.en-book-drill { display: flex; flex-direction: column; gap: 0.6rem; }
+.en-book-card { padding: 1rem; display: flex; flex-direction: column; gap: 0.7rem; }
+.en-book-face { font-size: 1.25rem; font-weight: 700; line-height: 1.4; margin: 0.25rem 0; }
+.en-book-face.is-hint { color: var(--st-cyan); }
+.en-book-answer { border-top: 1px solid var(--st-line); padding-top: 0.55rem; }
+.en-book-orig { font-size: 1.15rem; color: var(--st-cyan); margin: 0; font-weight: 600; }
+.en-book-fb { padding: 0.45rem 0.65rem; border-left: 3px solid var(--st-cyan); }
+.en-book-fb.tone-green { border-left-color: var(--st-ok); }
+.en-book-fb.tone-amber { border-left-color: var(--st-accent); }
+.en-book-fb.tone-red { border-left-color: var(--st-err); }
+.en-book-done { padding: 1.5rem; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.75rem; }
+.en-book-keys { font-size: 0.8rem; margin: 0; }

@@ -14,7 +14,7 @@ from functools import lru_cache
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api_languages import _ensure_repo_path
@@ -1239,3 +1239,114 @@ def reading_record(
             0,
         ),
     }
+
+
+# ---------------------------------------------------------------------------
+# Карточки предложений из прочитанных книг (единый движок с английским)
+# ---------------------------------------------------------------------------
+
+
+class LangBookSyncIn(BaseModel):
+    text_id: int | None = None
+    up_to_sentence_id: int | None = None
+
+
+class LangBookSpeechIn(BaseModel):
+    card_id: int
+    score: int = 0
+    alternatives: list[str] = Field(default_factory=list)
+
+
+class LangBookGradeIn(BaseModel):
+    card_id: int
+    grade: int = Field(ge=1, le=5)
+
+
+@router.get("/book/hub")
+def lang_book_hub(
+    code: str,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> list[dict]:
+    from app import book_cards
+
+    if pilot is None:
+        raise HTTPException(401, "login required")
+    return book_cards.hub_summary(db, pilot.id, code.lower())
+
+
+@router.post("/book/sync")
+def lang_book_sync(
+    code: str,
+    body: LangBookSyncIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    from app import book_cards
+    from app.text_access import require_read
+
+    if pilot is None:
+        raise HTTPException(401, "login required")
+    if body.text_id is not None:
+        require_read(db, pilot, body.text_id)
+    return book_cards.sync_book_cards(
+        db,
+        pilot.id,
+        code.lower(),
+        text_id=body.text_id,
+        up_to_sentence_id=body.up_to_sentence_id,
+    )
+
+
+@router.get("/book/queue")
+def lang_book_queue(
+    code: str,
+    text_id: int | None = Query(None),
+    due_only: bool = Query(True),
+    limit: int = Query(50, ge=1, le=100),
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> list[dict]:
+    from app import book_cards
+
+    if pilot is None:
+        raise HTTPException(401, "login required")
+    return book_cards.build_queue(
+        db, pilot.id, code.lower(), text_id=text_id, due_only=due_only, limit=limit
+    )
+
+
+@router.post("/book/speech")
+def lang_book_speech(
+    code: str,
+    body: LangBookSpeechIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    from app import book_cards
+
+    if pilot is None:
+        raise HTTPException(401, "login required")
+    res = book_cards.record_speech(
+        db, pilot.id, body.card_id, body.score, alternatives=body.alternatives
+    )
+    if res.get("error") == "not_found":
+        raise HTTPException(404, "card not found")
+    return res
+
+
+@router.post("/book/grade")
+def lang_book_grade(
+    code: str,
+    body: LangBookGradeIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    from app import book_cards
+
+    if pilot is None:
+        raise HTTPException(401, "login required")
+    res = book_cards.grade_card(db, pilot.id, body.card_id, body.grade)
+    if res.get("error") == "not_found":
+        raise HTTPException(404, "card not found")
+    return res

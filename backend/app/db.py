@@ -74,6 +74,7 @@ def init_db() -> None:
     from app import api_orion as _orion  # noqa: F401 — orion_* таблицы нужны _ensure_columns
     from app import content_models as _content  # noqa: F401 — общая база контента
     from app import accounts_models as _accounts  # noqa: F401 — аккаунты, успехи, рейтинг
+    from app import book_cards as _book_cards  # noqa: F401 — карточки предложений из книг
 
     Base.metadata.create_all(bind=engine)
     _ensure_columns()
