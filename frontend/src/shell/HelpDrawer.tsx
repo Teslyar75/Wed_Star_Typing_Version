@@ -56,15 +56,38 @@ const PAGES: Record<string, { title: string; body: string }> = {
     body:
       "История полётов: миссии, свой текст, статистика.\n\n" +
       "• Смотрите скорость, точность и опыт (XP).\n" +
-      "• Можно повторить недавнее упражнение.",
+      "• Можно повторить недавнее упражнение.\n" +
+      "• MONKEYTYPE — прогресс с monkeytype.com (только чтение): введите ник и нажмите «Обновить». " +
+      "Общая таблица объединяет рекорды Star Typing и Monkeytype.",
   },
-  english: undefined as never,
+  english: {
+    title: "АНГЛИЙСКИЙ",
+    body:
+      "Обучение английскому: звёздные карты, CEFR, наборы, склад, глаголы, книги и грамматика.\n\n" +
+      "• Обзор — цель дня, повторение (SM-2) и телеметрия пилота.\n" +
+      "• Карты / CEFR / Наборы — стрелки ←→↑↓ по плиткам, PgUp/PgDn — страницы, Enter — открыть.\n" +
+      "• Склад — 4 полки (Сегодня / На полке / В работе / Отработано), фильтр по сложности, режим «Качество» (слоты A+B) и «Прогоны»; T — подсказка, → — дальше.\n" +
+      "• Глаголы — 12 времён и 5 лиц: F2 — справочник 12 времён, O — портал спряжения (вся таблица), T — перевод.\n" +
+      "• Из книги — карточки предложений из ваших книг: произнесите вслух, T — подсказка, 1–4 — оценка SM-2.\n" +
+      "• Грамматика — уроки A1–C2, кнопка «Экран» скрывает лишнее (Esc — вернуть).\n" +
+      "• Озвучка (Настройки → Голос): HD-нейроголоса с кэшем или системный голос браузера.",
+  },
+  orion: {
+    title: "ОРИОН",
+    body:
+      "Бортовой ИИ-помощник и навигатор.\n\n" +
+      "• Home из любой зоны — быстрый голосовой или текстовый запрос Ориону.\n" +
+      "• История бесед сохраняется; доступно переключение диалогов и поиск по сообщениям.\n" +
+      "• Esc — отменить запись или закрыть подсказку.",
+  },
   languages: {
     title: "ИНОСТРАННЫЕ ЯЗЫКИ",
     body:
       "Модуль изучения слов: карты, сканер, миссии, карточки.\n\n" +
       "• Подразделы — верхняя полоса вкладок.\n" +
-      "• Сканер — быстрый переход к слову.\n" +
+      "• Сетка языков и наборов — стрелки ←→↑↓, PgUp/PgDn — страницы, Enter — открыть.\n" +
+      "• Сканер — быстрый переход к слову и тренировка.\n" +
+      "• Из книги — карточки предложений с микрофоном, удержанием T и оценкой SM-2 (1–4).\n" +
       "• F1 — справка текущего подраздела.\n\n" +
       "ГОЛОС ОЗВУЧКИ (Английский → Настройки)\n\n" +
       "• Движок HD — нейроголоса Microsoft (Aria, Jenny, Guy, Andrew, Sonia, Ryan…) с сервера: " +
@@ -175,6 +198,7 @@ export default function HelpDrawer({ tab, open, onClose, onFullHelp }: Props) {
   /** Зафиксировать вкладку в момент открытия — смена раздела не подменяет текст. */
   const lockedTab = useRef(tab);
   const wasOpen = useRef(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const [labHelpPage, setLabHelpPage] = useState<"lab" | "lab.controls">("lab");
   if (open && !wasOpen.current) lockedTab.current = tab;
   wasOpen.current = open;
@@ -196,6 +220,18 @@ export default function HelpDrawer({ tab, open, onClose, onFullHelp }: Props) {
         e.preventDefault();
         e.stopPropagation();
         setLabHelpPage((p) => (e.shiftKey ? (p === "lab" ? "lab.controls" : "lab") : p === "lab" ? "lab.controls" : "lab"));
+        return;
+      }
+      const box = bodyRef.current;
+      if (box && ["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End"].includes(e.key)) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.key === "ArrowDown") box.scrollBy({ top: 64 });
+        else if (e.key === "ArrowUp") box.scrollBy({ top: -64 });
+        else if (e.key === "PageDown") box.scrollBy({ top: Math.max(160, box.clientHeight - 40) });
+        else if (e.key === "PageUp") box.scrollBy({ top: -Math.max(160, box.clientHeight - 40) });
+        else if (e.key === "Home") box.scrollTo({ top: 0 });
+        else if (e.key === "End") box.scrollTo({ top: box.scrollHeight });
       }
     };
     /* capture: закрыть до App.toggle, чтобы F1 не открыл снова */
@@ -256,7 +292,7 @@ export default function HelpDrawer({ tab, open, onClose, onFullHelp }: Props) {
             </button>
           </div>
         ) : null}
-        <div className="help-modal-body">
+        <div className="help-modal-body" ref={bodyRef}>
           {page.body.split("\n").map((line, i) =>
             line.trim() === "" ? <br key={i} /> : <p key={i}>{line}</p>,
           )}
