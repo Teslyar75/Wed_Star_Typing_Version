@@ -78,6 +78,8 @@ Actions: [https://github.com/Teslyar75/Wed_Star_Typing_Version/actions](https://
 
 | Задача | Ветка | Что сделано | Проверки |
 | --- | --- | --- | --- |
+| Чистка после freellmapi | `agent/orion/web-vim-trainer` | удалены три stash-дубля (патчи сохранены в `_backups/freellmapi-stashes-20261207/`); `3b4af07` НЕ влит — в нём `allow_credentials=False` (ломает cookie-сессию пилота) и жёсткий путь `D:\\Star_Typing` в compose; из WIP взят только тест `fetchLanguages`; `.gitignore` получил `*.db.bak*` (бэкапы базы по 27 МБ не попадут в индекс) | фронт **306 passed**, `git check-ignore` подтверждает игнор |
+
 | Словари из десктопа в базу | `agent/orion/web-vim-trainer` | `seed_vocab.py` кладёт DE/ES/FR/IT из десктопных `vocab_*.json` в `content_words`/`content_examples`; `db_vocab.py` — читатель с интерфейсом десктопного `VocabSource`. **72 144 слова, 163 014 предложений**; порядок слияния уровней как у десктопа (`words.update` по slug) | `test_seed_vocab` 2 passed; сверка с десктопом по каждому уровню совпала (DE A1 306 … C2 8993) |
 | Плашки языков | `agent/orion/web-vim-trainer` | `language_badge.py`: уровень по XP (300/800/1500/3000/5000) и 10 сегментов; `/api/languages` отдаёт `level/started/segments/xp`; CSS плашек — тёмная панель, скошенный угол, зелёная рамка, код и нативное имя по углам | бэкенд 4 passed; `LanguagesOverview.test.tsx` 5 passed; фронт 303 passed |
 | Отсеки DE/FR/ES/IT | `agent/orion/web-vim-trainer` | `api_language_lists.py` (списки в прогрессе языка, гость 401, «Избранное» не удаляется) + вкладка `LanguagesListsPage.tsx` с созданием, импортом и экспортом | бэкенд 7 passed; страница 5 passed |
