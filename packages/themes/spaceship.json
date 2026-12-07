@@ -25,7 +25,7 @@
     "purple": "#B76BFF",
     "text": "#D6F4FF",
     "muted": "#6F90AB",
-    "faint": "#2B4762",
+    "faint": "#2d4964",
     "zone_pinky": "#FF4FA3",
     "zone_ring": "#FFD84A",
     "zone_middle": "#4CFF8F",
@@ -122,7 +122,14 @@
     ]
   },
   "radio": {
-    "tags": ["ambient", "chillout", "lofi", "synthwave", "trance", "electronic"],
+    "tags": [
+      "ambient",
+      "chillout",
+      "lofi",
+      "synthwave",
+      "trance",
+      "electronic"
+    ],
     "pinned": [
       "Groove Salad",
       "Deep Space One",
@@ -131,5 +138,8 @@
       "Drone Zone",
       "Lofi"
     ]
+  },
+  "alt_ui": {
+    "profile": "starship"
   }
 }

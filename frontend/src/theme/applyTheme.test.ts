@@ -32,3 +32,66 @@ describe("applyTheme hard reset", () => {
     expect(root.dataset.bgEngine).toBeUndefined();
   });
 });
+
+import bathyscaphe from "../../../packages/themes/bathyscaphe.json";
+import neonCity from "../../../packages/themes/neon_city.json";
+import oldEngland from "../../../packages/themes/old_england.json";
+import scriptorium from "../../../packages/themes/scriptorium.json";
+import spaceship from "../../../packages/themes/spaceship.json";
+import steampunk from "../../../packages/themes/steampunk.json";
+import zenGarden from "../../../packages/themes/zen_garden.json";
+import type { SkinTheme } from "./applyTheme";
+
+function luminance(hex: string): number {
+  const h = hex.replace("#", "");
+  const n = parseInt(h, 16);
+  const lin = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+}
+
+function contrast(a: string, b: string): number {
+  const la = luminance(a);
+  const lb = luminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+describe("all 7 skins contrast & tone", () => {
+  const SKINS = [
+    bathyscaphe,
+    neonCity,
+    oldEngland,
+    scriptorium,
+    spaceship,
+    steampunk,
+    zenGarden,
+  ] as unknown as SkinTheme[];
+
+  it("sets light tone for scriptorium/zen_garden and dark for others, passes cyan_deep/alt_ui", () => {
+    const root = document.documentElement;
+    applyTheme(scriptorium as unknown as SkinTheme);
+    expect(root.dataset.skinTone).toBe("light");
+    expect(root.style.colorScheme).toBe("light");
+
+    applyTheme(zenGarden as unknown as SkinTheme);
+    expect(root.dataset.skinTone).toBe("light");
+
+    applyTheme(spaceship as unknown as SkinTheme);
+    expect(root.dataset.skinTone).toBe("dark");
+    expect(root.dataset.altProfile).toBe("starship");
+    expect(root.style.getPropertyValue("--st-cyan-deep")).toBe("#06303B");
+
+    clearSkinArtifacts(root);
+    expect(root.dataset.skinTone).toBeUndefined();
+    expect(root.dataset.altProfile).toBeUndefined();
+  });
+
+  it("every skin has WCAG AA (>= 4.5) contrast for text on bg and panel", () => {
+    for (const s of SKINS) {
+      expect(contrast(s.colors.text, s.colors.bg), `${s.id} text/bg`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(s.colors.text, s.colors.panel), `${s.id} text/panel`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});

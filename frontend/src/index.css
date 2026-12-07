@@ -2244,10 +2244,10 @@ html[data-cursor-blink="fast"] .cursor.sight-crosshair {
   cursor: pointer;
 }
 
- * Р СћР В°Р В±Р В»Р С‘РЎвЂ Р В° Р РЃРЎС“Р В»РЎРЉРЎвЂљР Вµ / Р вЂњР С•РЎР‚Р В±Р С•Р Р†Р В° РІР‚вЂќ Р С—Р В°РЎР‚Р С‘РЎвЂљР ВµРЎвЂљ stamina/speedread/exercises.py SchulteEx
- * Р вЂ”Р Р…Р В°РЎвЂЎР ВµР Р…Р С‘РЎРЏ = desktop px(N) Р С—РЎР‚Р С‘ S=1, UI=1.
- * left/right width=250; Р СњР С’Р в„ўР вЂќР В h=190; Р СћР С’Р в„ўР СљР вЂўР В  h=130; body padx=14; board padx=12;
- * grid size = min(w,h)-30; cell inset 2; fs = cell*0.36; dot r=5.
+/* Таблица Шульте / Горбова — паритет stamina/speedread/exercises.py SchulteEx
+ * Значения = desktop px(N) при S=1, UI=1.
+ * left/right width=250; НАЙТИ h=190; ТАЙМЕР h=130; body padx=14; board padx=12;
+ * grid size = min(w,h)-30; cell inset 2; fs = cell*0.36; dot r=5. */
 
 .ex-shell {
   display: flex;
@@ -5295,12 +5295,10 @@ html {
   }
 }
 
-.btn.danger ,
-}
-
+.btn.danger,
 .hud-btn.danger {
-  --st-frame-glow: #c94c4c;
-  color: color-mix(in srgb, #ff8a8a 80%, var(--st-text));
+  --st-frame-glow: var(--st-error, #c94c4c);
+  color: color-mix(in srgb, var(--st-error, #ff8a8a) 80%, var(--st-text));
 }
 
 @media (max-width: 1100px) {
@@ -7729,7 +7727,7 @@ html {
   margin-bottom: 0;
 }
 /* как .nav-tab верхнего ряда: тот же кегль, padding, uppercase */
-.en-nav .btn , uppercase */
+.en-nav .btn,
 .en-nav .hud-btn {
   font: inherit;
   font-size: 0.68rem;
