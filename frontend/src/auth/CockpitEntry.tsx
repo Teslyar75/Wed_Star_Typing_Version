@@ -18,7 +18,7 @@ import { te } from "./entryI18n";
 import { entryHelp, type EntryView } from "./entryHelp";
 import { generatePinCode, PIN_MAX, sanitizePinInput, validatePinError } from "./pinCode";
 import "./entry.css";
-import { storeVariantFor, variantFor, type UiVariant } from "../shell/uiVariant";
+import { experiencedLabel, storeVariantFor, variantFor, type UiVariant } from "../shell/uiVariant";
 
 export type RosterCard = {
   id: number;
@@ -1233,7 +1233,7 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
                   </div>
                   <div className="ce-varrow" role="radiogroup" aria-label={t("alt_variant")} data-testid="ce-variant">
                     <span className="ce-lab">{t("alt_variant")}</span>
-                    {(["classic", "alt"] as UiVariant[]).map((v) => (
+                    {(["classic", "alt", "experienced"] as UiVariant[]).map((v) => (
                       <button
                         key={v}
                         type="button"
@@ -1246,7 +1246,7 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
                           setVarTick((n) => n + 1);
                         }}
                       >
-                        {t(v === "alt" ? "alt_variant_alt" : "alt_variant_classic")}
+                        {v === "experienced" ? experiencedLabel(getLang()) : t(v === "alt" ? "alt_variant_alt" : "alt_variant_classic")}
                       </button>
                     ))}
                   </div>

@@ -3,11 +3,11 @@
  *  Общий ключ меняет только явный выбор гостя (без пилота), а не последний вошедший пилот. */
 import { create } from "zustand";
 
-export type UiVariant = "classic" | "alt";
+export type UiVariant = "classic" | "alt" | "experienced";
 const KEY = "st_ui_variant";
 
 export function readVariant(raw: string | null | undefined): UiVariant {
-  return raw === "alt" ? "alt" : "classic";
+  return raw === "alt" ? "alt" : raw === "experienced" ? "experienced" : "classic";
 }
 
 export function variantKey(callsign?: string | null): string {
@@ -73,3 +73,14 @@ export const useUiVariant = create<S>((set, getS) => {
     },
   };
 });
+
+const EXP_LABELS: Record<string, string> = {
+  ru: "Опытный пилот",
+  uk: "Досвідчений пілот",
+  en: "Experienced pilot",
+  de: "Erfahrener Pilot",
+};
+
+export function experiencedLabel(lang: string): string {
+  return EXP_LABELS[lang] ?? EXP_LABELS.en!;
+}
