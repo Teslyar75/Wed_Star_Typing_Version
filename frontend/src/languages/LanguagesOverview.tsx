@@ -1,8 +1,16 @@
 /** Обзор ИНОСТРАННЫХ ЯЗЫКОВ — сетка карточек DE/FR/ES/IT. */
 import { useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
-import type { LanguagePlugin, LanguageProfile, LanguageProgress, LangCode, LangPage, LanguageOverviewCourse } from "./types";
-import { fetchLanguageWordOfDay, fetchLanguageOverview } from "./api";
+import type {
+  LangCode,
+  LangPage,
+  LanguageCefrLevelsResponse,
+  LanguageOverviewCourse,
+  LanguagePlugin,
+  LanguageProfile,
+  LanguageProgress,
+} from "./types";
+import { fetchLanguageWordOfDay, fetchLanguageOverview, fetchLanguageCefrLevels } from "./api";
 import { todayRing, ringColorVar, streakText, quickMissionLabel } from "./overviewToday";
 
 type Props =
@@ -116,6 +124,23 @@ export default function LanguagesOverview(props: Props) {
   const { plugin, progress, settings, onStartLesson, onQuickMission, onOpenSet, onScanWord, onBack } = props;
   const { xp, goal, pct, sub } = todayRing(progress);
   const [course, setCourse] = useState<LanguageOverviewCourse | null>(null);
+  /** CEFR-секторы A1–C2: как на десктопе, с числами «знаю N / M». */
+  const [cefr, setCefr] = useState<LanguageCefrLevelsResponse["levels"]>([]);
+
+  // Уровни CEFR: секторы A1–C2 с числом слов и отметкой «знаю».
+  useEffect(() => {
+    let cancelled = false;
+    fetchLanguageCefrLevels(plugin.code)
+      .then((res) => {
+        if (!cancelled) setCefr(res.levels ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setCefr([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [plugin.code]);
 
   // Загрузка обзора курса (due, new_available, streak, best_streak, session_len)
   useEffect(() => {
@@ -274,36 +299,40 @@ export default function LanguagesOverview(props: Props) {
         <section className="lang-sectors-wrap">
           <h3 className="lang-sec-title">{t("sectors_sets")}</h3>
           <div className="lang-sectors">
-            {plugin.sections.includes("frequency") && plugin.freq_sets?.map((s: any) => (
-              <button
-                key={s.id}
-                type="button"
-                className={`lang-sector tone-${s.known >= s.total ? "done" : s.known > 0 ? "ready" : "idle"}`}
-                onClick={() => onOpenSet(s.id)}
-              >
-                <div className="lang-sector-top">
-                  <span className="lang-sector-code">{s.short_code || s.id.toUpperCase()}</span>
-                  <span className="lang-sector-sub">{s.name_target}</span>
-                </div>
-                <div className="lang-sector-name">{s.name_en || s.name_target}</div>
-                <div className="lang-sector-meta muted">
-                  {s.total > 0 ? `${t("know").replace("{0}", String(s.known)).replace("{1}", String(s.total))}` : t("set_thematic")}
-                </div>
-              </button>
-            ))}
-            {plugin.sections.includes("cefr") && (
-              <button
-                type="button"
-                className="lang-sector tone-ready"
-                onClick={() => onOpenSet("cefr")}
-              >
-                <div className="lang-sector-top">
-                  <span className="lang-sector-code">CEFR</span>
-                  <span className="lang-sector-sub">{t("cefr_levels")}</span>
-                </div>
-                <div className="lang-sector-name">{t("cefr_title")}</div>
-                <div className="lang-sector-meta muted">{t("cefr_preparing")}</div>
-              </button>
+            {/* Секторы — уровни CEFR A1–C2, как на десктопе: код, число слов и «знаю N / M». */}
+            {cefr.map((level) => {
+              const tone = level.total > 0 && level.known >= level.total
+                ? "done"
+                : level.known > 0
+                  ? "ready"
+                  : "idle";
+              const filled = level.total > 0
+                ? Math.max(level.known > 0 ? 1 : 0, Math.round((level.known / level.total) * 10))
+                : 0;
+              return (
+                <button
+                  key={level.id}
+                  type="button"
+                  className={`lang-sector tone-${tone}`}
+                  data-cefr={level.id}
+                  onClick={() => onOpenSet("cefr")}
+                >
+                  <div className="lang-sector-top">
+                    <span className="lang-sector-code">{level.id}</span>
+                    <span className="lang-sector-sub">{level.total}</span>
+                  </div>
+                  <div className="lang-sector-name">{level.title || level.id}</div>
+                  <div className="lang-sector-meta muted">{t("en_know").replace("{0}", String(level.known)).replace("{1}", String(level.total))}</div>
+                  <div className="lang-sector-bars" aria-hidden>
+                    {Array.from({ length: 10 }, (_, i) => (
+                      <span key={i} className={`lang-sector-bar${i < filled ? " on" : ""}`} />
+                    ))}
+                  </div>
+                </button>
+              );
+            })}
+            {!cefr.length && (
+              <p className="muted lang-sector-loading">{t("cefr_preparing")}</p>
             )}
           </div>
         </section>
