@@ -2898,6 +2898,99 @@ def verbs_list(
     return {"total": len(packs.all_verbs()), "items": items}
 
 
+class VerbScore(Base):
+    __tablename__ = "verb_scores"
+    __table_args__ = (
+        UniqueConstraint("pilot_id", "score_key", name="uq_verb_score_pilot_key"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    pilot_id: Mapped[int] = mapped_column(Integer, index=True)
+    score_key: Mapped[str] = mapped_column(String(128), index=True)
+    best_score: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class VerbScoreIn(BaseModel):
+    lemma: str
+    tense: str
+    score: int = Field(ge=0, le=100)
+
+
+@router.get("/verbs/scores")
+def verbs_scores(
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Сохранённые лучшие баллы по глаголам и временам (<lemma>:<tense>)."""
+    pid = pilot.id if pilot else 0
+    rows = db.query(VerbScore).filter_by(pilot_id=pid).all()
+    return {"scores": {r.score_key: int(r.best_score or 0) for r in rows}}
+
+
+@router.post("/verbs/score")
+def verbs_save_score(
+    body: VerbScoreIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Сохранить результат произношения глагола в конкретном времени."""
+    lemma = body.lemma.strip().lower()
+    tense = body.tense.strip().lower()
+    if not lemma or not tense:
+        raise HTTPException(400, "lemma and tense required")
+    pid = pilot.id if pilot else 0
+    key = f"{lemma}:{tense}"
+    row = db.query(VerbScore).filter_by(pilot_id=pid, score_key=key).first()
+    sc = max(0, min(100, int(body.score)))
+    if row is None:
+        row = VerbScore(pilot_id=pid, score_key=key, best_score=sc)
+        db.add(row)
+    else:
+        row.best_score = max(int(row.best_score or 0), sc)
+        row.updated_at = datetime.utcnow()
+    passed = sc >= 80
+    if passed and pid:
+        course.mark_worked(db, pid, "en", "verb", course.verb_key(lemma))
+    db.commit()
+    return {"score_key": key, "best_score": int(row.best_score), "passed": passed}
+
+
+@router.get("/verbs/{lemma}/conjugation")
+def verb_conjugation(lemma: str) -> dict:
+    """Таблица спряжения глагола: 12 времён × 5 лиц × 3 формы (question/affirmative/negative)."""
+    from app import english_conjugation as cj
+
+    clean = lemma.strip().lower()
+    if not clean:
+        raise HTTPException(400, "lemma required")
+    v = packs.find_verb(clean)
+    summary = packs.summarize_verb(v) if v is not None else {
+        "lemma": clean,
+        "ru": "",
+        "v2": "",
+        "v3": "",
+        "s": "",
+        "ing": "",
+        "ipa": "",
+        "cefr": "",
+    }
+    v2 = (summary.get("v2") or "").strip() or None
+    v3 = (summary.get("v3") or "").strip() or None
+    f = cj.forms(clean, v2, v3)
+    return {
+        "verb": summary,
+        "forms": f,
+        "irregular": sorted(cj.irregular_tokens(clean, v2, v3)),
+        "tenses": [{"key": k, "en": en, "ru": ru} for k, en, ru in cj.TENSES],
+        "persons": [{"key": k, "pronoun": pr, "label": lab} for k, pr, lab in cj.PERSONS],
+        "tables": {
+            mode: cj.table(clean, mode=mode, v2=v2, v3=v3)
+            for mode in ("question", "affirmative", "negative")
+        },
+    }
+
+
 @router.get("/verbs/{lemma}")
 def verb_detail(lemma: str) -> dict:
     v = packs.find_verb(lemma)

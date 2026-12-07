@@ -10019,3 +10019,37 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
 .en-book-fb.tone-red { border-left-color: var(--st-err); }
 .en-book-done { padding: 1.5rem; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.75rem; }
 .en-book-keys { font-size: 0.8rem; margin: 0; }
+
+/* ГЛАГОЛЫ: Справочник (F2) и Портал 12 времён (O) */
+.en-verbs-tense.ok { border-color: var(--st-ok); }
+.en-verb-irr { background: transparent; color: var(--st-accent); font-weight: 700; }
+.en-verb-ref { padding: 0.75rem; display: flex; flex-direction: column; gap: 0.55rem; min-height: 0; flex: 1; }
+.en-verb-ref-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; align-items: center; }
+.en-verb-ref-tenses { display: flex; flex-wrap: wrap; gap: 0.28rem; }
+.en-verb-ref-body { display: flex; flex-direction: column; gap: 0.4rem; }
+.en-verb-ref-tense-title { font-size: 0.95rem; }
+.en-verb-ref-rows { display: flex; flex-direction: column; gap: 0.25rem; }
+.en-verb-ref-row { display: grid; grid-template-columns: 8.5rem 1fr; gap: 0.6rem; text-align: left; padding: 0.42rem 0.6rem; border: 1px solid var(--st-line); background: transparent; color: inherit; cursor: pointer; font: inherit; }
+.en-verb-ref-row.on { border-color: var(--st-cyan); background: color-mix(in srgb, var(--st-cyan) 10%, transparent); }
+.en-verb-ref-phrase { font-weight: 600; }
+.en-verb-ref-check { border-top: 1px solid var(--st-line); padding-top: 0.45rem; }
+
+.en-verb-portal-backdrop { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--st-bg) 96%, #000); display: flex; padding: 0.65rem; }
+.en-verb-portal { flex: 1; display: flex; flex-direction: column; gap: 0.5rem; min-height: 0; border: 1px solid var(--st-line); background: var(--st-panel); padding: 0.65rem; }
+.en-verb-portal-head { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.en-verb-portal-grid { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; align-content: start; }
+@media (max-width: 1200px) { .en-verb-portal-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 860px) { .en-verb-portal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.en-verb-portal-tile { border: 1px solid var(--st-line); padding: 0.35rem 0.45rem; background: color-mix(in srgb, var(--st-panel) 85%, #000); display: flex; flex-direction: column; gap: 0.25rem; }
+.en-verb-portal-tile.on { border-color: var(--st-cyan); }
+.en-verb-portal-tile.ok { border-color: var(--st-ok); }
+.en-verb-portal-tile-head { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: baseline; font-size: 0.78rem; }
+.en-verb-score { margin-left: auto; font-size: 0.72rem; color: var(--st-muted); }
+.en-verb-score.ok { color: var(--st-ok); font-weight: 700; }
+.en-verb-portal-table { width: 100%; border-collapse: collapse; font-size: 0.74rem; }
+.en-verb-portal-table th { text-align: left; font-size: 0.65rem; color: var(--st-muted); padding: 1px 2px; border-bottom: 1px solid var(--st-line); }
+.en-verb-portal-table td { padding: 1px 2px; vertical-align: top; }
+.en-verb-portal-cell { width: 100%; text-align: left; background: transparent; border: 1px solid transparent; color: inherit; cursor: pointer; font: inherit; padding: 1px 2px; }
+.en-verb-portal-cell.on { border-color: var(--st-cyan); background: color-mix(in srgb, var(--st-cyan) 14%, transparent); }
+.en-verb-portal-foot { border-top: 1px solid var(--st-line); padding-top: 0.45rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.6rem; }
+.en-verb-portal-active { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
