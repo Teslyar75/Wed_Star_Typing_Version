@@ -9674,8 +9674,27 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
    вверху, нативное имя справа, название, уровень строкой, 10 сегментов внизу. */
 .lang-overview-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  /* Как у английского отсека (.en-overview-grid): две колонки и полная высота.
+     Без этого у DE/ES/FR/IT контент сжимался в маленькое окно сверху. */
+  grid-template-columns: minmax(0, 1.7fr) minmax(280px, 0.95fr);
   gap: 10px;
+  align-items: stretch;
+  min-height: calc(100vh - 9rem);
+}
+
+.lang-left-col,
+.lang-right-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lang-right-col { min-height: 100%; align-self: stretch; }
+
+/* Узкое окно: колонки друг под другом, но высота сохраняется. */
+@media (max-width: 1100px) {
+  .lang-overview-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 .lang-sectors-wrap { min-width: 0; }
@@ -9897,7 +9916,23 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
 .lang-sector-loading { grid-column: 1 / -1; margin: 0; }
 
 /* Панель слов набора: список карточек и листание. */
-.lang-sets { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+/* Страницы языка занимают высоту окна, как английский отсек: иначе окно
+   «сжимается» сверху и остаётся пустое место снизу. */
+.lang-sets,
+.lang-practice,
+.lang-reading,
+.lang-review,
+.lang-warehouse,
+.lang-lists,
+.lang-log,
+.lang-settings,
+.lang-grammar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: calc(100vh - 9rem);
+  min-width: 0;
+}
 .lang-sets-grid,
 .lang-cefr-grid {
   display: grid;
