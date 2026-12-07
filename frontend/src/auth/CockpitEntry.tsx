@@ -553,9 +553,29 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
       deskRef.current?.focus();
       return;
     }
+    // Пилот входит СВОИМ десктопным профилем: позывной и PIN проверяет сервер
+    // по данным десктопа, веб-пилот создаётся под тем же позывным.
     if (!mePilot) {
-      say(te("imp_desk_login"), "err");
-      return;
+      setBusy(true);
+      say(te("imp_busy"), "info");
+      const login = await readJson(
+        await fetch("/api/pilots/login-desktop", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ callsign: call, pin: deskPin }),
+        }),
+      );
+      setBusy(false);
+      if (!login.ok) {
+        const code = login.body?.detail?.code;
+        if (code === "not_found") say(te("imp_desk_not_found"), "err");
+        else if (code === "desktop_data_unavailable") say(te("imp_desk_unavailable"), "err");
+        else say(errText(login.body?.detail) || te("err_generic", login.status), "err");
+        return;
+      }
+      await refresh();
+      setMeId(login.body?.id ?? null);
     }
     setBusy(true);
     say(te("imp_busy"), "info");
@@ -1398,11 +1418,9 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
                   <div className="ce-drop-ico">⇪</div>
                   <h3>{te("imp_desk_title")}</h3>
                   <p className="ce-muted">{te("imp_desk_about")}</p>
-                  {mePilot ? (
-                    <p className="ce-muted sm">{te("imp_desk_as", mePilot.callsign)}</p>
-                  ) : (
-                    <p className="ce-warn">{te("imp_desk_login")}</p>
-                  )}
+                  <p className="ce-muted sm">
+                    {mePilot ? te("imp_desk_as", mePilot.callsign) : te("imp_desk_login")}
+                  </p>
                   <div className="ce-desk-fields">
                     <label className="ce-field">
                       <span>{te("imp_desk_callsign")}</span>
@@ -1454,7 +1472,7 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
                     </div>
                   ) : null}
                   <div className="ce-actions center">
-                    <button type="submit" className="ce-btn primary" disabled={busy || !mePilot}>
+                    <button type="submit" className="ce-btn primary" disabled={busy}>
                       ⇪ {te("imp_desk_go")} <kbd>Enter</kbd>
                     </button>
                     <button type="button" className="ce-btn ghost" onClick={() => setShowFiles((v) => !v)}>

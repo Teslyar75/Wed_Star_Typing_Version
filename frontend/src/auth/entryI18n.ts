@@ -76,7 +76,7 @@ const RU: Dict = {
   imp_desk_about:
     "Укажите позывной, под которым вы летали в другой версии, и код доступа. Данные читаются только для чтения — ничего не меняется на десктопе.",
   imp_desk_as: "Текущий пилот веба: {0} — прогресс перенесётся в него.",
-  imp_desk_login: "Сначала войдите в своего веб-пилота (или создайте его), затем переносите.",
+    imp_desk_login: "Войдите своим профилем: позывной и PIN из десктопа. Нет профиля на десктопе — создайте новый на вебе.",
   imp_desk_callsign: "Позывной в другой версии",
   imp_desk_callsign_ph: "как в десктопе",
   imp_desk_pin: "PIN / код доступа",
@@ -151,6 +151,8 @@ const RU: Dict = {
   keys_import: "Позывной и код · Enter перенести · F другой способ · Esc назад · F1 справка",
   keys_help: "↑↓ прокрутка · Esc закрыть",
   guest_note: "Гость: прогресс хранится только в этой сессии",
+  imp_desk_not_found: "Профиль с таким позывным не найден на десктопе",
+  imp_desk_unavailable: "Каталог десктопа недоступен — войдите своим веб-профилем",
 };
 
 const UK: Dict = {
@@ -225,7 +227,7 @@ const UK: Dict = {
   imp_desk_about:
     "Вкажіть позивний, під яким ви літали в іншій версії, і код доступу. Дані читаються лише для читання — на десктопі нічого не змінюється.",
   imp_desk_as: "Поточний пілот веба: {0} — прогрес перенесеться в нього.",
-  imp_desk_login: "Спершу увійдіть у свого веб-пілота (або створіть його), потім переносьте.",
+    imp_desk_login: "Увійдіть своїм профілем: позивний і PIN з десктопа. Немає профілю на десктопі — створіть новий у вебі.",
   imp_desk_callsign: "Позивний в іншій версії",
   imp_desk_callsign_ph: "як у десктопі",
   imp_desk_pin: "PIN / код доступу",
@@ -300,6 +302,8 @@ const UK: Dict = {
   keys_import: "Позивний і код · Enter перенести · F інший спосіб · Esc назад · F1 довідка",
   keys_help: "↑↓ прокрутка · Esc закрити",
   guest_note: "Гість: прогрес зберігається лише в цій сесії",
+  imp_desk_not_found: "Профіль з таким позивним не знайдено на десктопі",
+  imp_desk_unavailable: "Каталог десктопа недоступний — увійдіть своїм веб-профілем",
 };
 
 const EN: Dict = {
@@ -374,7 +378,7 @@ const EN: Dict = {
   imp_desk_about:
     "Enter the callsign you used in the other version and its access code. Data is read only — nothing on the desktop is changed.",
   imp_desk_as: "Current web pilot: {0} — progress will be merged into it.",
-  imp_desk_login: "Enter your web pilot first (or create one), then bring the profile.",
+    imp_desk_login: "Sign in with your own profile: callsign and PIN from desktop. No desktop profile — create a new one on the web.",
   imp_desk_callsign: "Callsign in the other version",
   imp_desk_callsign_ph: "as on desktop",
   imp_desk_pin: "PIN / access code",
@@ -449,6 +453,8 @@ const EN: Dict = {
   keys_import: "Callsign & code · Enter bring · F other way · Esc back · F1 help",
   keys_help: "↑↓ scroll · Esc close",
   guest_note: "Guest: progress lives only in this session",
+  imp_desk_not_found: "No desktop profile with this callsign",
+  imp_desk_unavailable: "Desktop data is unavailable — sign in with your web profile",
 };
 
 const DE: Dict = {
@@ -522,7 +528,7 @@ const DE: Dict = {
   imp_desk_about:
     "Rufzeichen aus der anderen Version und den Zugangscode eingeben. Die Daten werden nur gelesen — am Desktop ändert sich nichts.",
   imp_desk_as: "Aktueller Web-Pilot: {0} — der Fortschritt wird dort zusammengeführt.",
-  imp_desk_login: "Zuerst als eigener Web-Pilot einsteigen (oder einen anlegen), dann übernehmen.",
+    imp_desk_login: "Mit eigenem Profil anmelden: Rufzeichen und PIN vom Desktop. Kein Desktop-Profil — legen Sie eines im Web an.",
   imp_desk_callsign: "Rufzeichen in der anderen Version",
   imp_desk_callsign_ph: "wie am Desktop",
   imp_desk_pin: "PIN / Zugangscode",
@@ -597,6 +603,8 @@ const DE: Dict = {
   keys_import: "Rufzeichen & Code · Enter übernehmen · F anderer Weg · Esc zurück · F1 Hilfe",
   keys_help: "↑↓ blättern · Esc schließen",
   guest_note: "Gast: Fortschritt nur in dieser Sitzung",
+  imp_desk_not_found: "Kein Desktop-Profil mit diesem Rufzeichen",
+  imp_desk_unavailable: "Desktop-Daten nicht verfügbar — mit dem Web-Profil anmelden",
 };
 
 const DICTS: Record<string, Dict> = { ru: RU, uk: UK, en: EN, de: DE };

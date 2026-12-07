@@ -223,6 +223,60 @@ def register(body: RegisterIn, response: Response, db: Session = Depends(get_db)
     return {**PilotOut.model_validate(p).model_dump(), "token": token}
 
 
+class DesktopLoginIn(BaseModel):
+    """Вход по профилю десктопа: позывной + PIN из другой версии."""
+
+    callsign: str = Field(min_length=1, max_length=64)
+    pin: str = Field(default="", max_length=64)
+
+
+@router.post("/login-desktop", response_model=AuthOut)
+def login_desktop(body: DesktopLoginIn, response: Response, db: Session = Depends(get_db)) -> dict:
+    """Войти своим десктопным профилем: PIN проверяется по данным десктопа.
+
+    Пилот входит **исключительно под своим профилем**: позывной и PIN берутся из
+    десктопной базы. Если веб-пилота с таким позывным ещё нет — он создаётся,
+    чтобы прогресс было куда переносить. Чужой позывной без его PIN не подойдёт.
+    """
+    from app.desktop_source import DesktopError, load_desktop_package, verify_desktop_pin
+
+    cs = body.callsign.strip()
+    key = f"desktop:{cs}"
+    wait = _pin_locked(key)
+    if wait > 0:
+        raise HTTPException(429, {"code": "pin_locked", "retry_after": int(wait) + 1})
+    try:
+        pkg = load_desktop_package(cs)
+    except DesktopError as exc:
+        raise HTTPException(exc.status, {"code": exc.code}) from exc
+    except Exception as exc:  # noqa: BLE001 — нет каталога десктопа и т.п.
+        raise HTTPException(503, {"code": "desktop_data_unavailable"}) from exc
+    if not verify_desktop_pin(pkg, body.pin):
+        n, wait2 = _pin_fail(key)
+        raise HTTPException(401, {"code": "bad_pin", "fails": n, "retry_after": int(wait2)})
+    _pin_ok(key)
+
+    p = db.query(Pilot).filter(Pilot.callsign == cs).first()
+    if p is None:
+        # Веб-профиля ещё нет: создаём его под тем же позывным, PIN — десктопный.
+        err = validate_callsign(cs)
+        if err:
+            raise HTTPException(400, err)
+        p = Pilot(
+            callsign=cs,
+            display_name=cs,
+            pin_hash=hash_pin(body.pin) if body.pin else "",
+            skin="spaceship",
+            accent=ACCENTS[db.query(Pilot).count() % len(ACCENTS)],
+        )
+        db.add(p)
+        db.commit()
+        db.refresh(p)
+    token = make_token(p.id)
+    _set_cookie(response, token)
+    return {**PilotOut.model_validate(p).model_dump(), "token": token}
+
+
 @router.post("/login", response_model=AuthOut)
 def login(body: LoginIn, response: Response, db: Session = Depends(get_db)) -> dict:
     wait = _pin_locked(body.callsign)
