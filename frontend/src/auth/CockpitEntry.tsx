@@ -591,7 +591,7 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
     if (!res.ok) {
       if (res.body?.detail?.code === "callsign_mismatch" && !confirm) {
         setDeskConfirm(true);
-        say(te("imp_desk_confirm", mePilot.callsign), "info");
+        say(te("imp_desk_confirm", mePilot?.callsign || call), "info");
         window.setTimeout(() => deskConfirmRef.current?.focus(), 0);
         return;
       }
