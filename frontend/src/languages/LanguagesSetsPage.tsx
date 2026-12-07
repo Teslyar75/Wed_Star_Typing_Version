@@ -34,6 +34,9 @@ export default function LanguagesSetsPage({ lang, profile, onOpenScanner }: Prop
   const [cefrPages, setCefrPages] = useState(0);
 
   const PAGE_SIZE = 24;
+  /** Десктоп делит уровень на блоки по 50 слов: `PORTION` в words_page.py. */
+  const PORTION = 50;
+  const [block, setBlock] = useState(0);
 
   // Загрузка списка наборов
   useEffect(() => {
@@ -206,9 +209,37 @@ export default function LanguagesSetsPage({ lang, profile, onOpenScanner }: Prop
       {(selectedSet || cefrLevel) && (
         <div className="lang-words-panel">
           <div className="lang-words-header">
+            {cefrLevel && cefrTotal > PORTION && (
+              <div className="lang-blocks" data-testid="lang-blocks">
+                {Array.from({ length: Math.ceil(cefrTotal / PORTION) }, (_, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    className={`hud-btn lang-block${i === block ? " amber" : ""}`}
+                    onClick={() => {
+                      setBlock(i);
+                      // API принимает номер страницы: блок 50 слов = 50 / PAGE_SIZE страниц.
+                      loadCefrWords(cefrLevel, search, Math.floor((i * PORTION) / PAGE_SIZE));
+                    }}
+                  >
+                    {i + 1}
+                  </button>
+                ))}
+              </div>
+            )}
             <h3>
               {selectedSet ? selectedSet.title : `${t("cefr_level")} ${cefrLevel}`}
-              <span className="muted"> — {selectedSet ? `${selectedSet.known}/{selectedSet.total}` : `${cefrTotal} ${t("words")}`}</span>
+              <span className="muted">
+                {" — "}
+                {selectedSet
+                  ? `${selectedSet.known}/${selectedSet.total}`
+                  : cefrTotal > PORTION
+                    ? t("lang_block_of")
+                        .replace("{0}", String(block + 1))
+                        .replace("{1}", String(Math.ceil(cefrTotal / PORTION)))
+                        .replace("{2}", String(cefrTotal))
+                    : `${cefrTotal} ${t("words")}`}
+              </span>
             </h3>
             <div className="lang-words-search">
               <input

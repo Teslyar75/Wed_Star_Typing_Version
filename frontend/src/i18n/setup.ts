@@ -4,6 +4,9 @@ import { initReactI18next } from "react-i18next";
 /** UI-ключи + stamina JSON (ключ = русская фраза). */
 const UI: Record<string, Record<string, string>> = {
   ru: {
+    cefr_levels: "УРОВНИ · CEFR",
+    frequency_sets: "ЧАСТОТНЫЕ НАБОРЫ",
+    lang_block_of: "блок {0} из {1} · слов {2}",
     en_gram_screen: "⛶ ЭКРАН",
     en_gram_screen_exit: "✕ ФОКУС  Esc",
     en_gram_screen_hint: "Только урок на весь экран (Esc — выход)",
@@ -1386,6 +1389,9 @@ const UI: Record<string, Record<string, string>> = {
     vocab_loading: "Загрузка словаря…",
 },
   en: {
+    cefr_levels: "CEFR LEVELS",
+    frequency_sets: "FREQUENCY SETS",
+    lang_block_of: "block {0} of {1} · {2} words",
     en_gram_screen: "⛶ SCREEN",
     en_gram_screen_exit: "✕ FOCUS  Esc",
     en_gram_screen_hint: "Lesson only, full screen (Esc to exit)",
@@ -2776,6 +2782,9 @@ const UI: Record<string, Record<string, string>> = {
     grammar: "Grammar",
   },
   uk: {
+    cefr_levels: "РІВНІ · CEFR",
+    frequency_sets: "ЧАСТОТНІ НАБОРИ",
+    lang_block_of: "блок {0} з {1} · слів {2}",
     en_gram_screen: "⛶ ЕКРАН",
     en_gram_screen_exit: "✕ ФОКУС  Esc",
     en_gram_screen_hint: "Лише урок на весь екран (Esc — вихід)",
@@ -4157,6 +4166,9 @@ const UI: Record<string, Record<string, string>> = {
     grammar: "ГРАМАТИКА",
   },
   de: {
+    cefr_levels: "CEFR-STUFEN",
+    frequency_sets: "HÄUFIGKEITSSÄTZE",
+    lang_block_of: "Block {0} von {1} · {2} Wörter",
     en_gram_screen: "⛶ BILDSCHIRM",
     en_gram_screen_exit: "✕ FOKUS  Esc",
     en_gram_screen_hint: "Nur die Lektion im Vollbild (Esc zum Verlassen)",
@@ -5538,6 +5550,9 @@ const UI: Record<string, Record<string, string>> = {
     grammar: "GRAMMATIK",
   },
   es: {
+    cefr_levels: "NIVELES CEFR",
+    frequency_sets: "CONJUNTOS DE FRECUENCIA",
+    lang_block_of: "bloque {0} de {1} · {2} palabras",
     en_gram_screen: "⛶ PANTALLA",
     en_gram_screen_exit: "✕ FOCO  Esc",
     en_gram_screen_hint: "Solo la lección a pantalla completa (Esc para salir)",
@@ -5703,6 +5718,9 @@ const UI: Record<string, Record<string, string>> = {
     grammar: "GRAMÁTICA",
   },
   fr: {
+    cefr_levels: "NIVEAUX CECR",
+    frequency_sets: "ENSEMBLES DE FRÉQUENCE",
+    lang_block_of: "bloc {0} sur {1} · {2} mots",
     en_gram_screen: "⛶ ÉCRAN",
     en_gram_screen_exit: "✕ FOCUS  Esc",
     en_gram_screen_hint: "Leçon seule en plein écran (Esc pour sortir)",
@@ -5868,6 +5886,9 @@ const UI: Record<string, Record<string, string>> = {
     grammar: "GRAMMAIRE",
   },
   it: {
+    cefr_levels: "LIVELLI CEFR",
+    frequency_sets: "SET DI FREQUENZA",
+    lang_block_of: "blocco {0} di {1} · {2} parole",
     en_gram_screen: "⛶ SCHERMO",
     en_gram_screen_exit: "✕ FOCUS  Esc",
     en_gram_screen_hint: "Solo la lezione a schermo intero (Esc per uscire)",

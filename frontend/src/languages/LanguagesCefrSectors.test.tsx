@@ -4,9 +4,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initI18n } from "../i18n/setup";
 import LanguagesOverview from "./LanguagesOverview";
-import type { LanguagePlugin, LanguageProgress } from "./types";
+import type { LanguageProfile, LanguageProgress } from "./types";
 
-const PLUGIN: LanguagePlugin = {
+const PLUGIN = {
   code: "de",
   name: "Немецкий",
   native_name: "Deutsch",
