@@ -104,9 +104,16 @@ goto after_opencode
 echo       WARNING: Orion bridge did not start - port !OPENCODE_PORT! is not listening. See the "Orion OpenCode" window.
 :after_opencode
 echo       Updater on :8766
-start "Star Typing updater" /min py -3 "%~dp0tools\web_updater.py"
+REM Автообновление отключено: оно делает ff-merge origin/master и пересборку,
+
+REM а работа идёт в своей ветке (agent/orion/...). Включается: set WEB_AUTOUPDATE=1
+
+if "%WEB_AUTOUPDATE%"=="1" start "Star Typing updater" /min py -3 "%~dp0tools\web_updater.py"
+REM Проверка обновлений на старте отключена по умолчанию: она делает
+REM ff-merge origin/master и пересборку, затирая рабочую ветку. Включается явно:
+REM   set WEB_AUTOUPDATE=1
 set "GIT_UPDATED=0"
-if /I not "%WEB_NO_AUTOUPDATE%"=="1" (
+if "%WEB_AUTOUPDATE%"=="1" if /I not "%WEB_NO_AUTOUPDATE%"=="1" (
   echo       Checking GitHub for web updates...
   py -3 "%~dp0tools\web_updater.py" --once > "%TEMP%\st-web-upd.txt" 2>&1
   findstr /C:"UPDATED" "%TEMP%\st-web-upd.txt" >nul
@@ -149,9 +156,12 @@ if not errorlevel 1 set "WAITFLAG=--wait --wait-timeout 300"
 set "DO_BUILD=0"
 if /I "%~1"=="/rebuild" set "DO_BUILD=1"
 if /I "%~1"=="--rebuild" set "DO_BUILD=1"
-docker image inspect web_star_typing-frontend >nul 2>&1
+REM Имена образов зависят от имени проекта compose (папки), а не зашиты:
+REM раньше здесь стояли web_star_typing-*, и в другой папке скрипт всегда собирал заново.
+for %%F in ("%~dp0.") do set "PROJ=%%~nxF"
+docker image inspect !PROJ!-frontend >nul 2>&1
 if errorlevel 1 set "DO_BUILD=1"
-docker image inspect web_star_typing-backend >nul 2>&1
+docker image inspect !PROJ!-backend >nul 2>&1
 if errorlevel 1 set "DO_BUILD=1"
 if "!GIT_UPDATED!"=="1" set "DO_BUILD=1"
 
