@@ -78,6 +78,25 @@ export interface ReadingRecordOut {
 
 const BASE = "/api/languages";
 
+/** Английский отсек живёт во фронте. Каталог плагинов (десктоп) в CI и без
+ *  STAMINA_REPO_ROOT пустой — карточка EN всё равно должна быть на сетке. */
+export function withEnglishCard(plugins: LanguagePlugin[], nameTarget = "English"): LanguagePlugin[] {
+  if (plugins.some((p) => p.code === "en")) return plugins;
+  return [
+    {
+      code: "en",
+      name_target: nameTarget,
+      name_native: "English",
+      flag_emoji: "🇬🇧",
+      sections: [],
+      freq_sets: [],
+      cefr_levels: [],
+    },
+    ...plugins,
+  ];
+}
+
+
 interface LanguageBackendRow {
   code: string;
   name: string;

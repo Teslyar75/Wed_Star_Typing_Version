@@ -35,10 +35,21 @@ for (const skin of ["spaceship", "steampunk"]) {
       const report: string[] = [];
       for (const zone of ZONES) {
         await page.locator(`.nav-tab[data-zone="${zone}"]`).click();
-        await page.getByTestId("cmp-overview").click();
         const items = page.locator(".cmp-menu [role=menuitemradio]");
-        await expect(items.first()).toBeVisible({ timeout: 60000 });
-        const ids = await items.evaluateAll((els) => els.map((e) => e.getAttribute("data-screen") || ""));
+        const readIds = async () => {
+          if ((await page.locator(".cmp-menu").count()) === 0) {
+            await page.getByTestId("cmp-overview").click();
+          }
+          await expect(items.first()).toBeVisible({ timeout: 15000 });
+          return items.evaluateAll((els) => els.map((e) => e.getAttribute("data-screen") || ""));
+        };
+        /* Сразу после входа в зону меню — одна заглушка с id зоны, пока панель не опубликует экраны. */
+        let ids = await readIds();
+        const until = Date.now() + 8000;
+        while (ids.length === 1 && ids[0] === zone && Date.now() < until) {
+          await page.waitForTimeout(150);
+          ids = await readIds();
+        }
         expect(ids.length).toBeGreaterThan(0);
         await page.getByTestId("cmp-overview").click();
         await expect(page.locator(".cmp-menu")).toHaveCount(0);

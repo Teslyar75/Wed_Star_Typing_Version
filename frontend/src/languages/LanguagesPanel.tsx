@@ -19,7 +19,7 @@ import LanguagesGrammarPage from "./LanguagesGrammarPage";
 import LanguagesScannerPage from "./LanguagesScannerPage";
 const EnglishPanel = lazy(() => import("../english/EnglishPanel"));
 import type { LangCode, LangPage, LanguagePlugin, LanguageProfile, LanguageProgress } from "./types";
-import { fetchLanguages, fetchLanguageProfile, fetchLanguageProgress } from "./api";
+import { fetchLanguages, fetchLanguageProfile, fetchLanguageProgress, withEnglishCard } from "./api";
 
 /** Ключи словаря: у английского отсека они с префиксом `en_` — берём те же,
  *  чтобы подписи вкладок читались по-русски, а не сырыми ключами. */
@@ -115,7 +115,7 @@ function writeLastScan(word: string) {
 }
 
 export default function LanguagesPanel({ initialLang = null }: Props) {
-  const [plugins, setPlugins] = useState<LanguagePlugin[]>([]);
+  const [plugins, setPlugins] = useState<LanguagePlugin[]>(() => withEnglishCard([], t("english")));
   const [page, setPage] = useState<LangPage>("overview");
   const [currentLang, setCurrentLang] = useState<LangCode | null>(initialLang);
   useEffect(() => {
@@ -158,9 +158,11 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
     let cancelled = false;
     fetchLanguages()
       .then((data) => {
-        if (!cancelled) setPlugins(data);
+        if (!cancelled) setPlugins(withEnglishCard(data, t("english")));
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setPlugins(withEnglishCard([], t("english")));
+      });
     return () => {
       cancelled = true;
     };

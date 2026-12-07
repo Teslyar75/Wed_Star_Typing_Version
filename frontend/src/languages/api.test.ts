@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchLanguages } from "./api";
+import { fetchLanguages, withEnglishCard } from "./api";
 
 function jsonResponse(body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -70,5 +70,42 @@ describe("fetchLanguages", () => {
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({})));
 
     await expect(fetchLanguages()).resolves.toEqual([]);
+  });
+});
+
+describe("withEnglishCard", () => {
+  it("добавляет EN, если каталог пуст или без английского", () => {
+    expect(withEnglishCard([])).toEqual([
+      expect.objectContaining({ code: "en", name_native: "English" }),
+    ]);
+    const de = withEnglishCard([
+      {
+        code: "de",
+        name_target: "Немецкий",
+        name_native: "Deutsch",
+        flag_emoji: "x",
+        sections: [],
+        freq_sets: [],
+        cefr_levels: [],
+      },
+    ], "Английский");
+    expect(de.map((p) => p.code)).toEqual(["en", "de"]);
+    expect(de[0].name_target).toBe("Английский");
+  });
+
+  it("не дублирует EN из каталога", () => {
+    const plugins = withEnglishCard([
+      {
+        code: "en",
+        name_target: "English",
+        name_native: "English",
+        flag_emoji: "x",
+        sections: ["words"],
+        freq_sets: [],
+        cefr_levels: [],
+      },
+    ]);
+    expect(plugins).toHaveLength(1);
+    expect(plugins[0].sections).toEqual(["words"]);
   });
 });
