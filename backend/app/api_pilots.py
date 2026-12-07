@@ -62,6 +62,26 @@ def _pin_ok(callsign: str) -> None:
     _PIN_FAILS.pop(_pin_key(callsign), None)
 
 
+# Код доступа: 4–32 знака, цифры и буквы. Раньше десктоп разрешал только 4–8
+# цифр — это подбирается перебором. Правило одно на все клиенты, поэтому здесь
+# та же проверка, что в stamina/pilot_pin.py.
+PIN_MIN, PIN_MAX = 4, 32
+PIN_CHARS = set("0123456789"
+                "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+                "абвгдеёжзийклмнопрстуфхцчшщъыьэюя"
+                "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ"
+                "іїєґІЇЄҐ")
+
+
+def validate_pin(pin: str) -> str:
+    """Пустая строка — код годен; иначе код ошибки для клиента."""
+    if not (PIN_MIN <= len(pin) <= PIN_MAX):
+        return "pin_length"
+    if not all(ch in PIN_CHARS for ch in pin):
+        return "pin_chars"
+    return ""
+
+
 def validate_callsign(cs: str) -> str:
     cs = (cs or "").strip()
     if len(cs) < 2:
@@ -203,8 +223,10 @@ def register(body: RegisterIn, response: Response, db: Session = Depends(get_db)
         raise HTTPException(400, err)
     if any(_pin_key(x.callsign) == _pin_key(cs) for x in db.query(Pilot).all()):
         raise HTTPException(400, "callsign taken")
-    if body.pin and not (4 <= len(body.pin) <= 32):
-        raise HTTPException(400, "pin_length")
+    if body.pin:
+        err = validate_pin(body.pin)
+        if err:
+            raise HTTPException(400, err)
     n = db.query(Pilot).count()
     accent = body.accent if body.accent in ACCENTS else ACCENTS[n % len(ACCENTS)]
     p = Pilot(
@@ -321,8 +343,10 @@ def change_pin(
         n, wait = _pin_fail(pilot.callsign)
         raise HTTPException(403, {"code": "bad_pin", "fails": n, "retry_after": int(wait)})
     _pin_ok(pilot.callsign)
-    if body.new_pin and not (4 <= len(body.new_pin) <= 32):
-        raise HTTPException(400, "pin_length")
+    if body.new_pin:
+        err = validate_pin(body.new_pin)
+        if err:
+            raise HTTPException(400, err)
     pilot.pin_hash = hash_pin(body.new_pin) if body.new_pin else ""
     db.commit()
     return {"ok": True, "has_pin": bool(pilot.pin_hash)}

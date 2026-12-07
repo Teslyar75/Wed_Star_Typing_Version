@@ -21,6 +21,7 @@ from app.api_docs import router as docs_router
 from app.api_comm import router as comm_router
 from app.api_lab import router as lab_router
 from app.api_pilots import router as pilots_router
+from app.api_accounts import router as accounts_router
 from app.api_portal import router as portal_router
 from app.api_teacher import router as teacher_router
 from app.api_quotes import router as quotes_router
@@ -88,6 +89,7 @@ app.include_router(library_router)
 app.include_router(catalog_router)
 app.include_router(sessions_router)
 app.include_router(pilots_router)
+app.include_router(accounts_router)  # вход по нику, /me/summary, рейтинг
 app.include_router(quotes_router)
 app.include_router(reader_router)
 app.include_router(english_router)

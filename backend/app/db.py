@@ -119,6 +119,8 @@ def _ensure_columns() -> None:
         if url.startswith("sqlite"):
             for table, col, typedef in alters:
                 rows = conn.execute(text(f"PRAGMA table_info({table})")).fetchall()
+                if not rows:
+                    continue          # таблицы ещё нет — create_all её создаст целиком
                 names = {r[1] for r in rows}
                 if col not in names:
                     conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {typedef}"))
@@ -146,6 +148,15 @@ def _ensure_columns() -> None:
                 ),
                 {"t": table, "c": col},
             ).fetchone()
+            has_table = conn.execute(
+                text(
+                    "SELECT 1 FROM information_schema.tables "
+                    "WHERE table_name = :t"
+                ),
+                {"t": table},
+            ).fetchone()
+            if not has_table:
+                continue              # таблицы ещё нет — create_all её создаст целиком
             if not exists:
                 conn.execute(text(f'ALTER TABLE "{table}" ADD COLUMN "{col}" {typedef}'))
 
