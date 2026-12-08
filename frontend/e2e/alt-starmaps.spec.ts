@@ -27,7 +27,9 @@ for (const skin of ["spaceship", "steampunk"]) {
       await page.setViewportSize(vp);
       await boot(page, skin);
       await openEnglish(page);
-      const item = page.locator('[data-en-nav="sets"]');
+      /* В alt подменю .en-nav скрыто: экраны английского — через ОБЗОР. */
+      await page.getByTestId("cmp-overview").click();
+      const item = page.locator('.cmp-menu [data-screen="sets"]');
       await expect(item).toBeVisible({ timeout: 60000 });
       await item.click();
       await expect(page.locator(".en-starmaps")).toBeVisible();

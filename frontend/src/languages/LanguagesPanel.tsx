@@ -203,10 +203,11 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
 
   // Регистрация навигации
   useEffect(() => {
+    if (currentLang === "en") return;
     const meta = PAGES.find((p) => p.id === page);
     setDeepRoute([{ slug: page, label: meta ? t(meta.labelKey) : page }]);
     setZoneScreens("languages", PAGES.map((p) => ({ slug: p.id, label: t(p.labelKey) })));
-  }, [page]);
+  }, [page, currentLang]);
 
   const rememberScan = (word: string) => {
     const w = word.trim();

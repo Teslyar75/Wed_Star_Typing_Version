@@ -285,7 +285,7 @@ export default function EnglishPanel() {
   useEffect(() => {
     const meta = PAGES.find((p) => p.id === page);
     setDeepRoute([{ slug: page, label: meta ? t(meta.labelKey) : page }]);
-    setZoneScreens("english", PAGES.map((p) => ({ slug: p.id, label: t(p.labelKey) })));
+    setZoneScreens("languages", PAGES.map((p) => ({ slug: p.id, label: t(p.labelKey) })));
   }, [page]);
 
   const rememberScan = (word: string) => {
