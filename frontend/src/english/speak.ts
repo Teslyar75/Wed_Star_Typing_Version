@@ -132,6 +132,6 @@ export function speakUtterance(opts: SpeakOpts): () => void {
 }
 
 /** Короткий хелпер для мест, где нужен только звук слова/фразы. */
-export function speakText(text: string, lang?: string): void {
-  speakUtterance({ text, lang });
+export function speakText(text: string, lang?: string, rate?: number): void {
+  speakUtterance({ text, lang, rate });
 }

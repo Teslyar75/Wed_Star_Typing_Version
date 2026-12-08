@@ -1,0 +1,277 @@
+/* Отсек Терраформер: Ангар (12 роботов) + Изометрическая стратегия */
+
+.tf-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+}
+
+.tf-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.65rem 0.9rem;
+}
+
+.tf-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.tf-bay-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 1.05fr) minmax(320px, 1.15fr);
+  gap: 0.75rem;
+}
+
+@media (max-width: 960px) {
+  .tf-bay-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tf-bay-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.8rem;
+}
+
+.tf-line-tabs {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.tf-cefr-bar {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.28rem;
+}
+
+.tf-cefr-seg {
+  padding: 0.25rem 0.3rem;
+  border: 1px solid var(--st-line);
+  background: color-mix(in srgb, var(--st-panel) 80%, transparent);
+  text-align: center;
+  font-size: 0.74rem;
+}
+
+.tf-cefr-seg strong {
+  display: block;
+  color: var(--st-cyan);
+}
+
+.tf-cefr-seg.ok {
+  border-color: var(--st-ok);
+}
+
+.tf-robot-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 0.45rem;
+}
+
+.tf-robot-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--st-line);
+  background: color-mix(in srgb, var(--st-panel) 85%, transparent);
+  color: var(--st-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tf-robot-card.active {
+  border-color: var(--st-accent);
+  background: color-mix(in srgb, var(--st-accent) 16%, var(--st-panel));
+}
+
+.tf-robot-card.locked {
+  opacity: 0.58;
+}
+
+.tf-robot-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 700;
+}
+
+.tf-robot-caption {
+  font-size: 0.74rem;
+  color: var(--st-muted);
+  line-height: 1.3;
+}
+
+.tf-bay-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.9rem;
+}
+
+.tf-hologram {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 230px;
+  background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--st-cyan) 16%, transparent), transparent 65%),
+    color-mix(in srgb, var(--st-bg) 82%, var(--st-panel));
+  border: 1px solid var(--st-line);
+  padding: 0.6rem;
+}
+
+.tf-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.tf-stat {
+  padding: 0.45rem;
+  border: 1px solid var(--st-line);
+  background: color-mix(in srgb, var(--st-panel) 80%, transparent);
+  text-align: center;
+}
+
+.tf-stat span {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--st-muted);
+}
+
+.tf-stat strong {
+  font-size: 0.98rem;
+  color: var(--st-cyan);
+}
+
+/* Стратегия */
+.tf-strat-hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.85rem;
+}
+
+.tf-res-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  font-family: var(--st-font-mono);
+  font-size: 0.84rem;
+}
+
+.tf-res-row strong {
+  color: var(--st-accent);
+}
+
+.tf-worm-alert {
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--st-error);
+  background: color-mix(in srgb, var(--st-error) 16%, var(--st-panel));
+  color: var(--st-text);
+  font-weight: 700;
+  font-size: 0.84rem;
+}
+
+.tf-strat-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  gap: 0.65rem;
+  align-items: start;
+}
+
+@media (max-width: 1024px) {
+  .tf-strat-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tf-canvas-wrap {
+  position: relative;
+  border: 1px solid var(--st-line);
+  background: #060b14;
+  overflow: hidden;
+  min-height: 460px;
+}
+
+.tf-canvas {
+  display: block;
+  width: 100%;
+  height: 480px;
+  cursor: crosshair;
+}
+
+.tf-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.tf-box {
+  padding: 0.65rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.tf-box h4 {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--st-cyan);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.tf-build-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  padding: 0.42rem 0.55rem;
+  border: 1px solid var(--st-line);
+  background: color-mix(in srgb, var(--st-panel) 84%, transparent);
+  color: var(--st-text);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.78rem;
+}
+
+.tf-build-btn.on {
+  border-color: var(--st-accent);
+  background: color-mix(in srgb, var(--st-accent) 18%, var(--st-panel));
+}
+
+.tf-quest-item {
+  font-size: 0.78rem;
+  padding: 0.3rem 0.45rem;
+  border-left: 2px solid var(--st-line);
+}
+
+.tf-quest-item.done {
+  border-left-color: var(--st-ok);
+  color: var(--st-ok);
+}
+
+.tf-log {
+  font-size: 0.75rem;
+  color: var(--st-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  max-height: 135px;
+  overflow-y: auto;
+}

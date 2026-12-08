@@ -27,6 +27,8 @@ import { ZONE_ORDER, homeTabForZone, isBridgeZone, zoneFromDigit, zoneOf, type Z
 import PathCrumbs from "./shell/PathCrumbs";
 import CompartmentHeader from "./shell/CompartmentHeader";
 import { useUiVariant } from "./shell/uiVariant";
+import ExperiencedChrome from "./shell/ExperiencedChrome";
+import { isZenithHotkey, useZenith } from "./shell/zenith";
 import { ot } from "./orion/orionI18n";
 import { WALLPAPER_DIM, wallpaperUrl } from "./shell/altWallpaper";
 import FullscreenButton from "./shell/FullscreenButton";
@@ -49,7 +51,7 @@ const ASK_CREW_KEY = "st_ask_crew_on_start";
 
 type SpaceProfile = "frost" | "light" | "full";
 
-const EnglishPanel = lazy(() => import("./english/EnglishPanel"));
+const LanguagesPanel = lazy(() => import("./languages/LanguagesPanel"));
 const SpeedReadPanel = lazy(() => import("./speedread/SpeedReadPanel"));
 const MissionsPanel = lazy(() => import("./missions/MissionsPanel"));
 const SettingsHub = lazy(() => import("./settings/SettingsHub"));
@@ -62,6 +64,7 @@ const DocsPanel = lazy(() => import("./docs/DocsPanel"));
 const CommPanel = lazy(() => import("./comm/CommPanel"));
 const OrionPanel = lazy(() => import("./orion/OrionPanel"));
 const LabPanel = lazy(() => import("./lab/LabPanel"));
+const TerraformerPanel = lazy(() => import("./terraformer/TerraformerPanel"));
 
 function TabFallback() {
   return <p className="muted">…</p>;
@@ -82,6 +85,7 @@ export default function App() {
   const stageRef = useRef<HTMLElement>(null);
   const { fullscreen, toggleFullscreen } = useElementFullscreen(stageRef);
   const [tab, setTabState] = useState<Tab>("bridge");
+  const [langFocus, setLangFocus] = useState<string | null>(null);
   const [lang, setLangState] = useState(getLang());
   const [helpOpen, setHelpOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -96,6 +100,13 @@ export default function App() {
   const skin = useSkin((s) => s.skin);
   const uiVariant = useUiVariant((s) => s.variant);
   const alt = uiVariant === "alt";
+  const experienced = uiVariant === "experienced";
+  const zenith = useZenith((s) => s.zenith);
+  const xpWorkOpen = useZenith((s) => s.xpWorkOpen);
+  const escHint = useZenith((s) => s.escHint);
+  const toggleZenith = useZenith((s) => s.toggleZenith);
+  const openXpWork = useZenith((s) => s.openXpWork);
+  const closeXpWork = useZenith((s) => s.closeXpWork);
   const skinGen = useSkin((s) => s.gen);
   const starsOn = useCabin((s) => s.stars);
   /** Окно, которое было открыто до текущего — Backspace возвращает сюда. */
@@ -114,6 +125,10 @@ export default function App() {
     /* Справка только по F1/? на уже выбранной вкладке — при смене раздела закрываем. */
     setHelpOpen(false);
     setCmdOpen(false);
+    if (next === "english") {
+      setLangFocus("en");
+      next = "languages";
+    }
     setTabState((cur) => {
       if (cur !== next) {
         prevTabRef.current = cur;
@@ -131,6 +146,9 @@ export default function App() {
       }
       return next;
     });
+    if (useUiVariant.getState().variant === "experienced") {
+      useZenith.getState().openXpWork();
+    }
   }, []);
 
   const setZone = useCallback(
@@ -345,6 +363,47 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [goPrevWindow, setTab]);
 
+  /* При входе в «Опытный пилот» стартуем с чистого вида космоса; при выходе сбрасываем зенит. */
+  useEffect(() => {
+    if (uiVariant === "experienced") {
+      useZenith.getState().closeXpWork();
+    } else {
+      useZenith.getState().exitZenith();
+    }
+  }, [uiVariant]);
+
+  /* Общий зенит (Ctrl+O) и двойной Esc (выход из зенита / сворачивание окна Опытного пилота). */
+  useEffect(() => {
+    const onZenKey = (e: KeyboardEvent) => {
+      if (helpRef.current || cmdRef.current || crewRef.current) return;
+      if (isZenithHotkey(e)) {
+        const tgt = e.target as HTMLElement | null;
+        if (tgt && ["INPUT", "TEXTAREA", "SELECT"].includes(tgt.tagName) && !tgt.classList.contains("ghost-input")) {
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        const st = useZenith.getState();
+        if (useUiVariant.getState().variant === "experienced" && !st.xpWorkOpen) {
+          st.openXpWork();
+          st.enterZenith();
+        } else {
+          st.toggleZenith();
+        }
+        return;
+      }
+      if (e.key === "Escape") {
+        const res = useZenith.getState().tapEscape(useUiVariant.getState().variant === "experienced");
+        if (res === "closed_zenith" || res === "closed_work") {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }
+    };
+    window.addEventListener("keydown", onZenKey);
+    return () => window.removeEventListener("keydown", onZenKey);
+  }, []);
+
 
   const switchLang = (code: string) => {
     setLang(code);
@@ -377,7 +436,7 @@ export default function App() {
   const wallUrl = alt ? wallpaperUrl(skin.id, activeZone) : null;
 
   return (
-    <div className="cockpit cockpit-desktop" data-skin={skin.id}>
+    <div className={`cockpit cockpit-desktop ${experienced ? "is-experienced" : ""} ${zenith ? "is-zenith" : ""}`} data-skin={skin.id}>
       <MarksCapture tab={tab} />
       {starsOn && (
         <div
@@ -409,6 +468,26 @@ export default function App() {
         }}
       />
 
+      {experienced ? (
+        <ExperiencedChrome
+          skinId={skin.id}
+          activeTab={tab}
+          workOpen={xpWorkOpen}
+          onOpenTab={(next) => {
+            setTab(next);
+            openXpWork();
+          }}
+          onCloseWork={closeXpWork}
+          onOpenHelp={() => setHelpOpen((v) => !v)}
+          onOpenCrew={() => setCrewOpen(true)}
+          onToggleZenith={() => {
+            if (!xpWorkOpen) openXpWork();
+            toggleZenith();
+          }}
+        />
+      ) : null}
+
+      {!experienced ? (
       <header className="top-bar" data-nav-zone="chrome">
         <div className="brand">
           <div className="brand-title">★ STAR TYPING</div>
@@ -488,7 +567,8 @@ export default function App() {
           </div>
         </div>
       </header>
-      {!fullscreen ? (
+      ) : null}
+      {!experienced && !fullscreen ? (
         <div className={`chrome-under-bar ${alt ? "alt" : ""}`}>
           {alt ? <CompartmentHeader tab={tab} onJump={setTab} /> : <PathCrumbs tab={tab} onJump={setTab} />}
           <div className="chrome-under-actions" data-nav-group="chrome-actions">
@@ -500,7 +580,7 @@ export default function App() {
       ) : null}
       <RadioAudioHost />
 
-      {isBridgeZone(tab) && !alt ? (
+      {isBridgeZone(tab) && !alt && !experienced ? (
         <nav
           className="zone-subnav bridge-subnav"
           data-nav-group="bridge-sub"
@@ -522,7 +602,7 @@ export default function App() {
 
       <main
         ref={stageRef}
-        className={`stage ${fullscreen ? "is-fs" : ""}`}
+        className={`stage ${fullscreen ? "is-fs" : ""} ${experienced ? (xpWorkOpen ? "xp-work-open" : "xp-work-closed") : ""}`}
         data-nav-zone="stage"
         data-nav-group="stage"
         tabIndex={-1}
@@ -550,10 +630,10 @@ export default function App() {
         <LazyTab when={tab === "bridgeSettings"}>
           <BridgeSettingsPage />
         </LazyTab>
-        <LazyTab when={tab === "english"}>
-          <EnglishPanel />
+        <LazyTab when={tab === "languages"}>
+          <LanguagesPanel initialLang={langFocus === "en" ? "en" : langFocus as "de" | "en" | "fr" | "es" | "it" | null} />
         </LazyTab>
-        <LazyTab when={tab === "speed"}>
+        <LazyTab when={tab === "speedread"}>
           <SpeedReadPanel onOpenBridge={() => setTab("bridge")} />
         </LazyTab>
         <LazyTab when={tab === "lounge"}>
@@ -573,6 +653,9 @@ export default function App() {
         </LazyTab>
         <LazyTab when={tab === "lab"}>
           <LabPanel />
+        </LazyTab>
+        <LazyTab when={tab === "terraformer"}>
+          <TerraformerPanel />
         </LazyTab>
         <LazyTab when={tab === "settings"}>
           <SettingsHub
@@ -594,6 +677,7 @@ export default function App() {
         onClose={() => setHelpOpen(false)}
         onFullHelp={() => setTab("settings")}
       />
+      {escHint ? <div className="zenith-esc-toast" role="status">{escHint}</div> : null}
       <IdleSlideshow />
             <GuideDialog />
       <GuideEvents />

@@ -12,9 +12,14 @@ const BRIDGE: Screen[] = [
   { tab: "bridgeSettings", labelKey: "bridge_settings" },
 ];
 
+const TERRAFORMER: Screen[] = [
+  { tab: "terraformer", labelKey: "terraformer" },
+];
+
 export function screensForTab(tab: Tab): Screen[] {
   const zone = zoneOf(tab);
   if (zone === "bridge") return BRIDGE;
+  if (zone === "terraformer") return TERRAFORMER;
   return [{ tab: zone as Tab, labelKey: zone }];
 }
 

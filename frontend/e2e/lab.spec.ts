@@ -10,7 +10,7 @@ test("Лаборатория: зона, Ctrl+0, три уровня, без пр
   await skipCrewAsk(page);
   await page.goto("/");
 
-  await expect(page.locator(".top-nav .nav-tab")).toHaveCount(10);
+  await expect(page.locator(".top-nav .nav-tab")).toHaveCount(11);
   await expect(page.locator('.nav-tab[data-zone="lab"]')).toBeVisible();
 
   await page.locator(".brand-title").click();

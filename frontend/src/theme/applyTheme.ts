@@ -39,6 +39,7 @@ export type SkinTheme = {
   background?: { engine?: string; params?: Record<string, unknown> };
   assets?: { images?: string; icon?: string };
   sounds?: SkinSounds;
+  alt_ui?: { profile?: string };
 };
 
 const COLOR_MAP: Record<string, string> = {
@@ -56,12 +57,30 @@ const COLOR_MAP: Record<string, string> = {
   accent_dim: "--st-accent-dim",
   cyan: "--st-cyan",
   cyan_dim: "--st-cyan-dim",
+  cyan_deep: "--st-cyan-deep",
   ok: "--st-ok",
+  ok_dim: "--st-ok-dim",
   error: "--st-error",
+  error_dim: "--st-error-dim",
   purple: "--st-purple",
 };
 
 export const SKIN_FONTS_ID = "st-skin-fonts";
+
+function isLightHex(hex: string | undefined): boolean {
+  if (!hex || !hex.startsWith("#")) return false;
+  let h = hex.slice(1).trim();
+  if (h.length === 3) h = h.split("").map((c) => c + c).join("");
+  if (h.length !== 6) return false;
+  const n = parseInt(h, 16);
+  if (Number.isNaN(n)) return false;
+  const lin = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  const lum = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  return lum > 0.4;
+}
 
 function fontStack(list: string[] | undefined, fallback: string): string | null {
   if (!list?.length) return null;
@@ -85,6 +104,9 @@ export function clearSkinArtifacts(root: HTMLElement = document.documentElement)
   delete root.dataset.shapePanel;
   delete root.dataset.shapeButton;
   delete root.dataset.shapeCard;
+  delete root.dataset.skinTone;
+  delete root.dataset.altProfile;
+  root.style.removeProperty("color-scheme");
 
   // снять возможные inline-фоны с body/html
   if (typeof document !== "undefined") {
@@ -154,6 +176,10 @@ export function applyTheme(theme: SkinTheme): void {
     }
   }
 
+  const tone = isLightHex(theme.colors.bg) ? "light" : "dark";
+  root.dataset.skinTone = tone;
+  root.style.colorScheme = tone;
+  if (theme.alt_ui?.profile) root.dataset.altProfile = theme.alt_ui.profile;
   root.dataset.skin = theme.id;
 }
 

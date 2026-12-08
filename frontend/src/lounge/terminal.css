@@ -1,0 +1,349 @@
+/* Терминальные тренажёры (Linux, Docker, PowerShell) */
+
+.term-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.term-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.85rem;
+}
+
+.term-head-left {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+}
+
+.term-badge {
+  font-family: var(--st-font-mono);
+  font-weight: 700;
+  font-size: 0.78rem;
+  padding: 0.18rem 0.55rem;
+  border: 1px solid var(--st-cyan);
+  color: var(--st-cyan);
+  letter-spacing: 0.08em;
+}
+
+.term-badge.kind-docker {
+  border-color: var(--st-cyan);
+  color: var(--st-cyan);
+}
+
+.term-badge.kind-linux {
+  border-color: var(--st-ok);
+  color: var(--st-ok);
+}
+
+.term-badge.kind-powershell {
+  border-color: var(--st-purple, var(--st-accent));
+  color: var(--st-purple, var(--st-accent));
+}
+
+.term-stat {
+  font-size: 0.82rem;
+  color: var(--st-muted);
+}
+
+.term-stat strong {
+  color: var(--st-accent);
+}
+
+.term-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.term-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.65rem;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.term-main.with-ref {
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.95fr);
+}
+
+@media (max-width: 960px) {
+  .term-main.with-ref {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.term-left {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.term-mission-card {
+  padding: 0.7rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.term-mission-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+}
+
+.term-pill {
+  font-family: var(--st-font-mono);
+  font-size: 0.72rem;
+  padding: 0.18rem 0.45rem;
+  border: 1px solid var(--st-line);
+  background: color-mix(in srgb, var(--st-panel) 80%, transparent);
+  color: var(--st-muted);
+  cursor: pointer;
+}
+
+.term-pill.done {
+  border-color: var(--st-ok);
+  color: var(--st-ok);
+}
+
+.term-pill.active {
+  border-color: var(--st-accent);
+  background: color-mix(in srgb, var(--st-accent) 18%, var(--st-panel));
+  color: var(--st-text);
+  font-weight: 700;
+}
+
+.term-mission-title {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--st-accent);
+}
+
+.term-mission-sub {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--st-cyan);
+}
+
+.term-mission-desc {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--st-text);
+  white-space: pre-line;
+}
+
+.term-mission-hint {
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  border-left: 3px solid var(--st-accent);
+  background: color-mix(in srgb, var(--st-accent) 9%, var(--st-bg2, var(--st-bg)));
+  font-size: 0.84rem;
+  color: var(--st-text);
+}
+
+.term-mission-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.term-console {
+  display: flex;
+  flex-direction: column;
+  min-height: 320px;
+  max-height: 54vh;
+  background: color-mix(in srgb, var(--st-bg) 92%, var(--st-panel));
+  border: 1px solid var(--st-line);
+  font-family: var(--st-font-mono);
+}
+
+.term-output {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 0.75rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.term-entry-cmd {
+  color: var(--st-cyan);
+  word-break: break-word;
+}
+
+.term-entry-prompt {
+  color: var(--st-ok);
+  margin-right: 0.45rem;
+}
+
+.term-entry-out {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--st-text);
+  font-family: inherit;
+}
+
+.term-entry-out.err {
+  color: var(--st-error);
+}
+
+.term-entry-ok {
+  color: var(--st-ok);
+  font-weight: 700;
+}
+
+.term-entry-info {
+  color: var(--st-muted);
+  font-size: 0.8rem;
+}
+
+.term-input-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.85rem;
+  border-top: 1px solid var(--st-line);
+  background: color-mix(in srgb, var(--st-panel) 78%, var(--st-bg));
+}
+
+.term-prompt {
+  color: var(--st-ok);
+  font-weight: 700;
+  white-space: nowrap;
+  font-size: 0.84rem;
+}
+
+.term-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--st-text);
+  font-family: var(--st-font-mono);
+  font-size: 0.88rem;
+  outline: none;
+}
+
+.term-ref {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.7rem 0.85rem;
+  max-height: 74vh;
+  min-height: 0;
+}
+
+.term-ref-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.term-ref-head h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--st-cyan);
+}
+
+.term-ref-search {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--st-line);
+  background: var(--st-bg2, var(--st-bg));
+  color: var(--st-text);
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+.term-ref-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.term-ref-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding-right: 0.2rem;
+}
+
+.term-ref-theory {
+  padding: 0.45rem 0.6rem;
+  border-left: 2px solid var(--st-cyan);
+  background: color-mix(in srgb, var(--st-cyan) 8%, transparent);
+  font-size: 0.8rem;
+  color: var(--st-text);
+}
+
+.term-ref-theory p {
+  margin: 0.2rem 0;
+}
+
+.term-ref-cmd {
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--st-line);
+  background: color-mix(in srgb, var(--st-panel) 85%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+}
+
+.term-ref-cmd-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.term-ref-code {
+  font-family: var(--st-font-mono);
+  font-size: 0.8rem;
+  color: var(--st-cyan);
+  word-break: break-word;
+}
+
+.term-ref-sim {
+  font-family: var(--st-font-mono);
+  font-size: 0.68rem;
+  padding: 0.05rem 0.3rem;
+  border: 1px solid var(--st-ok);
+  color: var(--st-ok);
+  flex: 0 0 auto;
+}
+
+.term-ref-desc {
+  font-size: 0.78rem;
+  color: var(--st-muted);
+  margin: 0;
+}
+
+.term-foot {
+  font-size: 0.76rem;
+  text-align: center;
+  margin: 0;
+}

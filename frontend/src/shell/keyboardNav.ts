@@ -37,7 +37,15 @@ const FOCUSABLE =
 const NAV_BUTTON_SEL = [
   "button.nav-tab",
   "button.hud-btn",
+  "button.btn",
+  "button.tab",
   "button.pilot-chip",
+  "button.cmp-overview",
+  ".cmp-menu button",
+  "button.sr-trainer",
+  "button.docs-row",
+  "button.docs-menu-item",
+  "button.orion-hit-text",
   "a.hud-btn",
   "[data-nav-item]",
   ".top-right > button",
@@ -45,6 +53,7 @@ const NAV_BUTTON_SEL = [
   ".zone-subnav button",
   ".bridge-subnav button",
   ".en-nav button",
+  ".lang-nav button",
   ".mission-list button",
   ".radio-minibar button",
   ".path-crumbs button",
@@ -74,7 +83,7 @@ export function isCaptureOwner(el: EventTarget | null): boolean {
   if (!(el instanceof HTMLElement)) return false;
   if (
     el.closest(
-      ".hyperdrive, .sr-book-reader, .lounge-game, .snake-wrap, .tetris-wrap, .breakout-wrap, [data-nav-lock]",
+      ".hyperdrive, .sr-book-reader, .lounge-game, .snake-wrap, .tetris-wrap, .breakout-wrap, .en-verb-portal-dialog, [data-nav-lock]",
     )
   ) {
     return true;
@@ -244,7 +253,7 @@ export function handleTabNav(e: KeyboardEvent): boolean {
   if (e.ctrlKey || e.altKey || e.metaKey) return false;
   /* диалоги / палитры / справка — нативный Tab */
   if (
-    document.querySelector(".cmd-palette-overlay, .help-drawer.open, .help-modal, [role='dialog']")
+    document.querySelector(".cmd-palette-overlay, .help-drawer.open, .help-modal, .en-verb-portal-dialog, .guide-dlg[role='dialog']")
   ) {
     const dlg = document.querySelector<HTMLElement>(
       ".cmd-palette, .help-drawer, .help-modal, [role='dialog']",

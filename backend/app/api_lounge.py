@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import DateTime, Integer, String, func
 from sqlalchemy.orm import Mapped, mapped_column, Session
@@ -12,6 +12,7 @@ from sqlalchemy.orm import Mapped, mapped_column, Session
 from app.auth_deps import get_optional_pilot
 from app.db import Base, get_db
 from app.pilots import Pilot
+from app.lounge_sim import engine as term_eng
 
 router = APIRouter(prefix="/api/lounge", tags=["lounge"])
 
@@ -67,3 +68,81 @@ def top_scores(game: str | None = None, limit: int = 20, db: Session = Depends(g
     if game:
         q = q.filter(LoungeScore.game == game)
     return q.order_by(LoungeScore.score.desc()).limit(max(1, min(limit, 50))).all()
+
+
+class TermExecIn(BaseModel):
+    cmd: str = Field(default="", max_length=500)
+    mission_id: str | None = Field(default=None, max_length=32)
+
+
+class TermResetIn(BaseModel):
+    clear_progress: bool = False
+
+
+def _check_kind(kind: str) -> str:
+    k = (kind or "").strip().lower()
+    if k not in term_eng.VALID_KINDS:
+        raise HTTPException(404, f"unknown terminal trainer: {kind}")
+    return k
+
+
+@router.get("/terminal/{kind}/state")
+def terminal_state(
+    kind: str,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    k = _check_kind(kind)
+    return term_eng.get_state(db, pilot.id if pilot else None, k)
+
+
+@router.get("/terminal/{kind}/reference")
+def terminal_reference(kind: str) -> dict:
+    k = _check_kind(kind)
+    return term_eng.get_reference(k)
+
+
+@router.post("/terminal/{kind}/exec")
+def terminal_exec(
+    kind: str,
+    body: TermExecIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    k = _check_kind(kind)
+    res = term_eng.exec_command(
+        db,
+        pilot.id if pilot else None,
+        k,
+        body.cmd,
+        mission_id=body.mission_id,
+    )
+    if res["xp_gained"] > 0:
+        if pilot is not None:
+            pilot.xp += res["xp_gained"]
+        db.add(
+            LoungeScore(
+                pilot_id=pilot.id if pilot else None,
+                callsign=pilot.callsign if pilot else "guest",
+                game=k,
+                score=res["score"],
+            )
+        )
+        db.commit()
+    return res
+
+
+@router.post("/terminal/{kind}/reset")
+def terminal_reset(
+    kind: str,
+    body: TermResetIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    k = _check_kind(kind)
+    return term_eng.reset_session(
+        db,
+        pilot.id if pilot else None,
+        k,
+        clear_progress=body.clear_progress,
+    )

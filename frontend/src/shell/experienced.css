@@ -1,0 +1,264 @@
+/* Режим «Опытный пилот» (experienced) + общий зенит (Ctrl+O) + двойной Esc */
+
+.xp-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: var(--st-bg, #03060c);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.xp-bg-slide {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  opacity: 0;
+  transition: opacity 900ms ease-in-out;
+  transform: scale(1.015);
+}
+
+.xp-bg-slide.on {
+  opacity: 1;
+}
+
+.xp-bg-scrim {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    rgba(3, 6, 12, 0.12) 0%,
+    rgba(3, 6, 12, 0.52) 100%
+  );
+}
+
+/* Верхняя лента чёрточек */
+.xp-top-ribbon {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 40px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 44px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--st-bg) 68%, transparent) 0%, transparent 100%);
+  pointer-events: auto;
+}
+
+.xp-dash-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+}
+
+.xp-dash-bar {
+  display: block;
+  width: 24px;
+  height: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--st-text) 42%, transparent);
+  transition: transform 140ms ease, background 140ms ease, width 140ms ease, box-shadow 140ms ease;
+}
+
+.xp-dash-btn:hover .xp-dash-bar,
+.xp-dash-btn:focus-visible .xp-dash-bar,
+.xp-dash-btn.preview .xp-dash-bar {
+  width: 30px;
+  height: 4px;
+  background: var(--st-cyan, #00e5ff);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--st-cyan) 65%, transparent);
+}
+
+.xp-dash-btn.active .xp-dash-bar {
+  width: 30px;
+  height: 4px;
+  background: var(--st-accent, #ffb000);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--st-accent) 65%, transparent);
+}
+
+.xp-dash-btn.home .xp-dash-bar {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--st-cyan) 70%, transparent);
+  background: transparent;
+}
+
+.xp-dash-btn.home.active .xp-dash-bar,
+.xp-dash-btn.home:hover .xp-dash-bar {
+  background: color-mix(in srgb, var(--st-cyan) 35%, transparent);
+  border-color: var(--st-cyan);
+}
+
+.xp-dash-tip {
+  position: absolute;
+  top: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 3px 9px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--st-text);
+  background: color-mix(in srgb, var(--st-panel) 94%, var(--st-bg));
+  border: 1px solid var(--st-cyan, var(--st-line));
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  z-index: 60;
+}
+
+/* Правая лента чёрточек (подразделы выбранной зоны) */
+.xp-side-ribbon {
+  position: fixed;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  background: linear-gradient(270deg, color-mix(in srgb, var(--st-bg) 62%, transparent) 0%, transparent 100%);
+  pointer-events: auto;
+}
+
+.xp-side-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+}
+
+.xp-side-bar {
+  display: block;
+  width: 3px;
+  height: 18px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--st-text) 42%, transparent);
+  transition: transform 140ms ease, background 140ms ease, height 140ms ease, box-shadow 140ms ease;
+}
+
+.xp-side-btn:hover .xp-side-bar,
+.xp-side-btn:focus-visible .xp-side-bar,
+.xp-side-btn.preview .xp-side-bar {
+  width: 4px;
+  height: 24px;
+  background: var(--st-accent, #ffb000);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--st-accent) 65%, transparent);
+}
+
+.xp-side-btn.active .xp-side-bar {
+  width: 4px;
+  height: 24px;
+  background: var(--st-cyan, #00e5ff);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--st-cyan) 65%, transparent);
+}
+
+.xp-side-tip {
+  position: absolute;
+  right: 34px;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  padding: 3px 9px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--st-text);
+  background: color-mix(in srgb, var(--st-panel) 94%, var(--st-bg));
+  border: 1px solid var(--st-accent, var(--st-line));
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  z-index: 60;
+}
+
+/* Подсказка на пустом космическом экране */
+.xp-home-hint {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  padding: 4px 14px;
+  font-size: 0.76rem;
+  letter-spacing: 0.04em;
+  color: color-mix(in srgb, var(--st-text) 78%, transparent);
+  background: color-mix(in srgb, var(--st-bg) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--st-line) 55%, transparent);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* Рабочее окно в режиме Опытного пилота: поверх слайдшоу с отступом под тонкие ленты */
+.cockpit.is-experienced .stage.xp-work-open {
+  position: relative;
+  z-index: 20;
+  margin-top: 40px;
+  margin-right: 34px;
+  min-height: calc(100vh - 42px);
+  background: color-mix(in srgb, var(--st-bg) 90%, transparent);
+  backdrop-filter: blur(4px);
+}
+
+.cockpit.is-experienced .stage.xp-work-closed {
+  display: none;
+}
+
+/* Общий зенит (Ctrl+O): сцена на 100% окна без шапки и без лент */
+.cockpit.is-zenith .top-bar,
+.cockpit.is-zenith .chrome-under-bar,
+.cockpit.is-zenith .bridge-subnav,
+.cockpit.is-zenith .xp-top-ribbon,
+.cockpit.is-zenith .xp-side-ribbon,
+.cockpit.is-zenith .xp-home-hint {
+  display: none !important;
+}
+
+.cockpit.is-zenith .stage {
+  margin: 0 !important;
+  min-height: 100vh !important;
+  max-width: 100% !important;
+}
+
+/* Тост подсказки двойного Esc */
+.zenith-esc-toast {
+  position: fixed;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1200;
+  padding: 6px 16px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--st-text);
+  background: color-mix(in srgb, var(--st-panel) 94%, var(--st-bg));
+  border: 1px solid var(--st-accent, #ffb000);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}

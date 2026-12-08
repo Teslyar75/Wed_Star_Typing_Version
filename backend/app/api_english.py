@@ -24,6 +24,7 @@ from app import english_warehouse as whm
 from app import english_packs as packs
 from app import english_quality as qeng
 from app import grammar_data as gdata
+from app import book_cards
 from app import course_progress as course
 
 router = APIRouter(prefix="/api/english", tags=["english"])
@@ -2343,41 +2344,110 @@ def put_settings(
     return data
 
 
+class BookSyncIn(BaseModel):
+    text_id: int | None = None
+    up_to_sentence_id: int | None = None
+
+
+class BookSpeechIn(BaseModel):
+    card_id: int
+    score: int = 0
+    alternatives: list[str] = Field(default_factory=list)
+
+
+class BookGradeIn(BaseModel):
+    card_id: int
+    grade: int = Field(ge=1, le=5)
+
+
 @router.get("/book/hub")
 def book_hub(
     db: Session = Depends(get_db),
     pilot: Pilot | None = Depends(get_optional_pilot),
 ) -> list[dict]:
-    """Книги на полке с числом сегментов — для «Из книги»."""
-    from app.api_library import PilotText, _stats
-    from app.models import TextDoc
+    """Книги на полке + статистика карточек предложений — для «Из книги»."""
+    from app import book_cards
 
     if pilot is None:
         raise HTTPException(401, "login required")
-    out = []
-    rows = (
-        db.query(PilotText)
-        .filter_by(pilot_id=pilot.id)
-        .order_by(PilotText.updated_at.desc())
-        .limit(30)
-        .all()
+    return book_cards.hub_summary(db, pilot.id, "en")
+
+
+@router.post("/book/sync")
+def book_sync(
+    body: BookSyncIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Собрать карточки предложений из прочитанных английских книг."""
+    from app import book_cards
+    from app.text_access import require_read
+
+    if pilot is None:
+        raise HTTPException(401, "login required")
+    if body.text_id is not None:
+        require_read(db, pilot, body.text_id)
+    return book_cards.sync_book_cards(
+        db,
+        pilot.id,
+        "en",
+        text_id=body.text_id,
+        up_to_sentence_id=body.up_to_sentence_id,
     )
-    for row in rows:
-        d = db.get(TextDoc, row.text_id)
-        if d is None:
-            continue
-        chars, words, n = _stats(db, d.id)
-        out.append(
-            {
-                "text_id": d.id,
-                "title": d.title or f"#{d.id}",
-                "segments": n,
-                "sentence_id": row.sentence_id,
-                "chars": chars,
-                "words": words,
-            }
-        )
-    return out
+
+
+@router.get("/book/queue")
+def book_queue(
+    text_id: int | None = Query(None),
+    due_only: bool = Query(True),
+    limit: int = Query(50, ge=1, le=100),
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> list[dict]:
+    """Очередь карточек предложений для практики RU → EN."""
+    from app import book_cards
+
+    if pilot is None:
+        raise HTTPException(401, "login required")
+    return book_cards.build_queue(
+        db, pilot.id, "en", text_id=text_id, due_only=due_only, limit=limit
+    )
+
+
+@router.post("/book/speech")
+def book_speech(
+    body: BookSpeechIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Зачесть произношение карточки предложения (порог 60%)."""
+    from app import book_cards
+
+    if pilot is None:
+        raise HTTPException(401, "login required")
+    res = book_cards.record_speech(
+        db, pilot.id, body.card_id, body.score, alternatives=body.alternatives
+    )
+    if res.get("error") == "not_found":
+        raise HTTPException(404, "card not found")
+    return res
+
+
+@router.post("/book/grade")
+def book_grade(
+    body: BookGradeIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Ручная SM-2 оценка карточки предложения (1..4)."""
+    from app import book_cards
+
+    if pilot is None:
+        raise HTTPException(401, "login required")
+    res = book_cards.grade_card(db, pilot.id, body.card_id, body.grade)
+    if res.get("error") == "not_found":
+        raise HTTPException(404, "card not found")
+    return res
 
 
 # ---------- хаб НАБОРЫ: CEFR · глаголы (данные десктопа) ----------
@@ -2826,6 +2896,99 @@ def verbs_list(
         row["worked"] = course.verb_key(str(row.get("lemma") or "")) in worked
         items.append(row)
     return {"total": len(packs.all_verbs()), "items": items}
+
+
+class VerbScore(Base):
+    __tablename__ = "verb_scores"
+    __table_args__ = (
+        UniqueConstraint("pilot_id", "score_key", name="uq_verb_score_pilot_key"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    pilot_id: Mapped[int] = mapped_column(Integer, index=True)
+    score_key: Mapped[str] = mapped_column(String(128), index=True)
+    best_score: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class VerbScoreIn(BaseModel):
+    lemma: str
+    tense: str
+    score: int = Field(ge=0, le=100)
+
+
+@router.get("/verbs/scores")
+def verbs_scores(
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Сохранённые лучшие баллы по глаголам и временам (<lemma>:<tense>)."""
+    pid = pilot.id if pilot else 0
+    rows = db.query(VerbScore).filter_by(pilot_id=pid).all()
+    return {"scores": {r.score_key: int(r.best_score or 0) for r in rows}}
+
+
+@router.post("/verbs/score")
+def verbs_save_score(
+    body: VerbScoreIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Сохранить результат произношения глагола в конкретном времени."""
+    lemma = body.lemma.strip().lower()
+    tense = body.tense.strip().lower()
+    if not lemma or not tense:
+        raise HTTPException(400, "lemma and tense required")
+    pid = pilot.id if pilot else 0
+    key = f"{lemma}:{tense}"
+    row = db.query(VerbScore).filter_by(pilot_id=pid, score_key=key).first()
+    sc = max(0, min(100, int(body.score)))
+    if row is None:
+        row = VerbScore(pilot_id=pid, score_key=key, best_score=sc)
+        db.add(row)
+    else:
+        row.best_score = max(int(row.best_score or 0), sc)
+        row.updated_at = datetime.utcnow()
+    passed = sc >= 80
+    if passed and pid:
+        course.mark_worked(db, pid, "en", "verb", course.verb_key(lemma))
+    db.commit()
+    return {"score_key": key, "best_score": int(row.best_score), "passed": passed}
+
+
+@router.get("/verbs/{lemma}/conjugation")
+def verb_conjugation(lemma: str) -> dict:
+    """Таблица спряжения глагола: 12 времён × 5 лиц × 3 формы (question/affirmative/negative)."""
+    from app import english_conjugation as cj
+
+    clean = lemma.strip().lower()
+    if not clean:
+        raise HTTPException(400, "lemma required")
+    v = packs.find_verb(clean)
+    summary = packs.summarize_verb(v) if v is not None else {
+        "lemma": clean,
+        "ru": "",
+        "v2": "",
+        "v3": "",
+        "s": "",
+        "ing": "",
+        "ipa": "",
+        "cefr": "",
+    }
+    v2 = (summary.get("v2") or "").strip() or None
+    v3 = (summary.get("v3") or "").strip() or None
+    f = cj.forms(clean, v2, v3)
+    return {
+        "verb": summary,
+        "forms": f,
+        "irregular": sorted(cj.irregular_tokens(clean, v2, v3)),
+        "tenses": [{"key": k, "en": en, "ru": ru} for k, en, ru in cj.TENSES],
+        "persons": [{"key": k, "pronoun": pr, "label": lab} for k, pr, lab in cj.PERSONS],
+        "tables": {
+            mode: cj.table(clean, mode=mode, v2=v2, v3=v3)
+            for mode in ("question", "affirmative", "negative")
+        },
+    }
 
 
 @router.get("/verbs/{lemma}")

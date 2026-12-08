@@ -34,7 +34,7 @@ type Props = {
   onOpenBook?: () => void;
   /** ⌨ ПЕЧАТАТЬ → Свой текст / мостик */
   onOpenBridge?: () => void;
-  onOpenEnglish?: () => void;
+  onOpenLanguages?: () => void;
   /** @deprecated aliases */
   onOpenReader?: () => void;
   onOpenSpeed?: () => void;

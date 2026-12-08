@@ -26,7 +26,8 @@ Actions: [https://github.com/Teslyar75/Wed_Star_Typing_Version/actions](https://
 | CEFR / settings / no-scroll / docs matrix | — | — | [#23](https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/23) | merged | — | DOCUMENTS_PARITY.md на master |
 | Документы: закрытие пробелов parity | `f693ed1` | `cursor/docs-parity-gaps-84c6` | [#24](https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/24) | **5/5 SUCCESS** | **SUCCESS** | корзина, шаблоны, MD-лента, import/export, find/undo, TTS |
 | Эфир HUD + chat reuse / Docs `.btn`→HUD | `89c0a21` | `cursor/comm-hud-buttons-fd24` | [#29](https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/29) | **5/5 SUCCESS** | **SUCCESS** | пилот↔пилот; `.btn` alias `hud-btn`; вложения; см. COMM_ETHER_WEB.md |
-| S5–S7 | — | — | — | — | — | не начаты |
+| S5 — English плотность/сканер | `b060267` | `s5-english-density-scanner` | [#46](https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/46) | merged | — | компактный сканер, плотность, lifecycle сохранён |
+| S6b — языки DE/FR/IT/ES | `5271ad2`, `ed4be7f` | `agent/pickle/s6b-languages` | — | pending | — | задел: панель + 11 подстраниц, зона `languages`; в работе |
 
 `gh` — только чтение. Создавать/обновлять PR — `ManagePullRequest`.
 
@@ -61,12 +62,44 @@ Actions: [https://github.com/Teslyar75/Wed_Star_Typing_Version/actions](https://
 | 30.11 CI | PR #41 HEAD `9985495`: backend **failure** — 3 новых теста `test_course_progress` опирались на внешний каталог десктопа и на набор больше 120 слов; frontend pass, Docker 2/2 pass, e2e — известный красный baseline `alt-starmaps`. Исправление в ветке `agent/pickle/ci-course-progress-fix`: локально 5 passed, в режиме без каталога 3 passed + 2 skip. |
 | 30.11 | Advanced C1/C2: PR [#44](https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/44) **merged** `170a64d`; релиз `v0.4.0` `bff6127` ([заметки](https://github.com/Teslyar75/Wed_Star_Typing_Version/releases/tag/v0.4.0)), hotfix `cc084cf` (`backend/.dockerignore`) и docs `0c45756` в master. CI master: quality `46350170016`, Docker `46350169830` — success. Checkout деплоя `D:\Star_Typing\web_star_typing` обновлён до `0c45756`. Локальный `docker compose up -d --build` заблокирован нехваткой оперативной памяти на хосте: Docker Desktop не стартует, демон уходит в зомби (`com.docker.service` stopped, `wsl -l -v` таймаутится). Это ограничение машины, не код/конфиг репозиция; релиз от этого не зависит, контейнеры проверены CI `Docker 2/2 pass`. Повторять локальный запуск только по отдельному разрешению пилота. |
 | 30.11 | Цепочка переноса: **десктоп → веб → мобильный**. Advanced C1/C2 сначала доводится на десктопе, веб повторяет его контент и правила проверки через общий API, мобильный потом использует веб как референс. Слияния PR и деплоя без явного разрешения Сергея не делать. |
+| 02.12 | Один вход для всех языков: English становится карточкой в зоне «Иностранные языки», как в десктопе; отдельная зона `english` уходит. |
+| 02.12 | Единая инфраструктура: аккаунт живёт в desktop/web/mobile. Desktop — личный и публичный клиент, web — публичная площадка (меняют только владельцы), mobile — бонус для языков и преподавателей. |
+| 02.12 | Работа частями: одна порция → проверки → push в ветку на GitHub, затем следующая. |
 
 ## В работе (локально, без PR/CI)
 
+| Полный паритет VIM | `agent/orion/web-vim-trainer` | экзамен (`exam` из базы, подсказки закрыты), песочница PRACTICE_GRID, изоляция Esc (F3), макросы `q`/`@`, строка команд `:` и `/` (режим COMMAND), `:s/old/new/[gi]` с диапазонами `%`/`N,M`/`$`, `:d`, `:N`, подсветка найденного | фронт **285 passed** (61 файл), `tsc` чисто, `npm run build` ок; backend **14 passed** (+2 skip) |
+
+| Справка F2 (VIM) | `agent/orion/web-vim-trainer` | `VimReference.tsx`: темы из базы (`/references`, 28 тем), поиск по команде/описанию, карточка клавиши с примером, пометки «работает / упрощено / только в VIM», кнопка «К уроку»; F2 и Esc в тренажёре | фронт **269 passed**, `tsc` чисто, `npm run build` ок |
+
+| Прогресс VIM (сервер) | `agent/orion/web-vim-trainer` | `trainer_progress` + `api_trainer_progress.py`: `GET /trainers/{t}/progress`, `POST .../lessons/{id}/done` (идемпотентно, гость — 401); фронт сливает серверный прогресс с локальным кэшем | backend **14 passed** (+2 skip); фронт **263 passed**, `tsc` чисто |
+
+| VIM-тренажёр (веб) | `agent/orion/web-vim-trainer` | порт `vim_engine.py` → `frontend/src/lounge/vim/` (`engine.ts` состояние и движения, `operations.ts` операторы/режимы/регистры, `lessons.ts` проверка `expect`); `VimTrainer.tsx` + `VimGame.tsx`, карточка в лобби; 6 ключей в 7 языках | **17** тестов движка + **4** компонента; `tsc` чисто, `npm run build` ок, весь фронт **263 passed** |
+
 | Задача | Ветка | Что сделано | Проверки |
 | --- | --- | --- | --- |
-| Advanced Grammar in Use C1/C2 (зеркало десктопа; следующий референс для мобильного) | PR [#44](https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/44), `eb2b3b3` от `master bd2731d` | два источника в API и на экране (`murphy`, `advanced`), 20 уроков `adv001`…`adv020`, уровни C1/C2 по 10, проверка ответов по десктопным `normalize/answer_ok/lesson_answers`, новая вкладка «Грамматика» с правилами/таблицами и упражнениями. Стартовый набор приведён к десктопному `top-1000` (гостю доступен), порты e2e и прокси API настраиваются/env | локально после fix: backend **289 passed**, frontend **229 passed** (56 файлов), e2e **54 passed**, `tsc --noEmit`/`npm run build` OK; тест моста портов **11 passed**. Было: CI HEAD `33cdf7a` backend/frontend/Docker pass, e2e 50/4 (`alt-starmaps`). Merge/deploy — только по разрешению Сергея |
+| Колесо мыши везде, где есть ползунок | `agent/orion/web-vim-trainer` | `installNoWheelScroll` гасил колесо глобально, а работал только по белому списку зон — грамматика, склад, «Из книги», журнал в него не входили, поэтому крутился только ползунок. Белый список заменён универсальным правилом: колесо разрешено, если у элемента (или родителя) `overflow-y: auto/scroll` и контент больше окна; на краю прокрутки событие уходит выше. Списки зон оставлены только как быстрое исключение | `noWheelScroll.test.ts` **5 passed** (грамматика, языковой отсек, произвольный прокручиваемый блок, не-прокручиваемый блок, кабина не едет); фронт **318 passed** |
+| Вёрстка языков как у английского | `agent/orion/web-vim-trainer` | `.lang-overview-grid` — две колонки `1.7fr / 0.95fr` и `min-height: calc(100vh - 9rem)`, как `.en-overview-grid`; страницы языка (`sets/practice/reading/review/warehouse/lists/log/settings/grammar`) получили ту же высоту, чтобы окно не сжималось сверху | фронт **318 passed**; `tsc` чисто |
+| Вход своим десктопным профилем | `agent/orion/web-vim-trainer` | `POST /api/pilots/login-desktop`: PIN проверяется по профилю десктопа (`%APPDATA%\Stamina`), веб-пилот создаётся под тем же позывным; кнопка переноса больше не заблокирована без входа. Проверено на живом сервере: `George Orwell` / `1984` → 200, чужой PIN → 401 | `test_desktop_login` **3 passed** |
+
+| Словари читаются из базы | `agent/orion/web-vim-trainer` | `_vocab()` отдаёт `DbVocabSource` (общая база), флаг `CONTENT_VOCAB_FROM_DB`; пустая таблица — откат на прежний источник. Исправлен дефект: `get_word` открывал чужую сессию и молча возвращал `None` | `test_db_vocab_switch` 4 passed; языковые API **21 passed**; на живой базе DE A1 = 306 |
+| Секторы CEFR | `agent/orion/web-vim-trainer` | обзор языка: вместо частотных полос — уровни A1–C2 из `/cefr/levels` (код, число слов, «знаю N / M», 10 сегментов), как на десктопных скриншотах | `LanguagesCefrSectors.test.tsx` 4 passed; фронт **310 passed** |
+
+| Чистка после freellmapi | `agent/orion/web-vim-trainer` | удалены три stash-дубля (патчи сохранены в `_backups/freellmapi-stashes-20261207/`); `3b4af07` НЕ влит — в нём `allow_credentials=False` (ломает cookie-сессию пилота) и жёсткий путь `D:\\Star_Typing` в compose; из WIP взят только тест `fetchLanguages`; `.gitignore` получил `*.db.bak*` (бэкапы базы по 27 МБ не попадут в индекс) | фронт **306 passed**, `git check-ignore` подтверждает игнор |
+
+| Словари из десктопа в базу | `agent/orion/web-vim-trainer` | `seed_vocab.py` кладёт DE/ES/FR/IT из десктопных `vocab_*.json` в `content_words`/`content_examples`; `db_vocab.py` — читатель с интерфейсом десктопного `VocabSource`. **72 144 слова, 163 014 предложений**; порядок слияния уровней как у десктопа (`words.update` по slug) | `test_seed_vocab` 2 passed; сверка с десктопом по каждому уровню совпала (DE A1 306 … C2 8993) |
+| Плашки языков | `agent/orion/web-vim-trainer` | `language_badge.py`: уровень по XP (300/800/1500/3000/5000) и 10 сегментов; `/api/languages` отдаёт `level/started/segments/xp`; CSS плашек — тёмная панель, скошенный угол, зелёная рамка, код и нативное имя по углам | бэкенд 4 passed; `LanguagesOverview.test.tsx` 5 passed; фронт 303 passed |
+| Отсеки DE/FR/ES/IT | `agent/orion/web-vim-trainer` | `api_language_lists.py` (списки в прогрессе языка, гость 401, «Избранное» не удаляется) + вкладка `LanguagesListsPage.tsx` с созданием, импортом и экспортом | бэкенд 7 passed; страница 5 passed |
+| Грамматика: прокрутка и «ЭКРАН» | `agent/orion/web-vim-trainer` | отсек языков прокручивается (единственное исключение из правила «без прокрутки»), шапка вкладок sticky; кнопка `⛶ ЭКРАН` оставляет только урок, выход — Esc или O | `GrammarScreen.test.tsx` 3 passed; фронт 303 passed |
+| Вход в кабину: пробел и Enter | `agent/orion/web-vim-trainer` | пробел печатается в поле позывного; Enter/пробел принадлежат кнопке в фокусе; диалог Ориона не глушит клавиши и не блокирует Tab (`role="status"`) | фронт 303 passed, `tsc` чисто |
+
+| Общая база (контент) | `agent/orion/web-vim-trainer` от `origin/agent/orion/web-foreign-languages` | `backend/app/content_models.py` — 10 таблиц (`content_words/examples/grammar_lessons/grammar_tables/lessons/references/strings`, `content_versions`, `trainer_progress`, `sync_events`); `backend/app/seed_content.py` — сид VIM из десктопа (55 уроков, 28 тем справки); `db.py` — регистрация моделей и починка `orion_prefs` на чистой базе; решение в `docs/web/SHARED_DATABASE.md` | `tests/test_seed_content.py` 3 passed (в т.ч. идемпотентность); `test_content_source.py`/`test_catalog.py` — как на базовой линии (4 failed/4 errors были и до правок, нужен каталог десктопа) |
+
+
+
+| Задача | Ветка | Что сделано | Проверки |
+| --- | --- | --- | --- |
+| S6b — языки DE/FR/IT/ES | `agent/pickle/s6b-languages` | панель + 11 подстраниц, зона `languages`, API чтения; ключи чтения добавлены в de/ru/uk | backend **289 passed**; `localeKeys.test.ts` **6 passed** |
 
 Источник контента — десктоп `agent/pickle/advanced-grammar-c2` (`7252a27`), оттуда же Rules/check. В вебе лежит только компактный снимок 20 JSON в `backend/app/data/english/grammar/advanced` (для Docker); `GRAMMAR_ADVANCED_LESSONS_DIR` переопределяет путь на актуальный десктоп. Команда `docker-compose.yml` монтирует `backend/app/data/english` в `/english-data`, поэтому снимок доступен без соседнего клона десктопа.
 
@@ -84,3 +117,5 @@ Actions: [https://github.com/Teslyar75/Wed_Star_Typing_Version/actions](https://
 - **GitHub Actions:** URL run, conclusion success/failure/**in_progress**.
 
 Не писать «CI зелёный», если checks ещё running.
+| 03.12 | Web-языковой отсек до уровня десктопа: backend GET /api/languages/{code}/word-of-day + review/warehouse, POST review (SM-2); web adapter: update_card/mistakes/recent_attempts, attempts в to_json; frontend: review/warehouse/log реальные страницы + слово дня через общий API. Check: backend 37 passed, tsc clean, vitest 229, build ok, commit 1601354. |
+| 03.12 | Английский в общем языковом отсеке: `en` добавлен в LEARNABLE_CODES, word-of-day/review/warehouse для en отвечают 200; тест на en. Проверено: test_language_learning 13 passed, test_language_settings 5 passed, compileall ok; Docker backend пересобран, стек healthy. |

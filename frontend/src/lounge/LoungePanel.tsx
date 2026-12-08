@@ -1,12 +1,15 @@
-/** Комната отдыха — лобби как stamina/lounge/screen.LoungeScreen. */
+/** Комната отдыха — лобби как stamina/lounge/screen.LoungeScreen (игры + Vim + терминалы). */
 import { useCallback, useEffect, useState } from "react";
 import { t } from "../i18n";
 import { registerGoHandler, setDeepRoute } from "../shell/routeStore";
 import SnakeGame from "./SnakeGame";
 import TetrisGame from "./TetrisGame";
 import BreakoutGame from "./BreakoutGame";
+import VimGame from "./vim/VimGame";
+import TerminalTrainer from "./TerminalTrainer";
+import { tt, type TerminalKind } from "./terminalI18n";
 
-type GameId = "tetris" | "snake" | "breakout";
+type GameId = "tetris" | "snake" | "breakout" | "vim" | TerminalKind;
 
 type GameMeta = {
   id: GameId;
@@ -14,6 +17,7 @@ type GameMeta = {
   subKey: string;
   blurbKey: string;
   tone: "cyan" | "ok" | "purple";
+  term?: boolean;
 };
 
 const GAMES: GameMeta[] = [
@@ -32,6 +36,37 @@ const GAMES: GameMeta[] = [
     tone: "ok",
   },
   {
+    id: "vim",
+    titleKey: "lounge_vim_title",
+    subKey: "lounge_vim_sub",
+    blurbKey: "lounge_vim_blurb",
+    tone: "ok",
+  },
+  {
+    id: "linux",
+    titleKey: "linux_title",
+    subKey: "linux_sub",
+    blurbKey: "linux_blurb",
+    tone: "ok",
+    term: true,
+  },
+  {
+    id: "docker",
+    titleKey: "docker_title",
+    subKey: "docker_sub",
+    blurbKey: "docker_blurb",
+    tone: "cyan",
+    term: true,
+  },
+  {
+    id: "powershell",
+    titleKey: "powershell_title",
+    subKey: "powershell_sub",
+    blurbKey: "powershell_blurb",
+    tone: "purple",
+    term: true,
+  },
+  {
     id: "breakout",
     titleKey: "breakout",
     subKey: "lounge_ark_sub",
@@ -39,6 +74,14 @@ const GAMES: GameMeta[] = [
     tone: "purple",
   },
 ];
+
+const ALL_IDS: GameId[] = ["tetris", "snake", "breakout", "vim", "linux", "docker", "powershell"];
+const isTerminalKind = (id: GameId): id is TerminalKind =>
+  id === "linux" || id === "docker" || id === "powershell";
+
+function labelOf(g: GameMeta, field: "titleKey" | "subKey" | "blurbKey"): string {
+  return g.term ? tt(g[field]) : t(g[field]);
+}
 
 /** Мини-превью как canvas на десктопе — без обводки, только тонированный фон. */
 function Preview({ id, tone }: { id: GameId; tone: GameMeta["tone"] }) {
@@ -67,6 +110,45 @@ function Preview({ id, tone }: { id: GameId; tone: GameMeta["tone"] }) {
             <rect x="120" y="20" width="12" height="12" className="food" />
           </>
         )}
+        {id === "vim" && (
+          <>
+            <rect x="20" y="18" width="160" height="54" rx="3" opacity="0.35" />
+            {Array.from({ length: 4 }, (_, r) => (
+              <rect key={r} x="28" y={26 + r * 11} width={120 - r * 18} height="6" opacity={0.75 - r * 0.12} />
+            ))}
+            <rect x="28" y="70" width="8" height="8" />
+          </>
+        )}
+        {id === "linux" && (
+          <>
+            <rect x="20" y="14" width="160" height="62" rx="4" opacity="0.28" />
+            <rect x="30" y="24" width="14" height="8" />
+            <rect x="50" y="24" width="82" height="8" opacity="0.7" />
+            <rect x="30" y="38" width="110" height="6" opacity="0.45" />
+            <rect x="30" y="50" width="90" height="6" opacity="0.45" />
+            <rect x="30" y="62" width="10" height="8" className="head" />
+          </>
+        )}
+        {id === "docker" && (
+          <>
+            <rect x="34" y="44" width="132" height="22" rx="4" opacity="0.35" />
+            <rect x="46" y="26" width="20" height="16" />
+            <rect x="70" y="26" width="20" height="16" />
+            <rect x="94" y="26" width="20" height="16" />
+            <rect x="118" y="26" width="20" height="16" opacity="0.75" />
+            <rect x="70" y="10" width="20" height="14" opacity="0.85" />
+            <rect x="94" y="10" width="20" height="14" opacity="0.65" />
+          </>
+        )}
+        {id === "powershell" && (
+          <>
+            <rect x="20" y="14" width="160" height="62" rx="4" opacity="0.28" />
+            <polygon points="32,26 48,36 32,46 32,40 40,36 32,32" />
+            <rect x="56" y="32" width="76" height="8" opacity="0.8" />
+            <rect x="32" y="54" width="118" height="6" opacity="0.45" />
+            <rect x="56" y="64" width="24" height="6" className="head" />
+          </>
+        )}
         {id === "breakout" && (
           <>
             {Array.from({ length: 3 }, (_, r) =>
@@ -92,7 +174,15 @@ function Preview({ id, tone }: { id: GameId; tone: GameMeta["tone"] }) {
 
 export default function LoungePanel() {
   const [active, setActive] = useState<GameId | null>(null);
-  const [records, setRecords] = useState<Record<GameId, number>>({ tetris: 0, snake: 0, breakout: 0 });
+  const [records, setRecords] = useState<Record<GameId, number>>({
+    tetris: 0,
+    snake: 0,
+    breakout: 0,
+    vim: 0,
+    linux: 0,
+    docker: 0,
+    powershell: 0,
+  });
   const [msg, setMsg] = useState("");
 
   useEffect(() => {
@@ -100,7 +190,7 @@ export default function LoungePanel() {
       const g = GAMES.find((x) => x.id === active);
       setDeepRoute([
         { slug: "lobby", label: t("lounge_room") },
-        { slug: active, label: g ? t(g.titleKey) : active },
+        { slug: active, label: g ? labelOf(g, "titleKey") : active },
       ]);
     } else {
       setDeepRoute([{ slug: "lobby", label: t("lounge_room") }]);
@@ -114,15 +204,23 @@ export default function LoungePanel() {
         setActive(null);
         return;
       }
-      if (leaf === "tetris" || leaf === "snake" || leaf === "breakout") setActive(leaf);
+      if ((ALL_IDS as string[]).includes(leaf)) setActive(leaf as GameId);
     });
     return () => registerGoHandler(null);
   }, []);
 
   const refreshRecords = useCallback(async () => {
-    const next = { tetris: 0, snake: 0, breakout: 0 };
+    const next: Record<GameId, number> = {
+      tetris: 0,
+      snake: 0,
+      breakout: 0,
+      vim: 0,
+      linux: 0,
+      docker: 0,
+      powershell: 0,
+    };
     await Promise.all(
-      (["tetris", "snake", "breakout"] as GameId[]).map(async (g) => {
+      ALL_IDS.map(async (g) => {
         try {
           const rows = (await (await fetch(`/api/lounge/scores?game=${g}&limit=1`)).json()) as {
             score: number;
@@ -145,6 +243,11 @@ export default function LoungePanel() {
     const key = `st_${active}_best`;
     const prev = Number(localStorage.getItem(key) || "0");
     if (score > prev) localStorage.setItem(key, String(score));
+    if (isTerminalKind(active)) {
+      setMsg(`${t("lounge_xp")} · ${score}`);
+      void refreshRecords();
+      return;
+    }
     try {
       await fetch("/api/lounge/scores", {
         method: "POST",
@@ -176,6 +279,12 @@ export default function LoungePanel() {
         {active === "breakout" && (
           <BreakoutGame record={records.breakout} onLobby={backToLobby} onScore={onScore} />
         )}
+        {active === "vim" && (
+          <VimGame onLobby={backToLobby} onScore={onScore} />
+        )}
+        {isTerminalKind(active) && (
+          <TerminalTrainer kind={active} onLobby={backToLobby} onScore={onScore} />
+        )}
       </section>
     );
   }
@@ -190,9 +299,9 @@ export default function LoungePanel() {
       <div className="lounge-grid" data-nav-group="lounge-games">
         {GAMES.map((g) => (
           <article key={g.id} className={`inst-panel lounge-card tone-${g.tone}`}>
-            <div className="lab">{t(g.subKey)}</div>
-            <h3 className={`lounge-game-title tone-${g.tone}`}>{t(g.titleKey)}</h3>
-            <p className="lounge-blurb">{t(g.blurbKey)}</p>
+            <div className="lab">{labelOf(g, "subKey")}</div>
+            <h3 className={`lounge-game-title tone-${g.tone}`}>{labelOf(g, "titleKey")}</h3>
+            <p className="lounge-blurb">{labelOf(g, "blurbKey")}</p>
             <div className="lounge-rec muted">
               {t("lounge_record")} {records[g.id]}
             </div>

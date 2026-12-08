@@ -1,4 +1,4 @@
-"""Общий контент языков плагинов: слова, наборы, грамматика, общий прогресс."""
+"""Общий контент языков плагинов: слова, наборы, грамматика, прогресс, чтение."""
 
 from __future__ import annotations
 
@@ -6,9 +6,30 @@ import os
 import uuid
 from pathlib import Path
 
-DESKTOP = Path(r"D:\tmp\st-terra")
-if DESKTOP.is_dir():
-    os.environ["STAMINA_REPO_ROOT"] = str(DESKTOP)
+
+def _find_desktop() -> Path | None:
+    """Десктопный репозиторий с движком языков: env, соседний клон или родитель."""
+    here = Path(__file__).resolve()
+    web_root = here.parents[2]
+    candidates: list[Path] = []
+    env = os.environ.get("STAMINA_REPO_ROOT")
+    if env:
+        candidates.append(Path(env))
+    candidates += [
+        web_root.parent,
+        web_root,
+        web_root.parent / "My_Stamina",
+        web_root.parent / "My_New_Stamina",
+    ]
+    for candidate in candidates:
+        if (candidate / "stamina" / "languages" / "core").is_dir():
+            return candidate
+    return None
+
+
+DESKTOP = _find_desktop()
+if DESKTOP is not None:
+    os.environ.setdefault("STAMINA_REPO_ROOT", str(DESKTOP))
 os.environ["DATABASE_URL"] = "sqlite:///./test_language_learning.db"
 
 import pytest  # noqa: E402
@@ -21,6 +42,8 @@ Base.metadata.drop_all(bind=engine)
 init_db()
 client = TestClient(app)
 
+needs_desktop = pytest.mark.skipif(DESKTOP is None, reason="desktop catalog not available")
+
 
 def _register() -> dict:
     cs = f"Learn-{uuid.uuid4().hex[:8]}"
@@ -32,7 +55,7 @@ def _register() -> dict:
     return res.json()
 
 
-@pytest.mark.skipif(not DESKTOP.is_dir(), reason="desktop catalog not available")
+@needs_desktop
 def test_sections_reflect_real_content() -> None:
     rows = {r["code"]: r for r in client.get("/api/languages").json()["languages"]}
     for code in ("de", "es", "fr", "it"):
@@ -43,7 +66,7 @@ def test_sections_reflect_real_content() -> None:
     assert {"warehouse", "verbs", "books", "grammar"} <= en
 
 
-@pytest.mark.skipif(not DESKTOP.is_dir(), reason="desktop catalog not available")
+@needs_desktop
 def test_profile_and_word_sets() -> None:
     profile = client.get("/api/languages/de").json()
     assert profile["flag"] == "🇩🇪"
@@ -61,7 +84,7 @@ def test_profile_and_word_sets() -> None:
     assert all(item["word"] and item["slug"] for item in page["items"])
 
 
-@pytest.mark.skipif(not DESKTOP.is_dir(), reason="desktop catalog not available")
+@needs_desktop
 def test_cefr_and_lookup_in_three_languages() -> None:
     for code in ("es", "fr", "it"):
         levels = client.get(f"/api/languages/{code}/cefr/levels").json()
@@ -74,7 +97,7 @@ def test_cefr_and_lookup_in_three_languages() -> None:
         assert "sentences" in card
 
 
-@pytest.mark.skipif(not DESKTOP.is_dir(), reason="desktop catalog not available")
+@needs_desktop
 def test_grammar_flow_uses_plugin_engine() -> None:
     levels = client.get("/api/languages/de/grammar/levels").json()
     assert any(level["code"] == "A1" for level in levels)
@@ -121,7 +144,7 @@ def test_grammar_flow_uses_plugin_engine() -> None:
         assert accepted["correct"] is True, accepted
 
 
-@pytest.mark.skipif(not DESKTOP.is_dir(), reason="desktop catalog not available")
+@needs_desktop
 def test_known_progress_lives_on_server_per_language() -> None:
     _register()
     card = client.get("/api/languages/fr/lookup?q=bonjour").json()
@@ -133,5 +156,145 @@ def test_known_progress_lives_on_server_per_language() -> None:
     assert client.get("/api/languages/de/lookup?q=Haus").json()["known"] is False
 
 
+@needs_desktop
+def test_english_word_of_day_review_and_warehouse() -> None:
+    """`en` — такой же язык раздела, как de/fr/es/it: слово дня, повторение и склад."""
+    word = client.get("/api/languages/en/word-of-day")
+    assert word.status_code == 200, word.text
+    assert word.json()["word"]
+
+    _register()
+    due = client.get("/api/languages/en/review?limit=5")
+    assert due.status_code == 200, due.text
+    rows = due.json()
+    assert rows and rows[0]["slug"]
+
+    graded = client.post(
+        "/api/languages/en/review",
+        json={"slug": rows[0]["slug"], "quality": 4},
+    )
+    assert graded.status_code == 200, graded.text
+    assert graded.json()["interval"] >= 1
+
+    warehouse = client.get("/api/languages/en/warehouse?limit=5")
+    assert warehouse.status_code == 200, warehouse.text
+    assert len(warehouse.json()) == 5
+
+
 def test_unknown_language_is_404() -> None:
     assert client.get("/api/languages/xx/sets").status_code == 404
+
+
+def test_engine_missing_is_503(monkeypatch) -> None:
+    """Без десктопного движка языковая зона честно отвечает 503, а не падает."""
+    from pathlib import Path
+
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "stamina_repo_root", Path("Z:/no-such-stamina-engine"))
+    res = client.get("/api/languages/de/progress")
+    assert res.status_code == 503
+    assert res.json()["detail"]["code"] == "engine_unavailable"
+
+
+@needs_desktop
+def test_progress_shape_matches_frontend() -> None:
+    _register()
+    data = client.get("/api/languages/de/progress").json()
+    assert data["xp"]["total"] == 0
+    assert data["cards"] == {}
+    assert data["words"] == {}
+    # Настройки — полный набор по умолчанию, как в stamina/languages/core/progress.py.
+    assert data["settings"]["daily_goal"] == 30
+    assert data["settings"]["gloss_lang"] == "ui"
+    assert data["settings"]["quality_goal"] == 20
+    assert "best_streak" in data["data"]["xp"]
+
+
+@needs_desktop
+def test_known_awards_xp_once_and_stays_in_progress() -> None:
+    _register()
+    card = client.get("/api/languages/fr/lookup?q=bonjour").json()
+    slug = card["slug"]
+    first = client.post("/api/languages/fr/known", json={"slug": slug, "known": True}).json()
+    assert first["known"] is True
+    xp_first = first["xp"]
+    assert xp_first >= 2, first
+    # Повторная отметка того же слова опыт не удваивает (award_once).
+    second = client.post("/api/languages/fr/known", json={"slug": slug, "known": True}).json()
+    assert second["xp"] == xp_first
+    progress = client.get("/api/languages/fr/progress").json()
+    assert progress["xp"]["total"] == xp_first
+    assert progress["words"].get(slug) is True
+
+
+@needs_desktop
+def test_settings_roundtrip_and_unknown_keys_ignored() -> None:
+    _register()
+    saved = client.post(
+        "/api/languages/de/settings",
+        json={"settings": {"daily_goal": 45, "autoplay": False, "nonsense": 1}},
+    ).json()["settings"]
+    assert saved["daily_goal"] == 45
+    assert saved["autoplay"] is False
+    assert "nonsense" not in saved
+    again = client.get("/api/languages/de/progress").json()["settings"]
+    assert again["daily_goal"] == 45
+    assert again["autoplay"] is False
+
+
+@needs_desktop
+def test_reading_flow_scores_with_desktop_engine() -> None:
+    """Балл чтения считает движок десктопа по alternatives, а не догадка браузера."""
+    _register()
+    queue = client.get("/api/languages/de/reading/queue").json()
+    assert queue["total"] > 0, "очередь чтения не должна быть пустой"
+    slug = queue["items"][0]["slug"]
+
+    data = client.get(f"/api/languages/de/reading/sentences/{slug}").json()
+    assert data["sentences"], data
+    assert 0 <= data["next_unread_sentence"] < len(data["sentences"])
+    assert data["translation"], "перевод карточки берётся из glosses"
+    total = len(data["sentences"])
+    text = data["sentences"][0]["text"]
+
+    good = client.post(
+        "/api/languages/de/reading/record",
+        json={
+            "slug": slug,
+            "score": 0,
+            "sentence_index": 0,
+            "total_sentences": total,
+            "self_rated": False,
+            "alternatives": [text],
+        },
+    ).json()
+    assert good["score"] >= 80, good
+    assert good["result"] == "ok", good
+    assert good["quality_filled"] >= 1
+    assert good["quality_goal"] >= 1
+
+    bad = client.post(
+        "/api/languages/de/reading/record",
+        json={
+            "slug": slug,
+            "score": 100,
+            "sentence_index": 0,
+            "total_sentences": total,
+            "self_rated": False,
+            "alternatives": ["voelliger unsinn hier"],
+        },
+    ).json()
+    # Точный балл сервер пересчитывает сам: присланная сотня не спасает.
+    assert bad["score"] < 80, bad
+    assert bad["result"] in {"low", "cap"}, bad
+
+
+def test_reading_requires_engine(monkeypatch) -> None:
+    from pathlib import Path
+
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "stamina_repo_root", Path("Z:/no-such-stamina-engine"))
+    res = client.get("/api/languages/de/reading/queue")
+    assert res.status_code == 503

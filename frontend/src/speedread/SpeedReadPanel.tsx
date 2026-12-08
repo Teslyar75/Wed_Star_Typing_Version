@@ -123,7 +123,7 @@ export default function SpeedReadPanel({ onOpenBridge }: SpeedProps) {
   useEffect(() => {
     const meta = pages.find((p) => p.id === page);
     setDeepRoute([{ slug: page, label: meta?.label || page }]);
-    setZoneScreens("speed", pages.map((p) => ({ slug: p.id, label: p.label })));
+    setZoneScreens("speedread", pages.map((p) => ({ slug: p.id, label: p.label })));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- labels from t() at render
   }, [page]);
 

@@ -9,7 +9,7 @@ html[data-shape-panel="booth"] {
   --st-clip: none;
   --st-glow-filter: none;
 }
-html[data-shape-panel="booth"] :is(.panel, .panel-inset, .inst-panel, .mission-card, .crew-card, .help-modal, .pin-modal, .debrief-modal, .gut-modal, .crew-honor, .crew-enroll) {
+html[data-shape-panel="booth"] :is(.panel, .panel-inset, .inst-panel, .mission-card, .crew-card, .help-modal, .pin-modal, .debrief-modal, .gut-modal, .crew-honor, .crew-enroll, .en-book-drill-card, .en-verb-ref, .en-verb-portal-dialog) {
   border-radius: var(--st-shape-radius, 14px 14px 3px 3px);
   clip-path: none;
   backdrop-filter: none;
@@ -78,7 +78,7 @@ html[data-skin] :is(.route-title, .brand, .ce-title, .help-modal-h h2) {
 }
 
 /* ── Карточки «газета»: светлая бумага, чёрная печать, двойная линейка колонки ── */
-html[data-shape-card="newspaper"] :is(.en-wh-face, .en-wh-row, .ce-card, .mission-card, .en-review-card, .en-card) {
+html[data-shape-card="newspaper"] :is(.en-wh-face, .en-wh-row, .ce-card, .mission-card, .en-review-card, .en-card, .en-book-drill-card, .en-verb-ref) {
   --st-text: var(--st-ink, #1d1d1b);
   --st-muted: #4b463d;
   --st-cyan: #1f4466;
@@ -107,4 +107,16 @@ html[data-shape-card="newspaper"] .en-wh-face .en-wh-line.on {
 html[data-shape-card="newspaper"] :is(.ce-card.on, .mission-card.on) {
   outline: 3px solid var(--st-line, #c8102e);
   outline-offset: 2px;
+}
+
+/* ── Светлые скины (scriptorium, zen_garden): читаемые панели, тени и модалки ── */
+html[data-skin-tone="light"] :is(.panel, .panel-inset, .inst-panel, .en-book-drill-card, .en-verb-ref, .en-verb-portal-dialog, .cmp-menu) {
+  --st-frame-fill: color-mix(in srgb, var(--st-panel) 88%, transparent);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--st-text) 12%, transparent);
+}
+html[data-skin-tone="light"] .top-bar {
+  background: color-mix(in srgb, var(--st-bg2, var(--st-bg)) 90%, transparent);
+}
+html[data-skin-tone="light"] .en-verb-portal-backdrop {
+  background: color-mix(in srgb, var(--st-bg) 72%, rgba(0, 0, 0, 0.35));
 }

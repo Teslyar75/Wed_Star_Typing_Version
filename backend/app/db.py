@@ -71,6 +71,11 @@ def init_db() -> None:
     from app import api_monkeytype as _mt  # noqa: F401
     from app import teacher_access as _teacher  # noqa: F401
     from app import course_progress as _course  # noqa: F401
+    from app import api_orion as _orion  # noqa: F401 — orion_* таблицы нужны _ensure_columns
+    from app import content_models as _content  # noqa: F401 — общая база контента
+    from app import accounts_models as _accounts  # noqa: F401 — аккаунты, успехи, рейтинг
+    from app import book_cards as _book_cards  # noqa: F401 — карточки предложений из книг
+    from app.lounge_sim import engine as _term_eng  # noqa: F401 — терминальные тренажёры
 
     Base.metadata.create_all(bind=engine)
     _ensure_columns()
@@ -116,6 +121,8 @@ def _ensure_columns() -> None:
         if url.startswith("sqlite"):
             for table, col, typedef in alters:
                 rows = conn.execute(text(f"PRAGMA table_info({table})")).fetchall()
+                if not rows:
+                    continue          # таблицы ещё нет — create_all её создаст целиком
                 names = {r[1] for r in rows}
                 if col not in names:
                     conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {typedef}"))
@@ -143,6 +150,15 @@ def _ensure_columns() -> None:
                 ),
                 {"t": table, "c": col},
             ).fetchone()
+            has_table = conn.execute(
+                text(
+                    "SELECT 1 FROM information_schema.tables "
+                    "WHERE table_name = :t"
+                ),
+                {"t": table},
+            ).fetchone()
+            if not has_table:
+                continue              # таблицы ещё нет — create_all её создаст целиком
             if not exists:
                 conn.execute(text(f'ALTER TABLE "{table}" ADD COLUMN "{col}" {typedef}'))
 

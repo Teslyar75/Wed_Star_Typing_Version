@@ -52,6 +52,22 @@ export default function GuideDialog() {
   useEffect(() => {
     if (!popup) return;
     const onKey = (e: KeyboardEvent) => {
+      // Пока игрок печатает (позывной «George Orwell»), клавиши принадлежат полю:
+      // пробел и Enter — обычные символы, а не «дальше».
+      const tgt = e.target as HTMLElement | null;
+      const typing =
+        !!tgt &&
+        (tgt.tagName === "INPUT" ||
+          tgt.tagName === "TEXTAREA" ||
+          tgt.tagName === "SELECT" ||
+          tgt.isContentEditable);
+      if (typing) return;
+      // Кнопка в фокусе — Enter/пробел принадлежат ей, а не «дальше».
+      const active = document.activeElement as HTMLElement | null;
+      if (active && active !== document.body && active.tagName === "BUTTON" &&
+          (e.key === "Enter" || e.key === " ")) {
+        return;
+      }
       const g = useGuide.getState();
       const k = e.key.toLowerCase();
       let hit = true;
@@ -73,7 +89,7 @@ export default function GuideDialog() {
   const g = guideById(st.id);
   const last = popup.idx + 1 >= popup.lines.length;
   return (
-    <aside ref={boxRef} style={bottom !== null ? { bottom } : undefined} className="guide-dlg" role="dialog" aria-live="polite" aria-label={g?.name || "Гид"} data-trigger={popup.trigger}>
+    <aside ref={boxRef} style={bottom !== null ? { bottom } : undefined} className="guide-dlg" role="status" aria-live="polite" aria-label={g?.name || "Гид"} data-trigger={popup.trigger}>
       <div className="guide-portrait" aria-hidden>
         {g?.portrait || "◎"}
       </div>

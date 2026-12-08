@@ -9,40 +9,39 @@ from __future__ import annotations
 
 import unicodedata
 import zlib
-from datetime import datetime
+from datetime import date
 from functools import lru_cache
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
-from sqlalchemy import Boolean, DateTime, Integer, String, UniqueConstraint, func
-from sqlalchemy.orm import Mapped, Session, mapped_column
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 
 from app.api_languages import _ensure_repo_path
 from app.auth_deps import get_current_pilot, get_optional_pilot
-from app.db import Base, get_db
+from app.config import settings
+from app.content_source import get_content_source, get_vocab_source
+
+#: Словари из общей базы (см. `db_vocab.py`). Флаг — в настройках.
+CONTENT_VOCAB_FROM_DB = bool(getattr(settings, "content_vocab_from_db", True))
+from app.db import get_db
+from app.language_overview import build_overview, build_sectors, study_slugs
+from app.language_progress import (
+    DEFAULT_SETTINGS,
+    LanguageWordProgress,  # noqa: F401  (регистрация модели на Base)
+    known_slugs,
+    load_progress,
+)
 from app.pilots import Pilot
 from app import course_progress as course
 
 router = APIRouter(prefix="/api/languages/{code}", tags=["language-learning"])
 
-
-class LanguageWordProgress(Base):
-    """Отметки «знаю» по словам языков плагинов — один аккаунт на все устройства."""
-
-    __tablename__ = "language_word_progress"
-    __table_args__ = (
-        UniqueConstraint("pilot_id", "language", "slug", name="uq_lang_word_pilot"),
-    )
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    pilot_id: Mapped[int] = mapped_column(Integer, index=True, nullable=False)
-    language: Mapped[str] = mapped_column(String(8), nullable=False)
-    slug: Mapped[str] = mapped_column(String(256), nullable=False)
-    known: Mapped[bool] = mapped_column(Boolean, default=False)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
-    )
+#: Языки, которые умеет веб-раздел «Иностранные языки». Новый плагин на десктопе
+#: появляется здесь добавлением кода: иначе неизвестный код — честный 404.
+#: `en` тоже здесь: раздел показывает английский в общем списке и использует
+#: те же словарь/повторение/склад, что и остальные плагины.
+LEARNABLE_CODES = ("de", "fr", "es", "it", "en")
 
 
 class KnownIn(BaseModel):
@@ -72,20 +71,124 @@ def _plugin(code: str):
 
 
 def _require_plugin(code: str):
+    """Плагин языка: 404 — такого языка нет, 503 — движка нет рядом с сервером."""
+    if code.lower() not in LEARNABLE_CODES:
+        raise HTTPException(404, "unknown learning language")
+    # For HTTP content source, stamina might not be available locally
+    source = get_content_source()
+    if hasattr(source, '_get_registry'):  # LocalStaminaSource
+        if not settings.stamina_available():
+            raise HTTPException(
+                503,
+                detail={
+                    "code": "engine_unavailable",
+                    "message": "Движок языков (stamina) не найден рядом с веб-сервером.",
+                },
+            )
     plugin = _plugin(code)
     if plugin is None:
-        raise HTTPException(404, "unknown learning language")
+        # Try to get from content source
+        meta = source.language(code)
+        if meta is None:
+            raise HTTPException(
+                503,
+                detail={
+                    "code": "language_plugin_unavailable",
+                    "message": f"Плагин языка {code} не загрузился.",
+                },
+            )
+        # Create a minimal plugin-like object for metadata
+        from types import SimpleNamespace
+        plugin = SimpleNamespace(
+            code=meta.code,
+            name_native=meta.name_native,
+            name_target=meta.name_target,
+            flag_emoji=meta.flag_emoji,
+            cefr_levels=meta.cefr_levels,
+            freq_sets=[
+                SimpleNamespace(
+                    id=f.id,
+                    size=f.size,
+                    name_en=f.name_en,
+                    name_target=f.name_target,
+                    short_code=f.short_code,
+                )
+                for f in meta.freq_sets
+            ],
+            thematic_sets=meta.thematic_sets,
+        )
     return plugin
 
 
-@lru_cache(maxsize=8)
+def _db_vocab_ready(code: str) -> bool:
+    """Есть ли словарь языка в общей базе (сид из десктопа выполнен)."""
+    try:
+        from app.db_vocab import DbVocabSource
+
+        return DbVocabSource(code).count_all() > 0
+    except Exception:  # noqa: BLE001 — база может быть недоступна, это не повод падать
+        return False
+
+
 def _vocab(code: str):
-    return _require_plugin(code).load_vocab()
+    """Словарь языка: из общей базы, иначе прежний путь.
+
+    Целевой режим — база (`seed_vocab.py` кладёт словари из релиза десктопа).
+    Откат оставлен на случай пустой таблицы: пока сид не выполнен, работает
+    прежний источник, чтобы языковая зона не пропадала.
+    """
+    if CONTENT_VOCAB_FROM_DB and _db_vocab_ready(code):
+        from app.db_vocab import DbVocabSource
+
+        return DbVocabSource(code)
+    return get_vocab_source(code)
 
 
-@lru_cache(maxsize=8)
 def _engine(code: str):
-    return _require_plugin(code).get_grammar_engine()
+    """Get grammar engine - only available with local stamina."""
+    source = get_content_source()
+    if hasattr(source, '_get_engine'):
+        return source._get_engine(code)
+    # For HTTP source, grammar engine operations are handled differently
+    # This will raise when grammar endpoints are called without local stamina
+    raise HTTPException(
+        503,
+        detail={
+            "code": "grammar_engine_unavailable",
+            "message": "Грамматический движок недоступен в режиме HTTP контента.",
+        },
+    )
+
+
+def _engine_or_none(code: str):
+    """Движок для справки о разделах: его отсутствие не должно ронять профиль."""
+    try:
+        return _engine(code)
+    except HTTPException:
+        return None
+    except Exception:
+        return None
+
+
+#: Разделы, которые есть только у английского: он живёт отдельным пакетом
+#: `stamina/english` со своими API (склад, глаголы, книга). Это возможности
+#: отсека, а не наполнение склада: пустой склад — всё равно раздел.
+EN_ONLY_SECTIONS = ("warehouse", "verbs", "books")
+
+
+def _english_content_present() -> bool:
+    """Есть ли на диске английский контент (словарь и грамматика)."""
+    root = settings.repo_root()
+    english = root / "stamina" / "english"
+    return (english / "data" / "vocab.json").is_file() or (
+        english / "grammar" / "lessons" / "index.json"
+    ).is_file()
+
+
+def _english_grammar_present() -> bool:
+    """У английского грамматика своя (`stamina.english.grammar`), не движок плагина."""
+    root = settings.repo_root()
+    return (root / "stamina" / "english" / "grammar" / "lessons" / "index.json").is_file()
 
 
 def _sections(plugin) -> list[str]:
@@ -100,26 +203,30 @@ def _sections(plugin) -> list[str]:
         if getattr(plugin, "freq_sets", None):
             sections.append("frequency")
         sections.append("reading")
-    engine = _engine(plugin.code)
+    engine = _engine_or_none(plugin.code)
     if engine and hasattr(engine, "levels") and engine.levels():
         sections.append("grammar")
     if engine and hasattr(engine, "tables") and engine.tables():
         sections.append("tables")
-    if plugin.code == "en":
-        # Мёрфи лежит в english/grammar, а не в плагине, но он реально доступен.
-        sections.extend(["grammar", "warehouse", "verbs", "books", "thematic"])
+    # Английский — отдельный пакет с собственными разделами (склад, глаголы, книга).
+    if plugin.code == "en" and _english_content_present():
+        sections.extend(EN_ONLY_SECTIONS)
+        # У него грамматика не через движок плагина (у EnglishGrammarEngine нет levels()).
+        if _english_grammar_present() and "grammar" not in sections:
+            sections.append("grammar")
     return list(dict.fromkeys(sections))
 
 
+def _get_vocab_counts(source, code: str) -> tuple[int, int]:
+    """Get vocab count and examples count from source."""
+    if hasattr(source, '_words'):  # Local source
+        return len(source._words), sum(len(w.examples) for w in source._words.values())
+    # For HTTP source, we'd need to fetch counts - fallback to 0 for now
+    return 0, 0
+
+
 def _known_slugs(db: Session, code: str, pilot_id: int) -> set[str]:
-    if not pilot_id:
-        return set()
-    rows = (
-        db.query(LanguageWordProgress.slug)
-        .filter(LanguageWordProgress.pilot_id == pilot_id, LanguageWordProgress.language == code)
-        .all()
-    )
-    return {r[0] for r in rows}
+    return known_slugs(db, pilot_id, code)
 
 
 def _word_id(slug: str) -> int:
@@ -244,10 +351,13 @@ def language_profile(code: str) -> dict[str, Any]:
     all_lessons = engine.lessons() if has_lessons else []
     lesson_count = len(all_lessons)
     drill_count = sum(len(lesson.get("drills") or []) for lesson in all_lessons)
-    with_gloss = {
-        lang: sum(1 for w in source._words.values() if w.translations.get(lang))
-        for lang in ("ru", "en")
-    }
+    vocab_count, examples_count = _get_vocab_counts(source, code)
+    with_gloss = {"ru": 0, "en": 0}
+    if hasattr(source, '_words'):
+        with_gloss = {
+            lang: sum(1 for w in source._words.values() if w.translations.get(lang))
+            for lang in ("ru", "en")
+        }
     return {
         "code": code,
         "name": plugin.name_target,
@@ -255,8 +365,8 @@ def language_profile(code: str) -> dict[str, Any]:
         "flag": plugin.flag_emoji,
         "sections": _sections(plugin),
         "counts": {
-            "vocab": len(source._words),
-            "examples": sum(len(w.examples) for w in source._words.values()),
+            "vocab": vocab_count,
+            "examples": examples_count,
             "levels": len(levels),
             "lessons": lesson_count,
             "drills": drill_count,
@@ -439,17 +549,227 @@ def language_known(
     slug = body.slug.strip()
     if not slug:
         raise HTTPException(400, "empty slug")
-    row = (
-        db.query(LanguageWordProgress)
-        .filter_by(pilot_id=pilot.id, language=code, slug=slug)
-        .first()
-    )
-    if row is None:
-        row = LanguageWordProgress(pilot_id=pilot.id, language=code, slug=slug)
-        db.add(row)
-    row.known = bool(body.known)
-    db.commit()
-    return {"ok": True, "known": row.known, "wh_state": "known" if row.known else ""}
+    progress = load_progress(db, pilot.id, code)
+    progress.set_known(slug, bool(body.known))
+    xp = int(progress.data["xp"].get("total", 0) or 0)
+    return {
+        "ok": True,
+        "known": progress.is_known(slug),
+        "wh_state": "known" if progress.is_known(slug) else "",
+        "xp": xp,
+    }
+
+
+class PracticeIn(BaseModel):
+    source: str = "set"
+    set_id: str | None = None
+    length: int = 10
+    slugs: list[str] | None = None
+
+
+class PracticeAnswerIn(BaseModel):
+    slug: str
+    ok: bool = False
+    mode: str = "choice"
+
+
+def _mission_out(mission) -> dict[str, Any]:
+    """Миссия MissionGenerator → карта, которую ждёт фронтенд (choice/fill)."""
+    expected = mission.expected
+    expected_list = [expected] if isinstance(expected, str) else list(expected or [])
+    return {
+        "slug": mission.slug,
+        "mode": mission.mode,
+        "type": "choice" if mission.mode == "choice" else "fill",
+        "prompt": mission.prompt,
+        "options": list(mission.options or []),
+        "answer": expected_list,
+        "why": "",
+        "word": (mission.word.lemma if mission.word else "") or "",
+    }
+
+
+@router.post("/practice")
+def language_practice(
+    code: str,
+    body: PracticeIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot = Depends(get_current_pilot),
+) -> dict[str, Any]:
+    """Миссии практики: источник (set | due | mistakes) → сессия через MissionGenerator."""
+    plugin = _require_plugin(code)
+    progress = load_progress(db, pilot.id, code)
+    vocab = _vocab(code)
+
+    source = body.source if body.source in ("set", "due", "mistakes") else "set"
+    slugs: list[str] = []
+    if source == "set":
+        if not body.set_id:
+            raise HTTPException(422, "set_id is required for source=set")
+        chosen = next((f for f in plugin.freq_sets if f.id == body.set_id), None)
+        if chosen is None:
+            raise HTTPException(404, "set not found")
+        slugs = list(vocab.get_slugs_by_freq_band(body.set_id)[: chosen.size])
+    elif source == "due":
+        slugs = progress.get_due_cards(list(progress.data.get("cards") or {}), 200)
+    elif source == "mistakes":
+        slugs = list(progress.mistakes(7))
+
+    missions: list[dict[str, Any]] = []
+    if slugs:
+        from stamina.languages.core import MissionGenerator
+
+        generator = MissionGenerator(vocab, progress, progress.settings)
+        built = generator.generate_session(slugs, new_limit=body.length, review_limit=body.length)
+        missions = [ _mission_out(m) for m in built[: body.length] ]
+        if not missions:
+            built = generator.cards_session(slugs, body.length)
+            missions = [ _mission_out(m) for m in built[: body.length] ]
+
+    return {"missions": missions, "source": source, "slugs": slugs, "total": len(missions)}
+
+
+@router.post("/practice/answer")
+def language_practice_answer(
+    code: str,
+    body: PracticeAnswerIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot = Depends(get_current_pilot),
+) -> dict[str, Any]:
+    """Отметить попытку практики: true — правильный ответ (XP), false — ошибка (шлейф)."""
+    _require_plugin(code)
+    progress = load_progress(db, pilot.id, code)
+    slug = body.slug.strip()
+    if not slug:
+        raise HTTPException(400, "empty slug")
+    progress.record_attempt(slug, bool(body.ok), body.mode)
+    return {"ok": True, "slug": slug, "correct": bool(body.ok)}
+
+
+# --- Слово дня (word-of-day) -----------------------------------------------
+
+@router.get("/word-of-day")
+def language_word_of_day(code: str) -> dict[str, Any]:
+    """Слово дня для обзора языка: детерминированный выбор по дню, как на десктопе."""
+    plugin = _require_plugin(code)
+    source = _vocab(code)
+    slugs = [s for s in (source.get_all_slugs() or []) if s]
+    if not slugs:
+        return {"id": 0, "word": "", "translation": "", "example": "", "rank": 0, "pos": ""}
+    idx = date.today().toordinal() % len(slugs)
+    word = source.get_word(slugs[idx])
+    if word is None:
+        return {"id": 0, "word": "", "translation": "", "example": "", "rank": 0, "pos": ""}
+    gloss = list(word.translations.get("ru") or []) or list(word.translations.get("en") or [])
+    return {
+        "id": _word_id(word.slug),
+        "word": word.lemma,
+        "translation": "; ".join(gloss),
+        "example": (word.examples[0].text if word.examples else "") or "",
+        "rank": int(word.frequency_rank or 0),
+        "pos": word.pos or "",
+    }
+
+
+# --- Повторение (review) --------------------------------------------------
+
+class ReviewIn(BaseModel):
+    slug: str
+    quality: int = 0
+
+
+def _warehouse_rows(
+    source,
+    code: str,
+    progress,
+    slugs: list[str],
+) -> list[dict[str, Any]]:
+    """Слова-строки склада: сериализация движка + интервал SM-2 карточки."""
+    known = {slug for slug, v in (progress.data.get("words") or {}).items() if (v or {}).get("known")}
+    out: list[dict[str, Any]] = []
+    for slug in slugs:
+        entry = source.get_word(slug)
+        if entry is None:
+            continue
+        row = _serialize(entry, code, known)
+        row["interval"] = progress.get_card(slug).interval
+        out.append(row)
+    return out
+
+
+@router.get("/review")
+def language_review(
+    code: str,
+    limit: int = Query(40, ge=1, le=120),
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> list[dict[str, Any]]:
+    """Очередь повторения: due-карточки языка по SM-2 - экран 'Проверка' отсека."""
+    _require_plugin(code)
+    source = _vocab(code)
+    progress = load_progress(db, pilot.id if pilot else 0, code)
+    slugs = [s for s in (source.get_all_slugs() or []) if s]
+    due = progress.get_due_cards(slugs, limit=limit)
+    return _warehouse_rows(source, code, progress, due)
+
+
+@router.post("/review")
+def language_review_grade(
+    code: str,
+    body: ReviewIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_current_pilot),
+) -> dict[str, Any]:
+    """Оценить карточку повторения: SM-2 интервал + попытка в журнал (порт десктопного _grade_review)."""
+    _require_plugin(code)
+    progress = load_progress(db, pilot.id, code)
+    slug = body.slug.strip()
+    if not slug:
+        raise HTTPException(400, "empty slug")
+    card = progress.get_card(slug)
+    from stamina.languages.core.scheduler import SM2Scheduler
+
+    updated = SM2Scheduler.next_interval(card, int(body.quality))
+    progress.update_card(slug, updated)
+    progress.record_attempt(slug, int(body.quality) >= 3, "review", quality=int(body.quality))
+    return {
+        "ease": updated.ease_factor,
+        "interval": updated.interval,
+        "reps": updated.repetitions,
+        "due": updated.due_date.isoformat() if updated.due_date else None,
+        "preview_days": updated.interval,
+    }
+
+
+# --- Склад (warehouse) ----------------------------------------------------
+
+@router.get("/warehouse")
+def language_warehouse(
+    code: str,
+    q: str = "",
+    limit: int = Query(40, ge=1, le=120),
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> list[dict[str, Any]]:
+    """Склад отсека: due-карточки (или поиск по слагу/лемме) со интервалами."""
+    _require_plugin(code)
+    source = _vocab(code)
+    progress = load_progress(db, pilot.id if pilot else 0, code)
+    slugs_all = [s for s in (source.get_all_slugs() or []) if s]
+    needle = q.strip().casefold()
+    if needle:
+        picked: list[str] = []
+        for slug in slugs_all:
+            entry = source.get_word(slug)
+            hay = slug.casefold()
+            if entry is not None and entry.lemma:
+                hay = f"{slug} {entry.lemma}".casefold()
+            if needle in hay:
+                picked.append(slug)
+            if len(picked) >= limit:
+                break
+        return _warehouse_rows(source, code, progress, picked)
+    return _warehouse_rows(source, code, progress, progress.get_due_cards(slugs_all, limit=limit))
 
 
 # --- Грамматика плагина ----------------------------------------------------
@@ -476,9 +796,22 @@ def _grammar_engine(code: str):
     return engine
 
 
+def _grammar_from_source(code: str, source, endpoint: str, **params) -> dict[str, Any] | list[dict[str, Any]]:
+    """Get grammar data from content source (for HTTP mode)."""
+    if hasattr(source, 'grammar_levels'):  # ContentSource protocol
+        method = getattr(source, endpoint)
+        return method(code, **params)
+    raise HTTPException(503, "Grammar not available in this content source mode")
+
+
 @router.get("/grammar/levels")
 def grammar_levels(code: str) -> list[dict[str, Any]]:
-    return _grammar_engine(code).levels()
+    engine = _engine_or_none(code)
+    if engine and hasattr(engine, "levels"):
+        return engine.levels()
+    # Fallback to content source
+    source = get_content_source()
+    return _grammar_from_source(code, source, "grammar_levels")
 
 
 @router.get("/grammar/lessons")
@@ -488,28 +821,33 @@ def grammar_lesson_list(
     db: Session = Depends(get_db),
     pilot: Pilot | None = Depends(get_optional_pilot),
 ) -> dict[str, Any]:
-    engine = _grammar_engine(code)
-    summaries = engine.lesson_summaries(level.upper()) if level and hasattr(engine, "lesson_summaries") else []
-    if not summaries and engine:
-        summaries = [
-            _lesson_row(code, lesson, i)
-            for i, lesson in enumerate(engine.lessons(level.upper() or None), 1)
-        ]
+    engine = _engine_or_none(code)
+    if engine:
+        summaries = engine.lesson_summaries(level.upper()) if level and hasattr(engine, "lesson_summaries") else []
+        if not summaries:
+            summaries = [
+                _lesson_row(code, lesson, i)
+                for i, lesson in enumerate(engine.lessons(level.upper() or None), 1)
+            ]
+        else:
+            summaries = [
+                {
+                    "id": row.get("id", ""),
+                    "n": int(row.get("order") or i),
+                    "level": row.get("level", level.upper()),
+                    "module": row.get("subtitle", "") or ", ".join(row.get("topics") or []),
+                    "title": row.get("title", ""),
+                    "en": "",
+                    "summary": row.get("subtitle", ""),
+                    "theory_count": 0,
+                    "exercise_count": int(row.get("drill_count") or 0),
+                }
+                for i, row in enumerate(summaries, 1)
+            ]
     else:
-        summaries = [
-            {
-                "id": row.get("id", ""),
-                "n": int(row.get("order") or i),
-                "level": row.get("level", level.upper()),
-                "module": row.get("subtitle", "") or ", ".join(row.get("topics") or []),
-                "title": row.get("title", ""),
-                "en": "",
-                "summary": row.get("subtitle", ""),
-                "theory_count": 0,
-                "exercise_count": int(row.get("drill_count") or 0),
-            }
-            for i, row in enumerate(summaries, 1)
-        ]
+        # HTTP mode
+        source = get_content_source()
+        summaries = _grammar_from_source(code, source, "grammar_lessons", level=level)
     worked = course.worked_keys(db, pilot.id if pilot else 0, code, "lesson")
     summaries = course.unworked_first(
         summaries, lambda row: course.lesson_key(str(row.get("id") or "")), worked
@@ -526,73 +864,85 @@ def grammar_lesson_detail(
     db: Session = Depends(get_db),
     pilot: Pilot | None = Depends(get_optional_pilot),
 ) -> dict[str, Any]:
-    engine = _grammar_engine(code)
-    lesson = engine.lesson(lesson_id)
-    if not lesson:
-        raise HTTPException(404, "lesson not found")
-    bridge = engine.bridge(lesson_id) if engine else {}
-    theory = []
-    examples = []
-    for block in lesson.get("theory") or []:
-        kind = block.get("kind")
-        if kind == "text":
-            theory.append({"p": block.get("text", "")})
-        elif kind == "rule":
-            theory.append({"h": block.get("title", ""), "p": block.get("text", "")})
-        elif kind == "table":
-            table = engine.table(block.get("ref", "")) if engine else None
-            if table:
-                theory.append(
+    engine = _engine_or_none(code)
+    if engine:
+        lesson = engine.lesson(lesson_id)
+        if not lesson:
+            raise HTTPException(404, "lesson not found")
+        bridge = engine.bridge(lesson_id) if engine else {}
+        theory = []
+        examples = []
+        for block in lesson.get("theory") or []:
+            kind = block.get("kind")
+            if kind == "text":
+                theory.append({"p": block.get("text", "")})
+            elif kind == "rule":
+                theory.append({"h": block.get("title", ""), "p": block.get("text", "")})
+            elif kind == "table":
+                table = engine.table(block.get("ref", "")) if engine else None
+                if table:
+                    theory.append(
+                        {
+                            "h": table.get("title", ""),
+                            "table": {"head": table.get("columns", []), "rows": table.get("rows", [])},
+                        }
+                    )
+            elif kind == "example":
+                examples.append(
                     {
-                        "h": table.get("title", ""),
-                        "table": {"head": table.get("columns", []), "rows": table.get("rows", [])},
+                        "en": block.get("de", "") or block.get("text", ""),
+                        "ru": block.get("ru", "") or block.get("translation", ""),
                     }
                 )
-        elif kind == "example":
-            examples.append(
+        drills = []
+        for drill in lesson.get("drills") or []:
+            answers = drill.get("answer") or []
+            if isinstance(answers, str):
+                answers = [answers]
+            typ = str(drill.get("type", "fill"))
+            drills.append(
                 {
-                    "en": block.get("de", "") or block.get("text", ""),
-                    "ru": block.get("ru", "") or block.get("translation", ""),
+                    "id": drill.get("id", ""),
+                    "type": typ,
+                    "q": drill.get("prompt", ""),
+                    "options": list(drill.get("options") or []),
+                    "a": _accepted_answers(code, [str(item) for item in answers], typ),
+                    "why": drill.get("why", ""),
                 }
             )
-    drills = []
-    for drill in lesson.get("drills") or []:
-        answers = drill.get("answer") or []
-        if isinstance(answers, str):
-            answers = [answers]
-        typ = str(drill.get("type", "fill"))
-        drills.append(
-            {
-                "id": drill.get("id", ""),
-                "type": typ,
-                "q": drill.get("prompt", ""),
-                "options": list(drill.get("options") or []),
-                "a": _accepted_answers(code, [str(item) for item in answers], typ),
-                "why": drill.get("why", ""),
-            }
-        )
-    trap = bridge.get("trap")
-    can_do = bridge.get("can_do")
-    pid = pilot.id if pilot else 0
-    worked = course.worked_keys(db, pid, code)
-    for drill in drills:
-        drill["worked"] = course.exercise_key(lesson_id, str(drill.get("id") or "")) in worked
-    return {
-        **_lesson_row(code, lesson, int(lesson.get("order") or 0)),
-        "worked": course.lesson_key(lesson_id) in worked,
-        "can_do": [can_do] if isinstance(can_do, str) else list(can_do or []),
-        "bridge": bridge.get("bridge", ""),
-        "traps": [{"bad": "", "good": "", "why": trap}] if trap else [],
-        "theory": theory,
-        "examples": examples,
-        "exercises": drills,
-    }
+        trap = bridge.get("trap")
+        can_do = bridge.get("can_do")
+        pid = pilot.id if pilot else 0
+        worked = course.worked_keys(db, pid, code)
+        for drill in drills:
+            drill["worked"] = course.exercise_key(lesson_id, str(drill.get("id") or "")) in worked
+        return {
+            **_lesson_row(code, lesson, int(lesson.get("order") or 0)),
+            "worked": course.lesson_key(lesson_id) in worked,
+            "can_do": [can_do] if isinstance(can_do, str) else list(can_do or []),
+            "bridge": bridge.get("bridge", ""),
+            "traps": [{"bad": "", "good": "", "why": trap}] if trap else [],
+            "theory": theory,
+            "examples": examples,
+            "exercises": drills,
+        }
+    # HTTP mode
+    source = get_content_source()
+    lesson = _grammar_from_source(code, source, "grammar_lesson", lesson_id=lesson_id)
+    if not lesson:
+        raise HTTPException(404, "lesson not found")
+    # For HTTP mode, we return the lesson data as-is from the content API
+    # The frontend expects the same structure
+    return lesson
 
 
 @router.get("/grammar/tables")
 def grammar_tables(code: str, level: str = "") -> list[dict[str, Any]]:
-    engine = _grammar_engine(code)
-    return engine.tables(level.upper() or None) if hasattr(engine, "tables") else []
+    engine = _engine_or_none(code)
+    if engine and hasattr(engine, "tables"):
+        return engine.tables(level.upper() or None)
+    source = get_content_source()
+    return _grammar_from_source(code, source, "grammar_tables", level=level)
 
 
 @router.post("/grammar/check")
@@ -609,51 +959,394 @@ def grammar_check(
     даёт объяснение «почему» и эталон, но его внутренняя нормализация слишком
     мягкая для кнопок, поэтому итоговое решение принимается здесь.
     """
-    engine = _grammar_engine(code)
-    lesson = engine.lesson(body.lesson_id)
-    if not lesson:
-        raise HTTPException(404, "lesson not found")
-    drill = next(
-        (d for d in lesson.get("drills") or [] if d.get("id") == body.drill_id),
-        None,
-    )
-    if drill is None:
-        raise HTTPException(404, "drill not found")
-    from stamina.languages.core.base import Exercise
-
-    expected = drill.get("answer") or []
-    if isinstance(expected, str):
-        expected = [expected]
-    exercise = Exercise(
-        id=str(drill.get("id", "")),
-        topic_id=body.lesson_id,
-        type=str(drill.get("type", "fill")),
-        prompt=str(drill.get("prompt", "")),
-        expected_answer=[str(a) for a in expected],
-        options=[str(o) for o in drill.get("options") or []],
-        metadata={"why": drill.get("why", ""), "lesson_id": body.lesson_id},
-    )
-    verdict = engine.validate_answer(exercise, body.answer.strip())
-    typ = str(drill.get("type", "fill"))
-    expected_strings = [str(a) for a in expected]
-    accepted = _accepted_answers(code, expected_strings, typ)
-    correct = body.answer.strip() in accepted
-    if correct and pilot:
-        course.mark_worked(
-            db, pilot.id, code, "exercise",
-            course.exercise_key(body.lesson_id, str(drill.get("id") or body.drill_id)),
+    engine = _engine_or_none(code)
+    if engine:
+        lesson = engine.lesson(body.lesson_id)
+        if not lesson:
+            raise HTTPException(404, "lesson not found")
+        drill = next(
+            (d for d in lesson.get("drills") or [] if d.get("id") == body.drill_id),
+            None,
         )
-        course.finish_lesson(
-            db,
-            pilot.id,
-            code,
-            body.lesson_id,
-            [str(d.get("id") or "") for d in lesson.get("drills") or [] if d.get("id")],
+        if drill is None:
+            raise HTTPException(404, "drill not found")
+        from stamina.languages.core.base import Exercise
+
+        expected = drill.get("answer") or []
+        if isinstance(expected, str):
+            expected = [expected]
+        exercise = Exercise(
+            id=str(drill.get("id", "")),
+            topic_id=body.lesson_id,
+            type=str(drill.get("type", "fill")),
+            prompt=str(drill.get("prompt", "")),
+            expected_answer=[str(a) for a in expected],
+            options=[str(o) for o in drill.get("options") or []],
+            metadata={"why": drill.get("why", ""), "lesson_id": body.lesson_id},
+        )
+        verdict = engine.validate_answer(exercise, body.answer.strip())
+        typ = str(drill.get("type", "fill"))
+        expected_strings = [str(a) for a in expected]
+        accepted = _accepted_answers(code, expected_strings, typ)
+        correct = body.answer.strip() in accepted
+        if correct and pilot:
+            course.mark_worked(
+                db, pilot.id, code, "exercise",
+                course.exercise_key(body.lesson_id, str(drill.get("id") or body.drill_id)),
+            )
+            course.finish_lesson(
+                db,
+                pilot.id,
+                code,
+                body.lesson_id,
+                [str(d.get("id") or "") for d in lesson.get("drills") or [] if d.get("id")],
+            )
+        return {
+            "correct": correct,
+            "score": 1.0 if correct else 0.0,
+            "feedback": "" if correct else (str(drill.get("why") or "") or verdict.feedback or ""),
+            "correct_answer": expected_strings[0] if expected_strings else verdict.correct_answer,
+            "answers": expected_strings,
+        }
+    # HTTP mode
+    source = get_content_source()
+    return _grammar_from_source(code, source, "grammar_check", lesson_id=body.lesson_id, drill_id=body.drill_id, answer=body.answer)
+
+
+# --- Прогресс и настройки ----------------------------------------------------
+
+@router.get("/progress")
+def language_progress(
+    code: str,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict[str, Any]:
+    """Прогресс языка в форме, которую ждёт фронтенд (xp/cards/words/settings)."""
+    _require_plugin(code)
+    return load_progress(db, pilot.id if pilot else 0, code).to_json()
+
+
+@router.get("/overview")
+def language_overview(
+    code: str,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict[str, Any]:
+    """Обзор «КУРС НА СЕГОДНЯ»: due, new_available, streak, best_streak, session_len, sectors."""
+    plugin = _require_plugin(code)
+    vocab = _vocab(code)
+    progress = load_progress(db, pilot.id if pilot else 0, code)
+    result = build_overview(progress, study_slugs(plugin, vocab))
+    result["sectors"] = build_sectors(plugin, vocab, progress)
+    return result
+
+
+class SettingsIn(BaseModel):
+    settings: dict[str, Any]
+
+
+def _coerce_setting(key: str, value: Any, default: Any) -> Any:
+    """Тип настройки берём с эталона: bool → bool, число → int, строка → str."""
+    if isinstance(default, bool):
+        return bool(value)
+    if isinstance(default, int):
+        try:
+            return max(0, int(value))
+        except (TypeError, ValueError):
+            return default
+    return str(value)
+
+
+@router.post("/settings")
+def language_settings(
+    code: str,
+    body: SettingsIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot = Depends(get_current_pilot),
+) -> dict[str, Any]:
+    """Сохранить настройки языка: только известные ключи, тип — как на десктопе."""
+    _require_plugin(code)
+    progress = load_progress(db, pilot.id, code)
+    for key, value in (body.settings or {}).items():
+        if key in DEFAULT_SETTINGS:
+            progress.data["settings"][key] = _coerce_setting(
+                key, value, DEFAULT_SETTINGS[key]
+            )
+    progress.save()
+    return {"settings": dict(progress.settings)}
+
+
+# --- Чтение вслух (Reading) --------------------------------------------------
+
+def _reading_progress(db: Session, code: str, pilot_id: int):
+    return load_progress(db, pilot_id, code)
+
+
+def _sentence_done(done_keys: set[str], index: int) -> bool:
+    """Пара слотов предложения (b{si}0 и b{si}1) — как в английском складе."""
+    return f"b{index}0" in done_keys and f"b{index}1" in done_keys
+
+
+@router.get("/reading/queue")
+def reading_queue(
+    code: str,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict[str, Any]:
+    """Очередь карточек для чтения: знакомые слова с фразами + первая порция A1."""
+    plugin = _require_plugin(code)
+    vocab = _vocab(code)
+    progress = _reading_progress(db, code, pilot.id if pilot else 0)
+
+    from stamina.languages.core import reading as reading_core
+
+    slugs = reading_core.card_slugs(progress, vocab, plugin)
+    slugs = reading_core.queue(progress, slugs)
+
+    items = []
+    for i, slug in enumerate(slugs):
+        word = vocab.get_word(slug)
+        if not word:
+            continue
+        sents = reading_core.sentences(word)
+        if not sents:
+            continue
+        counts = reading_core.counts(progress, slug, len(sents))
+        mark = "✓" if counts.get("filled", 0) >= counts.get("goal", 0) else "·"
+        items.append(
+            {
+                "index": i,
+                "slug": slug,
+                "word": word.lemma,
+                "pos": word.pos or "",
+                "rank": word.frequency_rank or 0,
+                "sentences_total": len(sents),
+                "quality_filled": counts.get("filled", 0),
+                "quality_goal": counts.get("goal", 0),
+                "mark": mark,
+            }
+        )
+    return {"items": items, "total": len(items)}
+
+
+@router.get("/reading/sentences/{slug}")
+def reading_sentences(
+    code: str,
+    slug: str,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict[str, Any]:
+    """Фразы карточки для чтения: какая уже зачтена и какая следующая незакрытая."""
+    _require_plugin(code)
+    vocab = _vocab(code)
+    word = vocab.get_word(slug)
+    if not word:
+        raise HTTPException(404, "word not found")
+
+    from stamina.languages.core import reading as reading_core
+    from stamina.languages.core.sqlite_vocab import gloss_lang, glosses
+
+    sents = reading_core.sentences(word)
+    progress = _reading_progress(db, code, pilot.id if pilot else 0)
+    counts = reading_core.counts(progress, slug, len(sents))
+    done_keys = set(counts.get("done_keys") or ())
+
+    items = []
+    next_unread = 0
+    for i, sent in enumerate(sents):
+        done = _sentence_done(done_keys, i)
+        if not done and next_unread == 0:
+            next_unread = i
+        items.append(
+            {
+                "index": i,
+                "text": sent.text or "",
+                "translation": sent.translation or "",
+                "quality_done": done,
+            }
         )
     return {
-        "correct": correct,
-        "score": 1.0 if correct else 0.0,
-        "feedback": "" if correct else (str(drill.get("why") or "") or verdict.feedback or ""),
-        "correct_answer": expected_strings[0] if expected_strings else verdict.correct_answer,
-        "answers": expected_strings,
+        "slug": slug,
+        "word": word.lemma,
+        "pos": word.pos or "",
+        "rank": word.frequency_rank or 0,
+        "translation": ", ".join(glosses(word, gloss_lang(progress.settings))),
+        "sentences": items,
+        "quality_filled": counts.get("filled", 0),
+        "quality_goal": counts.get("goal", 0),
+        "next_unread_sentence": next_unread,
     }
+
+
+class ReadingRecordIn(BaseModel):
+    slug: str
+    score: int = 0
+    sentence_index: int = 0
+    total_sentences: int = 0
+    self_rated: bool = False
+    # Распознанные варианты от браузера. Если пришли — балл считает движок
+    # десктопа (stamina.english.textutil.score_sentence), как в настольной версии.
+    alternatives: list[str] = []
+
+
+@router.post("/reading/record")
+def reading_record(
+    code: str,
+    body: ReadingRecordIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot = Depends(get_current_pilot),
+) -> dict[str, Any]:
+    """Засчитать слот чтения (группа B) — тем же правилом, что на десктопе."""
+    _require_plugin(code)
+    vocab = _vocab(code)
+    word = vocab.get_word(body.slug)
+    if not word:
+        raise HTTPException(404, "word not found")
+
+    from stamina.languages.core import reading as reading_core
+
+    sents = reading_core.sentences(word)
+    if not sents:
+        raise HTTPException(404, "no sentences for this word")
+    index = max(0, min(int(body.sentence_index), len(sents) - 1))
+    score = max(0, min(100, int(body.score or 0)))
+    progress = _reading_progress(db, code, pilot.id)
+    if body.alternatives:
+        score, _marks, _heard = reading_core.score_passage(
+            word,
+            sents[index],
+            body.alternatives,
+            strictness=str(progress.settings.get("speech_strictness") or "normal"),
+        )
+
+    res, key = reading_core.record(
+        progress,
+        body.slug,
+        score,
+        index,
+        len(sents),
+        self_rated=bool(body.self_rated),
+    )
+    counts = reading_core.counts(progress, body.slug, len(sents))
+    return {
+        "result": res,
+        "slot_key": key,
+        "score": score,
+        "quality_filled": counts.get("filled", 0),
+        "quality_goal": counts.get("goal", 0),
+        "next_unread_sentence": next(
+            (i for i in range(len(sents)) if not _sentence_done(set(counts.get("done_keys") or ()), i)),
+            0,
+        ),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Карточки предложений из прочитанных книг (единый движок с английским)
+# ---------------------------------------------------------------------------
+
+
+class LangBookSyncIn(BaseModel):
+    text_id: int | None = None
+    up_to_sentence_id: int | None = None
+
+
+class LangBookSpeechIn(BaseModel):
+    card_id: int
+    score: int = 0
+    alternatives: list[str] = Field(default_factory=list)
+
+
+class LangBookGradeIn(BaseModel):
+    card_id: int
+    grade: int = Field(ge=1, le=5)
+
+
+@router.get("/book/hub")
+def lang_book_hub(
+    code: str,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> list[dict]:
+    from app import book_cards
+
+    if pilot is None:
+        raise HTTPException(401, "login required")
+    return book_cards.hub_summary(db, pilot.id, code.lower())
+
+
+@router.post("/book/sync")
+def lang_book_sync(
+    code: str,
+    body: LangBookSyncIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    from app import book_cards
+    from app.text_access import require_read
+
+    if pilot is None:
+        raise HTTPException(401, "login required")
+    if body.text_id is not None:
+        require_read(db, pilot, body.text_id)
+    return book_cards.sync_book_cards(
+        db,
+        pilot.id,
+        code.lower(),
+        text_id=body.text_id,
+        up_to_sentence_id=body.up_to_sentence_id,
+    )
+
+
+@router.get("/book/queue")
+def lang_book_queue(
+    code: str,
+    text_id: int | None = Query(None),
+    due_only: bool = Query(True),
+    limit: int = Query(50, ge=1, le=100),
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> list[dict]:
+    from app import book_cards
+
+    if pilot is None:
+        raise HTTPException(401, "login required")
+    return book_cards.build_queue(
+        db, pilot.id, code.lower(), text_id=text_id, due_only=due_only, limit=limit
+    )
+
+
+@router.post("/book/speech")
+def lang_book_speech(
+    code: str,
+    body: LangBookSpeechIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    from app import book_cards
+
+    if pilot is None:
+        raise HTTPException(401, "login required")
+    res = book_cards.record_speech(
+        db, pilot.id, body.card_id, body.score, alternatives=body.alternatives
+    )
+    if res.get("error") == "not_found":
+        raise HTTPException(404, "card not found")
+    return res
+
+
+@router.post("/book/grade")
+def lang_book_grade(
+    code: str,
+    body: LangBookGradeIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    from app import book_cards
+
+    if pilot is None:
+        raise HTTPException(401, "login required")
+    res = book_cards.grade_card(db, pilot.id, body.card_id, body.grade)
+    if res.get("error") == "not_found":
+        raise HTTPException(404, "card not found")
+    return res

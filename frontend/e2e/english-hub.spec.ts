@@ -1,11 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { skipCrewAsk } from "./helpers";
+import { openEnglish, skipCrewAsk } from "./helpers";
 
 test("english hub from-book flow visible", async ({ page }) => {
   await skipCrewAsk(page);
   await page.goto("/");
-  await page.locator('.nav-tab[data-zone="english"]').click();
-  await expect(page.locator(".english")).toBeVisible();
+  await openEnglish(page);
   const nav = page.locator(".en-nav");
   await expect(nav.getByRole("button", { name: /обзор|overview|огляд|übersicht/i })).toBeVisible();
   /* на обзоре есть ещё «Из книги · карточки» — клик только вкладки .en-nav */

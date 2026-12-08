@@ -1,6 +1,7 @@
 /** CEFR — те же плитки 6x4, что СТАНДАРТ; грузим порцию 24, не весь уровень. */
 import { useCallback, useEffect, useState } from "react";
 import { t } from "../i18n";
+import { useGridNav } from "./useGridNav";
 
 type Level = {
   id: string;
@@ -211,6 +212,22 @@ export default function CefrPage({ onOpenScanner, onStartMission, onLearnCards }
       }));
   const pct = Math.round((knownN / Math.max(1, totalN)) * 100);
   const setKey = "cefr-" + level.toLowerCase().replace(".", "-");
+  const { index: navIdx, setIndex: setNavIdx } = useGridNav({
+    count: words.length,
+    cols: 6,
+    enabled: unlocked && words.length > 0,
+    onActivate: (i) => {
+      if (words[i]) onOpenScanner(words[i].word);
+    },
+    onPrevPage: () => {
+      if (page > 0) void loadPage(level, block, page - 1);
+      else if (block > 0) void loadPage(level, block - 1, 0);
+    },
+    onNextPage: () => {
+      if (page + 1 < pages) void loadPage(level, block, page + 1);
+      else if (block + 1 < blocks) void loadPage(level, block + 1, 0);
+    },
+  });
 
   return (
     <section className="en-starmaps en-cefr">
@@ -277,7 +294,7 @@ export default function CefrPage({ onOpenScanner, onStartMission, onLearnCards }
       ) : (
         <>
           <div className="en-sm-grid" aria-busy={busy}>
-            {words.map((w) => {
+            {words.map((w, idx) => {
               const d = (w.difficulty || "medium").toLowerCase();
               const posLabel = POS_SHORT[(w.pos || "").toLowerCase()] || (w.pos || "?").toUpperCase();
               const diffLabel = DIFF_RU[d] || d;
@@ -287,7 +304,7 @@ export default function CefrPage({ onOpenScanner, onStartMission, onLearnCards }
                   (w.definition || "") || "—";
               const noEx = w.has_examples === false || (w.gaps || []).includes("sentences");
               return (
-                <article key={w.slug} className={"en-sm-tile" + (w.known ? " known" : "") + (noEx ? " bare" : "")}>
+                <article key={w.slug} data-grid-nav className={"en-sm-tile" + (w.known ? " known" : "") + (noEx ? " bare" : "") + (idx === navIdx ? " is-kbd-selected" : "")} onMouseEnter={() => setNavIdx(idx)}>
                   <button type="button" className="en-sm-tile-body" onClick={() => onOpenScanner(w.word)}>
                     <span className="en-sm-rank mono">#{w.rank || w.id || "—"}</span>
                     <span

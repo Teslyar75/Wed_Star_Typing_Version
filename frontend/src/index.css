@@ -2244,10 +2244,10 @@ html[data-cursor-blink="fast"] .cursor.sight-crosshair {
   cursor: pointer;
 }
 
- * Р СћР В°Р В±Р В»Р С‘РЎвЂ Р В° Р РЃРЎС“Р В»РЎРЉРЎвЂљР Вµ / Р вЂњР С•РЎР‚Р В±Р С•Р Р†Р В° РІР‚вЂќ Р С—Р В°РЎР‚Р С‘РЎвЂљР ВµРЎвЂљ stamina/speedread/exercises.py SchulteEx
- * Р вЂ”Р Р…Р В°РЎвЂЎР ВµР Р…Р С‘РЎРЏ = desktop px(N) Р С—РЎР‚Р С‘ S=1, UI=1.
- * left/right width=250; Р СњР С’Р в„ўР вЂќР В h=190; Р СћР С’Р в„ўР СљР вЂўР В  h=130; body padx=14; board padx=12;
- * grid size = min(w,h)-30; cell inset 2; fs = cell*0.36; dot r=5.
+/* Таблица Шульте / Горбова — паритет stamina/speedread/exercises.py SchulteEx
+ * Значения = desktop px(N) при S=1, UI=1.
+ * left/right width=250; НАЙТИ h=190; ТАЙМЕР h=130; body padx=14; board padx=12;
+ * grid size = min(w,h)-30; cell inset 2; fs = cell*0.36; dot r=5. */
 
 .ex-shell {
   display: flex;
@@ -5295,12 +5295,10 @@ html {
   }
 }
 
-.btn.danger ,
-}
-
+.btn.danger,
 .hud-btn.danger {
-  --st-frame-glow: #c94c4c;
-  color: color-mix(in srgb, #ff8a8a 80%, var(--st-text));
+  --st-frame-glow: var(--st-error, #c94c4c);
+  color: color-mix(in srgb, var(--st-error, #ff8a8a) 80%, var(--st-text));
 }
 
 @media (max-width: 1100px) {
@@ -7729,7 +7727,7 @@ html {
   margin-bottom: 0;
 }
 /* как .nav-tab верхнего ряда: тот же кегль, padding, uppercase */
-.en-nav .btn , uppercase */
+.en-nav .btn,
 .en-nav .hud-btn {
   font: inherit;
   font-size: 0.68rem;
@@ -7794,8 +7792,10 @@ html {
 .english {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
   min-height: 0;
   height: 100%;
+  max-height: 100%;
   overflow: hidden;
 }
 .english .en-starmaps,
@@ -9503,9 +9503,14 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
 .en-grammar {
   display: flex;
   flex-direction: column;
+  /* Высота по остатку колонки, а не 100% от родителя: иначе низ урока уходит
+     за экран и внутренняя прокрутка не появляется. */
+  flex: 1 1 auto;
   min-height: 0;
-  height: 100%;
+  height: auto;
+  max-height: 100%;
   gap: 0.45rem;
+  overflow: hidden;
 }
 .en-grammar .gram-toolbar {
   display: flex;
@@ -9529,7 +9534,15 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
   min-height: 0;
 }
 .en-grammar .gram-sidebar,
-.en-grammar .gram-work { min-height: 0; overflow: auto; }
+.en-grammar .gram-work {
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-bottom: 0.5rem;
+}
 .en-grammar .gram-sidebar { padding-right: 0.1rem; }
 .en-grammar .gram-list,
 .en-grammar .gram-card { padding: 0.6rem 0.7rem; }
@@ -9653,3 +9666,391 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
   .en-grammar .gram-grid { grid-template-columns: 1fr; }
   .en-grammar .gram-sidebar { max-height: 32vh; }
 }
+
+/* ── Плашки языков: вид сектора десктопа (stamina/english/pages_main.SectorCard) ──
+   Тёмная панель, скошенный угол, зелёная рамка у начатого языка, код слева
+   вверху, нативное имя справа, название, уровень строкой, 10 сегментов внизу. */
+.lang-overview-grid {
+  display: grid;
+  /* Как у английского отсека (.en-overview-grid): две колонки и полная высота.
+     Без этого у DE/ES/FR/IT контент сжимался в маленькое окно сверху. */
+  grid-template-columns: minmax(0, 1.7fr) minmax(280px, 0.95fr);
+  gap: 10px;
+  align-items: stretch;
+  min-height: calc(100vh - 9rem);
+}
+
+.lang-left-col,
+.lang-right-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lang-right-col { min-height: 100%; align-self: stretch; }
+
+/* Узкое окно: колонки друг под другом, но высота сохраняется. */
+@media (max-width: 1100px) {
+  .lang-overview-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+.lang-sectors-wrap { min-width: 0; }
+.lang-sec-title,
+.lang-sectors-title {
+  margin: 0 0 6px;
+  font: 700 10px/1.2 inherit;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--st-muted);
+}
+
+.lang-groups {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.lang-sector {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 10px 12px 12px;
+  min-height: 132px;
+  background: var(--st-panel);
+  border: 1px solid var(--st-line);
+  border-radius: 2px;
+  color: var(--st-text);
+  text-align: left;
+  cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.lang-sector:hover,
+.lang-sector:focus-visible {
+  background: color-mix(in srgb, var(--st-panel) 82%, var(--st-cyan));
+  border-color: var(--st-cyan);
+  outline: none;
+}
+
+/* Есть прогресс — зелёная рамка, как col=GREEN у начатой карточки. */
+.lang-sector.tone-ready,
+.lang-sector.tone-done {
+  border-color: var(--st-ok);
+}
+.lang-sector.tone-done { box-shadow: inset 0 0 0 1px var(--st-ok); }
+
+.lang-sector-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+}
+
+.lang-sector-flag {
+  font-size: 13px;
+  line-height: 1;
+  opacity: 0.9;
+}
+
+.lang-sector-code {
+  font: 700 11px/1 ui-monospace, monospace;
+  letter-spacing: 0.08em;
+  color: var(--st-ok);
+}
+.lang-sector.tone-idle .lang-sector-code { color: var(--st-cyan); }
+
+.lang-sector-sub {
+  font: 700 10px/1.1 inherit;
+  color: var(--st-muted);
+  margin-left: auto;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lang-sector-name {
+  margin-top: 8px;
+  font: 700 14px/1.25 inherit;
+  color: var(--st-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lang-sector-level {
+  font: 400 10px/1.3 inherit;
+  color: var(--st-muted);
+}
+
+/* 10 сегментов — как n=12/16 в compact-карточке десктопа. */
+.lang-sector-bars {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 2px;
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+.lang-sector-bar {
+  height: 8px;
+  background: color-mix(in srgb, var(--st-panel) 70%, #000);
+  border: 1px solid var(--st-line);
+}
+
+.lang-sector-bar.on {
+  background: var(--st-ok);
+  border-color: var(--st-ok);
+}
+
+@media (max-width: 1100px) {
+  .lang-groups { flex-wrap: wrap; }
+  .lang-sector { flex: 1 1 calc(50% - 6px); }
+}
+
+/* ── Иностранные языки: единственный отсек, где контент прокручивается ──
+   В остальных отсеках вместо прокрутки — вкладки. Здесь страница длинная
+   (обзор + наборы + телеметрия + слово дня), поэтому разрешаем вертикальную
+   прокрутку и держим шапку вкладок на месте. */
+.languages {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-bottom: 10px;
+}
+
+/* Шапка вкладок языка не уезжает при прокрутке. */
+.languages .lang-nav-row {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--st-bg, #050b14);
+  padding-bottom: 4px;
+}
+
+/* Вложенные области не создают вторую прокрутку. */
+.languages .lang-overview-grid,
+.languages .engine-grid {
+  overflow: visible;
+}
+
+/* Английский отсек внутри языкового — тот же скролл. */
+.languages .english {
+  height: auto;
+  max-height: none;
+  overflow: visible;
+}
+.languages .english .en-nav-row {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--st-bg, #050b14);
+}
+
+/* ── Грамматика, режим «ЭКРАН» (как десктопный ⛶) ────────────────────────
+   Остаётся только контент урока: список уроков, вкладки источников/уровней
+   и верхняя навигация отсека скрыты. Выход — кнопка, Esc или O. */
+.en-grammar.is-focus {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  padding: 10px 14px 14px;
+  background: var(--st-bg, #050b14);
+  height: auto;
+  max-height: none;
+}
+
+.en-grammar.is-focus .gram-toolbar,
+.en-grammar.is-focus .gram-sidebar,
+.en-grammar.is-focus .en-nav-row,
+.en-grammar.is-focus .en-scan-form {
+  display: none;
+}
+
+.en-grammar.is-focus .gram-grid {
+  grid-template-columns: minmax(0, 1fr);
+  height: 100%;
+}
+
+.en-grammar.is-focus .gram-work {
+  max-height: 100%;
+  padding: 0 4px;
+}
+
+/* Кнопка выхода остаётся видимой в правом верхнем углу. */
+.en-grammar .gram-screen-btn { margin-left: auto; }
+.en-grammar.is-focus .gram-screen-btn {
+  position: fixed;
+  top: 10px;
+  right: 16px;
+  z-index: 1300;
+  display: inline-flex;
+}
+
+/* ── Секторы языка (обзор): сетка карточек CEFR, как на десктопе ──────────
+   Без этих правил карточки шли столбиком и разъезжались. */
+.lang-sectors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 6px;
+  min-width: 0;
+}
+
+.lang-sector-loading { grid-column: 1 / -1; margin: 0; }
+
+/* Панель слов набора: список карточек и листание. */
+/* Страницы языка занимают высоту окна, как английский отсек: иначе окно
+   «сжимается» сверху и остаётся пустое место снизу. */
+.lang-sets,
+.lang-practice,
+.lang-reading,
+.lang-review,
+.lang-warehouse,
+.lang-lists,
+.lang-log,
+.lang-settings,
+.lang-grammar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: calc(100vh - 9rem);
+  min-width: 0;
+}
+.lang-sets-grid,
+.lang-cefr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+.lang-set-card,
+.lang-cefr-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  text-align: left;
+  background: var(--st-panel, #081221);
+  border: 1px solid var(--st-line, #15314d);
+  border-radius: 3px;
+  color: var(--st-text, #d6f4ff);
+  cursor: pointer;
+}
+.lang-set-card:hover,
+.lang-cefr-card:hover,
+.lang-set-card.selected,
+.lang-cefr-card.selected { border-color: var(--st-cyan, #00e5ff); }
+.lang-set-header { display: flex; justify-content: space-between; gap: 6px; }
+.lang-set-code { font: 700 10px/1 ui-monospace, monospace; color: var(--st-ok, #3dff8a); }
+.lang-set-pct { font: 700 10px/1 ui-monospace, monospace; color: var(--st-muted); }
+.lang-set-title { font: 700 12px/1.25 inherit; }
+.lang-set-meta { font-size: 10px; }
+.lang-set-bar,
+.lang-cefr-bar {
+  height: 5px;
+  background: color-mix(in srgb, var(--st-panel) 70%, #000);
+  border: 1px solid var(--st-line);
+}
+.lang-set-bar > div,
+.lang-cefr-bar > div { height: 100%; background: var(--st-ok); }
+
+.lang-words-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  border-top: 1px solid var(--st-line);
+  padding-top: 8px;
+}
+.lang-words-header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.lang-words-header h3 { margin: 0; font-size: 13px; }
+.lang-blocks { display: flex; gap: 3px; flex-wrap: wrap; }
+.lang-block { min-width: 30px; height: 22px; font-size: 10px; }
+.lang-words-search { margin-left: auto; }
+.lang-words-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 5px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.lang-word-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  background: var(--st-panel);
+  border: 1px solid var(--st-line);
+  border-radius: 3px;
+}
+.lang-word-main { display: flex; justify-content: space-between; gap: 6px; align-items: baseline; }
+.lang-word-lemma { font-size: 13px; }
+.lang-word-pos { font-size: 9px; }
+.lang-word-actions { display: flex; gap: 3px; }
+.lang-word-actions .hud-btn { font-size: 9px; padding: 1px 5px; }
+.lang-pagination { display: flex; align-items: center; gap: 8px; }
+
+/* ИЗ КНИГИ — режим практики предложений (паритет pages_book.py) */
+.en-book-drill { display: flex; flex-direction: column; gap: 0.6rem; }
+.en-book-card { padding: 1rem; display: flex; flex-direction: column; gap: 0.7rem; }
+.en-book-face { font-size: 1.25rem; font-weight: 700; line-height: 1.4; margin: 0.25rem 0; }
+.en-book-face.is-hint { color: var(--st-cyan); }
+.en-book-answer { border-top: 1px solid var(--st-line); padding-top: 0.55rem; }
+.en-book-orig { font-size: 1.15rem; color: var(--st-cyan); margin: 0; font-weight: 600; }
+.en-book-fb { padding: 0.45rem 0.65rem; border-left: 3px solid var(--st-cyan); }
+.en-book-fb.tone-green { border-left-color: var(--st-ok); }
+.en-book-fb.tone-amber { border-left-color: var(--st-accent); }
+.en-book-fb.tone-red { border-left-color: var(--st-err); }
+.en-book-done { padding: 1.5rem; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.75rem; }
+.en-book-keys { font-size: 0.8rem; margin: 0; }
+
+/* ГЛАГОЛЫ: Справочник (F2) и Портал 12 времён (O) */
+.en-verbs-tense.ok { border-color: var(--st-ok); }
+.en-verb-irr { background: transparent; color: var(--st-accent); font-weight: 700; }
+.en-verb-ref { padding: 0.75rem; display: flex; flex-direction: column; gap: 0.55rem; min-height: 0; flex: 1; }
+.en-verb-ref-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; align-items: center; }
+.en-verb-ref-tenses { display: flex; flex-wrap: wrap; gap: 0.28rem; }
+.en-verb-ref-body { display: flex; flex-direction: column; gap: 0.4rem; }
+.en-verb-ref-tense-title { font-size: 0.95rem; }
+.en-verb-ref-rows { display: flex; flex-direction: column; gap: 0.25rem; }
+.en-verb-ref-row { display: grid; grid-template-columns: 8.5rem 1fr; gap: 0.6rem; text-align: left; padding: 0.42rem 0.6rem; border: 1px solid var(--st-line); background: transparent; color: inherit; cursor: pointer; font: inherit; }
+.en-verb-ref-row.on { border-color: var(--st-cyan); background: color-mix(in srgb, var(--st-cyan) 10%, transparent); }
+.en-verb-ref-phrase { font-weight: 600; }
+.en-verb-ref-check { border-top: 1px solid var(--st-line); padding-top: 0.45rem; }
+
+.en-verb-portal-backdrop { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--st-bg) 96%, #000); display: flex; padding: 0.65rem; }
+.en-verb-portal { flex: 1; display: flex; flex-direction: column; gap: 0.5rem; min-height: 0; border: 1px solid var(--st-line); background: var(--st-panel); padding: 0.65rem; }
+.en-verb-portal-head { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.en-verb-portal-grid { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; align-content: start; }
+@media (max-width: 1200px) { .en-verb-portal-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 860px) { .en-verb-portal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.en-verb-portal-tile { border: 1px solid var(--st-line); padding: 0.35rem 0.45rem; background: color-mix(in srgb, var(--st-panel) 85%, #000); display: flex; flex-direction: column; gap: 0.25rem; }
+.en-verb-portal-tile.on { border-color: var(--st-cyan); }
+.en-verb-portal-tile.ok { border-color: var(--st-ok); }
+.en-verb-portal-tile-head { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: baseline; font-size: 0.78rem; }
+.en-verb-score { margin-left: auto; font-size: 0.72rem; color: var(--st-muted); }
+.en-verb-score.ok { color: var(--st-ok); font-weight: 700; }
+.en-verb-portal-table { width: 100%; border-collapse: collapse; font-size: 0.74rem; }
+.en-verb-portal-table th { text-align: left; font-size: 0.65rem; color: var(--st-muted); padding: 1px 2px; border-bottom: 1px solid var(--st-line); }
+.en-verb-portal-table td { padding: 1px 2px; vertical-align: top; }
+.en-verb-portal-cell { width: 100%; text-align: left; background: transparent; border: 1px solid transparent; color: inherit; cursor: pointer; font: inherit; padding: 1px 2px; }
+.en-verb-portal-cell.on { border-color: var(--st-cyan); background: color-mix(in srgb, var(--st-cyan) 14%, transparent); }
+.en-verb-portal-foot { border-top: 1px solid var(--st-line); padding-top: 0.45rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.6rem; }
+.en-verb-portal-active { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+
+/* Подсветка выбранной карточки/плитки при навигации стрелками */
+.is-kbd-selected { outline: 2px solid var(--st-cyan); outline-offset: -1px; }

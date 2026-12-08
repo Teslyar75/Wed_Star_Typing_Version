@@ -1,6 +1,6 @@
 import { ALL_SKINS, useSkin } from "./skinStore";
-import { t } from "../i18n";
-import { useUiVariant } from "../shell/uiVariant";
+import { getLang, t } from "../i18n";
+import { experiencedLabel, useUiVariant, type UiVariant } from "../shell/uiVariant";
 import "../shell/compartmentHeader.css";
 import { playClick, setSoundsMuted, soundsMuted } from "../fx/sounds";
 
@@ -15,7 +15,7 @@ export default function SkinPicker() {
     <div className="skins">
       <div className="ui-variant-row" role="radiogroup" aria-label={t("alt_variant")}>
         <strong>{t("alt_variant")}:</strong>
-        {(["classic", "alt"] as const).map((v) => (
+        {(["classic", "alt", "experienced"] as UiVariant[]).map((v) => (
           <button
             key={v}
             type="button"
@@ -28,12 +28,12 @@ export default function SkinPicker() {
               playClick();
             }}
           >
-            {t(v === "alt" ? "alt_variant_alt" : "alt_variant_classic")}
+            {v === "experienced" ? experiencedLabel(getLang()) : t(v === "alt" ? "alt_variant_alt" : "alt_variant_classic")}
           </button>
         ))}
         <span className="muted">
           {t("alt_skin_variant")}: {(skin.name as Record<string, string>)?.ru || skin.id} +{" "}
-          {t(variant === "alt" ? "alt_variant_alt" : "alt_variant_classic")}
+          {variant === "experienced" ? experiencedLabel(getLang()) : t(variant === "alt" ? "alt_variant_alt" : "alt_variant_classic")}
         </span>
       </div>
       <p className="muted">

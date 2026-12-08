@@ -21,12 +21,16 @@ from app.api_docs import router as docs_router
 from app.api_comm import router as comm_router
 from app.api_lab import router as lab_router
 from app.api_pilots import router as pilots_router
+from app.api_accounts import router as accounts_router
 from app.api_portal import router as portal_router
 from app.api_teacher import router as teacher_router
 from app.api_quotes import router as quotes_router
 from app.api_languages import router as languages_router
 from app.api_language_learning import router as language_learning_router
+from app.api_language_lists import router as language_lists_router
 from app.api_lounge import router as lounge_router
+from app.api_trainers import router as trainers_router
+from app.api_trainer_progress import router as trainer_progress_router
 from app.api_radio import router as radio_router
 from app.api_slideshow import router as slideshow_router
 from app.api_reader import router as reader_router
@@ -85,6 +89,7 @@ app.include_router(library_router)
 app.include_router(catalog_router)
 app.include_router(sessions_router)
 app.include_router(pilots_router)
+app.include_router(accounts_router)  # вход по нику, /me/summary, рейтинг
 app.include_router(quotes_router)
 app.include_router(reader_router)
 app.include_router(english_router)
@@ -95,6 +100,8 @@ app.include_router(import_router)
 app.include_router(radio_router)
 app.include_router(slideshow_router)
 app.include_router(lounge_router)
+app.include_router(trainers_router)
+app.include_router(trainer_progress_router)
 app.include_router(tts_router)
 app.include_router(orion_router)
 app.include_router(guide_router)
@@ -106,6 +113,7 @@ app.include_router(portal_router)
 app.include_router(teacher_router)
 app.include_router(languages_router)
 app.include_router(language_learning_router)
+app.include_router(language_lists_router)
 
 
 @app.get("/api/health")

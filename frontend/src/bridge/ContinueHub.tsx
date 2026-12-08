@@ -23,12 +23,12 @@ type Dossier = {
 type Props = {
   onOpenLibrary?: () => void;
   onOpenReader?: () => void;
-  onOpenEnglish?: () => void;
+  onOpenLanguages?: () => void;
   onOpenSpeed?: () => void;
   onOpenAuth?: () => void;
 };
 
-export default function ContinueHub({ onOpenLibrary, onOpenReader, onOpenEnglish, onOpenSpeed, onOpenAuth }: Props) {
+export default function ContinueHub({ onOpenLibrary, onOpenReader, onOpenLanguages, onOpenSpeed, onOpenAuth }: Props) {
   const jump = useReadingPos((s) => s.jump);
   const [book, setBook] = useState<ShelfItem | null>(null);
   const [dossier, setDossier] = useState<Dossier | null>(null);
@@ -63,7 +63,7 @@ export default function ContinueHub({ onOpenLibrary, onOpenReader, onOpenEnglish
     })();
   }, []);
 
-  const openBook = (mode: "reader" | "english" | "speed") => {
+  const openBook = (mode: "reader" | "languages" | "speedread") => {
     if (!book) {
       onOpenLibrary?.();
       return;
@@ -76,7 +76,7 @@ export default function ContinueHub({ onOpenLibrary, onOpenReader, onOpenEnglish
       body: JSON.stringify({ sentence_id: book.sentence_id || 0, mode }),
     });
     if (mode === "reader") onOpenReader?.();
-    else if (mode === "english") onOpenEnglish?.();
+    else if (mode === "languages") onOpenLanguages?.();
     else onOpenSpeed?.();
   };
 
@@ -88,12 +88,12 @@ export default function ContinueHub({ onOpenLibrary, onOpenReader, onOpenEnglish
             <button type="button" className="hud-btn amber" onClick={() => openBook("reader")}>
               {t("continue_reading")}: {book.title || `#${book.text_id}`} ({Math.round(book.progress_pct || 0)}%)
             </button>
-            <button type="button" className="hud-btn" onClick={() => openBook("english")}>
+            <button type="button" className="hud-btn" onClick={() => openBook("languages")}>
               {t("from_book")}
               {due != null ? ` · due ${due}` : ""}
             </button>
-            <button type="button" className="hud-btn" onClick={() => openBook("speed")}>
-              {t("speed")}
+            <button type="button" className="hud-btn" onClick={() => openBook("speedread")}>
+              {t("speedread")}
             </button>
           </>
         ) : (
@@ -104,7 +104,7 @@ export default function ContinueHub({ onOpenLibrary, onOpenReader, onOpenEnglish
       </div>
       {dossier ? (
         <p className="muted" style={{ marginTop: "0.35rem" }}>
-          7d: {dossier.sessions} sess · CPM {Math.round(dossier.best_cpm)} · EN {dossier.english_reviews} · speed{" "}
+          7d: {dossier.sessions} sess · CPM {Math.round(dossier.best_cpm)} · EN {dossier.english_reviews} · speedread{" "}
           {dossier.speed_runs} · XP {dossier.xp}
           {due != null ? ` · due ${due}` : ""}
         </p>

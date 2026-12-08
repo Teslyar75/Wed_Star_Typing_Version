@@ -3,44 +3,52 @@ import type { Tab } from "./tabs";
 
 export type ZoneId =
   | "bridge"
-  | "english"
-  | "speed"
+  | "speedread"
   | "lounge"
   | "radio"
   | "comm"
   | "docs"
   | "orion"
   | "lab"
-  | "settings";
+  | "terraformer"
+  | "settings"
+  | "languages";
 
 /** Следующие этапы — не в шапке, не в хоткеях. */
 export const DEFERRED_ZONES = [] as const;
 
 /**
- * Порядок зон в шапке. Desktop: … orion → lab → settings.
- * Ctrl+1…9 нумеруют зоны без FIXED_HOTKEYS; lab = Ctrl+0 (settings остаётся Ctrl+9).
+ * Порядок зон в шапке. Desktop: bridge → languages → speedread → lounge → radio → comm → docs → orion → lab → terraformer → settings.
+ * Ctrl+1…9 нумеруют зоны без FIXED_HOTKEYS; lab = Ctrl+0, settings = Ctrl+9; terraformer/languages закреплены без хоткея.
  */
 export const ZONE_ORDER: ZoneId[] = [
   "bridge",
-  "english",
-  "speed",
+  "languages",
+  "speedread",
   "lounge",
   "radio",
   "comm",
   "docs",
   "orion",
   "lab",
+  "terraformer",
   "settings",
 ];
 
 /** Постоянные хоткеи вне счёта 1…9 — как stamina/nav.FIXED_HOTKEYS. */
-export const FIXED_HOTKEYS: Partial<Record<ZoneId, string>> = { lab: "0" };
+export const FIXED_HOTKEYS: Partial<Record<ZoneId, string>> = { lab: "0", terraformer: undefined, languages: undefined, settings: "9" };
 
-/** Ctrl/Cmd + цифра → зона; «0» = lab; 1…9 без зон из FIXED_HOTKEYS. */
+/** Ctrl/Cmd + цифра → зона; «0» = lab; 1…9: сначала FIXED_HOTKEYS, потом нумерованные. */
 export function zoneFromDigit(digit: string): ZoneId | undefined {
   if (digit === "0") return FIXED_HOTKEYS.lab === "0" ? "lab" : undefined;
   if (!/^[1-9]$/.test(digit)) return undefined;
-  const numbered = ZONE_ORDER.filter((z) => !(z in FIXED_HOTKEYS));
+  // Сначала проверяем явные хоткеи 1…9
+  const fixed = (Object.entries(FIXED_HOTKEYS) as [ZoneId, string | undefined][]).find(
+    ([, v]) => v === digit,
+  );
+  if (fixed) return fixed[0];
+  // Иначе — нумерованные зоны без FIXED_HOTKEYS
+  const numbered = ZONE_ORDER.filter((z) => FIXED_HOTKEYS[z] === undefined);
   return numbered[Number(digit) - 1];
 }
 
@@ -57,6 +65,8 @@ export function zoneOf(tab: Tab): ZoneId {
   ) {
     return "bridge";
   }
+  if (tab === "english") return "languages"; // legacy tab → зона «Иностранные языки»
+  if (tab === "terraformer") return "terraformer";
   return tab;
 }
 
@@ -66,5 +76,7 @@ export function isBridgeZone(tab: Tab): boolean {
 
 /** Клик по зоне в шапке: Мостик всегда «домой» на полёт. */
 export function homeTabForZone(zone: ZoneId): Tab {
+  if (zone === "languages") return "languages" as Tab;
+  if (zone === "terraformer") return "terraformer" as Tab;
   return zone;
 }
