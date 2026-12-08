@@ -928,13 +928,17 @@ html[data-ui-scale="XXL"] .bridge-cockpit .tele-list {
   min-height: 0 !important;
   height: auto !important;
   max-height: 100% !important;
-  overflow: hidden !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-y !important;
 }
 
 .en-left-col,
 .en-right-col {
   min-height: 0 !important;
-  overflow: hidden !important;
+  overflow: visible !important;
 }
 
 .en-nav-row {
@@ -1014,6 +1018,190 @@ html[data-ui-scale="XXL"] .bridge-cockpit .tele-list {
   min-height: 0 !important;
   overflow: auto !important;
   padding-bottom: 0.85rem !important;
+}
+
+/* ── Прокрутка контента зон (страница без колеса, скролл внутри отсека) ── */
+.stage-zone-scroll {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-y !important;
+}
+
+.english > .en-setshub,
+.english > .en-starmaps,
+.english > .en-scanner,
+.english > .en-missions,
+.english > .en-mission-flight,
+.english > .en-mission-debrief,
+.english > .en-review,
+.english > .en-warehouse,
+.english > .en-lists,
+.english > .en-log {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-y !important;
+}
+
+.english > .en-from-book {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.english > .en-grammar {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.en-grammar .gram-grid {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+.stage .english .en-grammar .gram-sidebar,
+.stage .english .en-grammar .gram-work {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+
+.en-setshub {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.en-setshub > .en-starmaps {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+}
+
+.english > .en-log .en-log-pane {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+}
+
+.stage .english .gram-sidebar .inst-panel,
+.stage .english .gram-work .inst-panel,
+.stage .english .en-lists-grid .inst-panel,
+.stage .english .en-wh-work .inst-panel,
+.stage .english .en-review-card.inst-panel,
+.stage .english .en-mission-debrief.inst-panel,
+.stage .english .en-flight-main.inst-panel {
+  overflow: visible !important;
+  height: auto !important;
+  max-height: none !important;
+  min-height: 0 !important;
+}
+
+.stage > .missions-map,
+.stage > .cargo-screen,
+.stage > .flog {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-y !important;
+}
+
+.stage .cargo-middle {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+}
+
+.stage > .speed.sr-hub {
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.stage > .speed.sr-hub > :not(.sr-hub-head) {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+
+.stage .sr-hub .sr-overview,
+.stage .sr-hub .sr-trainers-page,
+.stage .sr-hub .lib-page,
+.stage .sr-hub .sr-book-page,
+.stage .sr-hub .sr-book-reader,
+.stage .sr-hub .sr-reader,
+.stage .sr-hub .panel-inset,
+.stage .sr-hub .hyperdrive,
+.stage .sr-hub .ex-shell {
+  min-height: 0 !important;
+}
+
+.lounge-lobby,
+.lounge-play {
+  min-height: 0 !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  flex: 1 1 auto !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+}
+
+.stage > .docs-panel,
+.stage > .orion-panel,
+.stage > .comm-panel,
+.stage > .lab-panel {
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
+  flex: 1 1 auto !important;
+}
+
+.stage > .docs-panel {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+}
+
+.stage .orion-panel .orion-screen {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+}
+
+.stage .lab-panel {
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.stage .lab-panel .lab-stage {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
 }
 
 @media (max-width: 1100px) {
