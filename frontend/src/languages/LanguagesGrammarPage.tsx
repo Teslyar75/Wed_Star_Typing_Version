@@ -345,6 +345,7 @@ export default function LanguagesGrammarPage({
   /* «ЭКРАН»: только контент урока, без навигации и списка.
      Выход — кнопка, Esc или O. */
   const [focusMode, setFocusMode] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(true);
   useEffect(() => {
     if (!focusMode) return;
     const onKey = (e: KeyboardEvent) => {
@@ -375,8 +376,19 @@ export default function LanguagesGrammarPage({
   // Render lesson list (sidebar) when no lesson selected
   if (!lessonData) {
     return (
-      <div className="lang-grammar" data-testid="lang-grammar">
+      <div className={`lang-grammar${menuOpen ? "" : " is-menu-closed"}`} data-testid="lang-grammar">
         <div className="gram-toolbar">
+          <button
+            type="button"
+            className={`hud-btn gram-burger${menuOpen ? " on" : ""}`}
+            data-gram-burger
+            aria-pressed={menuOpen}
+            aria-label={t("en_gram_lessons")}
+            title={t("en_gram_lessons")}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            ☰
+          </button>
           <div className="gram-level-tabs">
             {levels.map((lv) => (
               <button
@@ -455,8 +467,19 @@ export default function LanguagesGrammarPage({
 
   // Render lesson view
   return (
-    <div className={`lang-grammar${focusMode ? " is-focus" : ""}`} data-testid="lang-grammar-lesson">
+    <div className={`lang-grammar${focusMode ? " is-focus" : ""}${menuOpen ? "" : " is-menu-closed"}`} data-testid="lang-grammar-lesson">
       <div className="gram-toolbar">
+        <button
+          type="button"
+          className={`hud-btn gram-burger${menuOpen ? " on" : ""}`}
+          data-gram-burger
+          aria-pressed={menuOpen}
+          aria-label={t("en_gram_lessons")}
+          title={t("en_gram_lessons")}
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          ☰
+        </button>
         <div className="gram-level-tabs">
           {levels.map((lv) => (
             <button

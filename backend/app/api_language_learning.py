@@ -555,7 +555,7 @@ def language_known(
     return {
         "ok": True,
         "known": progress.is_known(slug),
-        "wh_state": "known" if progress.is_known(slug) else "",
+        "wh_state": str((progress.data.get("words") or {}).get(slug, {}).get("wh_state") or ""),
         "xp": xp,
     }
 
@@ -770,6 +770,124 @@ def language_warehouse(
                 break
         return _warehouse_rows(source, code, progress, picked)
     return _warehouse_rows(source, code, progress, progress.get_due_cards(slugs_all, limit=limit))
+
+
+
+def _cefr_stars(level: str) -> int:
+    lv = (level or "").upper()
+    if lv.startswith("C"):
+        return 3
+    if lv.startswith("B"):
+        return 2
+    return 1
+
+
+class WarehouseMoveIn(BaseModel):
+    slug: str
+    state: str
+
+
+class WarehouseAttemptIn(BaseModel):
+    slug: str
+    score: int = 0
+    goal: int | None = None
+
+
+@router.get("/warehouse/cards")
+def language_warehouse_cards(
+    code: str,
+    state: str = "shelf",
+    diff: int = 0,
+    q: str = "",
+    db: Session = Depends(get_db),
+    pilot: Pilot = Depends(get_current_pilot),
+) -> dict[str, Any]:
+    """Полка / в работе / отработано / сегодня — тот же склад, что у английского."""
+    _require_plugin(code)
+    source = _vocab(code)
+    progress = load_progress(db, pilot.id, code)
+    words = progress.data.get("words") or {}
+    want = state if state in ("shelf", "away", "done", "today") else "shelf"
+    needle = q.strip().casefold()
+    counts = {"shelf": 0, "away": 0, "done": 0, "today": 0}
+    cards: list[dict[str, Any]] = []
+    known: set[str] = set()
+    for slug, item in words.items():
+        if not isinstance(item, dict) or not item.get("known"):
+            continue
+        known.add(str(slug))
+        st = str(item.get("wh_state") or "shelf")
+        if st not in ("shelf", "away", "done"):
+            st = "shelf"
+        filled = int(item.get("q_filled") or 0)
+        counts[st] += 1
+        if st in ("shelf", "away") and filled > 0:
+            counts["today"] += 1
+        if want == "today":
+            if not (st in ("shelf", "away") and filled > 0):
+                continue
+        elif st != want:
+            continue
+        entry = source.get_word(str(slug))
+        if entry is None:
+            continue
+        entry_lang = str(getattr(entry, "language", "") or code)
+        if entry_lang != code:
+            continue
+        stars_n = _cefr_stars(entry.cefr_level or "")
+        if diff in (1, 2, 3) and stars_n != diff:
+            continue
+        if needle:
+            gloss = " ".join(entry.translations.get("ru") or [])
+            hay = f"{slug} {entry.lemma or ''} {gloss}".casefold()
+            if needle not in hay:
+                continue
+        row = _serialize(entry, code, known)
+        row["lang"] = code
+        row["wh_state"] = st
+        row["q_filled"] = filled
+        row["q_goal"] = int(item.get("q_goal") or 20)
+        row["wh_stars"] = int(item.get("wh_stars") or 0)
+        row["diff"] = stars_n
+        row["difficulty_n"] = stars_n
+        row["n_sents"] = len(row.get("sentences") or [])
+        cards.append(row)
+    cards.sort(key=lambda row: (int(row.get("rank") or 10**9), str(row.get("word") or "")))
+    return {"cards": cards, "counts": counts}
+
+
+@router.post("/warehouse/move")
+def language_warehouse_move(
+    code: str,
+    body: WarehouseMoveIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot = Depends(get_current_pilot),
+) -> dict[str, Any]:
+    _require_plugin(code)
+    slug = body.slug.strip()
+    state = body.state.strip()
+    if not slug:
+        raise HTTPException(400, "empty slug")
+    if state not in ("shelf", "away", "set", "done"):
+        raise HTTPException(400, "bad state")
+    progress = load_progress(db, pilot.id, code)
+    placed = progress.move_warehouse(slug, state)
+    return {"ok": True, "state": placed, "known": progress.is_known(slug)}
+
+
+@router.post("/warehouse/attempt")
+def language_warehouse_attempt(
+    code: str,
+    body: WarehouseAttemptIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot = Depends(get_current_pilot),
+) -> dict[str, Any]:
+    _require_plugin(code)
+    slug = body.slug.strip()
+    if not slug:
+        raise HTTPException(400, "empty slug")
+    progress = load_progress(db, pilot.id, code)
+    return progress.record_quality(slug, int(body.score), body.goal)
 
 
 # --- Грамматика плагина ----------------------------------------------------

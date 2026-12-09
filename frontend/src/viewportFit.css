@@ -127,6 +127,10 @@ body {
   -webkit-overflow-scrolling: touch !important;
 }
 
+.stage > .languages:has(.en-sets-split) {
+  overflow: hidden !important;
+}
+
 .stage .gram-sidebar,
 .stage .gram-work,
 .stage .lang-grammar-levels,
@@ -1055,4 +1059,230 @@ html[data-ui-scale="XXL"] .bridge-cockpit .tele-list {
   .flog-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
+}
+
+/* Грамматика EN: список уроков и окно урока крутятся внутри колонки.
+   .english принудительно height:100% + overflow:hidden, поэтому внешний
+   скролл .languages не появляется, а .inst-panel клипает обе колонки. */
+.english > .en-grammar {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: 100% !important;
+  overflow: hidden !important;
+}
+.en-grammar .gram-grid {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
+}
+.en-grammar .gram-sidebar,
+.en-grammar .gram-work {
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+}
+/* Карточка урока — блок на высоту своего текста.
+   Иначе flex-колонка .gram-work с min-height:0 сжимает верхние окна
+   (цель, примеры, ошибки) до полоски, а следующая карточка закрывает текст. */
+.stage .en-grammar .gram-sidebar > .inst-panel,
+.stage .en-grammar .gram-work > .inst-panel,
+.stage .en-grammar .gram-work .gram-exercise,
+.stage .lang-grammar .gram-sidebar > .inst-panel,
+.stage .lang-grammar .gram-work > .inst-panel,
+.stage .lang-grammar .gram-work .gram-exercise {
+  display: block !important;
+  flex: 0 0 auto !important;
+  flex-shrink: 0 !important;
+  height: max-content !important;
+  min-height: max-content !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+.en-warehouse,
+.en-wh-card {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+.en-wh-scroll {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow: auto !important;
+}
+.en-wh-work {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  align-items: stretch !important;
+}
+
+body.en-wh-focus .cockpit > .top-bar,
+body.en-wh-focus .cockpit > .chrome-under-bar,
+body.en-wh-focus .cockpit > .zone-subnav,
+body.en-wh-focus .cockpit > .upd-banner,
+body.en-wh-focus .stage > .stage-fs-bar,
+body.en-wh-focus .english > .en-nav-row,
+body.en-wh-focus .english > .en-seed-hint,
+body.en-wh-focus .languages > .hud-btn[data-lang-nav="grid"] {
+  display: none !important;
+}
+
+/* Наборы: узкое меню карточек слева, сканер справа. */
+.en-setshub {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
+}
+.en-sets-split {
+  display: grid !important;
+  grid-template-columns: 280px minmax(0, 1fr) !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
+}
+.en-sets-split-side {
+  width: 280px !important;
+  max-width: 280px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+.en-sets-split-list {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+.en-sets-split-list .en-sm-tile {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-height: 118px !important;
+  flex: 0 0 auto !important;
+}
+.en-sets-split-scan {
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+/* Грамматика всех языков: карточки не схлопываются, у колонок виден ползунок.
+   .stage * ставит scrollbar-width:none — для списка уроков и текста урока
+   ползунок возвращаем. Бургер (is-menu-closed) прячет колонку уроков. */
+.languages:has(.lang-grammar) {
+  overflow: hidden !important;
+}
+.languages > .lang-grammar {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: 100% !important;
+  overflow: hidden !important;
+}
+.lang-grammar .gram-grid {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
+}
+.lang-grammar .gram-sidebar,
+.lang-grammar .gram-work {
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
+  overflow-x: hidden !important;
+  overflow-y: scroll !important;
+}
+/* Ползунок только у DE/FR/ES/IT. Английская грамматика свой скролл не меняет. */
+.lang-grammar .gram-sidebar,
+.lang-grammar .gram-work {
+  overflow-y: scroll !important;
+  scrollbar-width: auto !important;
+  scrollbar-color: #8fd4ea #102033 !important;
+}
+.stage .lang-grammar .gram-sidebar::-webkit-scrollbar,
+.stage .lang-grammar .gram-work::-webkit-scrollbar {
+  width: 14px !important;
+  height: 14px !important;
+  display: block !important;
+}
+.stage .lang-grammar .gram-sidebar::-webkit-scrollbar-thumb,
+.stage .lang-grammar .gram-work::-webkit-scrollbar-thumb {
+  background: #8fd4ea !important;
+  border-radius: 7px;
+  border: 3px solid #102033;
+}
+.stage .lang-grammar .gram-sidebar::-webkit-scrollbar-track,
+.stage .lang-grammar .gram-work::-webkit-scrollbar-track {
+  background: #102033 !important;
+}
+.en-grammar.is-menu-closed .gram-sidebar,
+.lang-grammar.is-menu-closed .gram-sidebar {
+  display: none !important;
+}
+.en-grammar.is-menu-closed .gram-grid,
+.lang-grammar.is-menu-closed .gram-grid {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+.gram-burger {
+  flex: 0 0 auto;
+  min-width: 2.2rem;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+/* Отдых: превью игр выше, кнопка «Играть» не обрезается.
+   Лобби крутится колесом и ползунком. Окно самой игры не скроллится. */
+.stage .lounge.lounge-lobby {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  scrollbar-width: auto !important;
+  scrollbar-color: #8fd4ea #102033 !important;
+}
+.stage .lounge.lounge-lobby::-webkit-scrollbar {
+  width: 14px !important;
+  height: 14px !important;
+  display: block !important;
+}
+.stage .lounge.lounge-lobby::-webkit-scrollbar-thumb {
+  background: #8fd4ea !important;
+  border-radius: 7px;
+  border: 3px solid #102033;
+}
+.stage .lounge.lounge-lobby::-webkit-scrollbar-track {
+  background: #102033 !important;
+}
+.lounge.lounge-lobby .lounge-grid {
+  flex: 0 0 auto !important;
+  min-height: auto !important;
+  overflow: visible !important;
+}
+.stage .lounge.lounge-lobby .lounge-card.inst-panel {
+  height: auto !important;
+  min-height: 24rem !important;
+  max-height: none !important;
+  overflow: visible !important;
+  flex: 0 0 auto !important;
+}
+.lounge.lounge-lobby .lounge-prev {
+  height: 12rem !important;
+  min-height: 12rem !important;
+  flex: 0 0 auto !important;
 }

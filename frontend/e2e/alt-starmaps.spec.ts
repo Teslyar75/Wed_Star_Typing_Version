@@ -33,21 +33,15 @@ for (const skin of ["spaceship", "steampunk"]) {
       await expect(item).toBeVisible({ timeout: 60000 });
       await item.click();
       await expect(page.locator(".en-starmaps")).toBeVisible();
-      const grid = page.getByTestId("en-sm-grid");
-      await expect(grid).toBeVisible();
-      await expect(grid.locator(".en-sm-tile").first()).toBeVisible({ timeout: 30000 });
+      const tile = page.locator(".en-sets-split .en-sm-tile").first();
+      await expect(tile).toBeVisible({ timeout: 30000 });
       await page.waitForTimeout(600);
-      const m = await grid.evaluate((el) => ({
-        cols: Number(el.getAttribute("data-cols")),
-        rows: Number(el.getAttribute("data-rows")),
-        tiles: el.querySelectorAll(".en-sm-tile").length,
-        over: el.scrollHeight - el.clientHeight,
+      const m = await page.evaluate(() => ({
+        tiles: document.querySelectorAll(".en-sets-split .en-sm-tile").length,
         page: document.scrollingElement!.scrollHeight - window.innerHeight,
       }));
-      console.log(`[starmaps ${skin} ${vp.width}] ${JSON.stringify(m)}`);
-      expect(m.cols).toBeGreaterThanOrEqual(2);
-      expect(m.tiles).toBeLessThanOrEqual(m.cols * m.rows);
-      expect(m.over).toBeLessThanOrEqual(1);
+      console.log(`[sets ${skin} ${vp.width}] ${JSON.stringify(m)}`);
+      expect(m.tiles).toBeGreaterThan(0);
       expect(m.page).toBeLessThanOrEqual(1);
       await page.screenshot({ path: `test-results/shots/alt_${skin}_starmaps_${vp.width}.png` });
     });

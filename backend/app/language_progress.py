@@ -183,11 +183,14 @@ class Progress:
     def save(self) -> None:
         if not self.pilot_id:
             return
-        payload = dict(self.data)
-        # Отметки «знаю» — в отдельной таблице, в JSON не дублируем истину.
-        payload["words"] = {
-            slug: {"known": True} for slug in known_slugs(self.db, self.pilot_id, self.lang_code)
+        meta = _word_meta(self.data)
+        known = known_slugs(self.db, self.pilot_id, self.lang_code)
+        # «Знаю» — из таблицы. Полка и качество живут рядом и не затираются.
+        self.data["words"] = {
+            slug: {"known": True, **meta.get(slug, {})}
+            for slug in known
         }
+        payload = dict(self.data)
         row = (
             self.db.query(LanguageProgressRow)
             .filter_by(pilot_id=self.pilot_id, language=self.lang_code)
@@ -210,11 +213,82 @@ class Progress:
         item["known"] = bool(value)
         if value:
             item.setdefault("known_at", _today())
+            state = str(item.get("wh_state") or "")
+            if state not in ("away", "done"):
+                item["wh_state"] = "shelf"
+                item.setdefault("q_goal", 20)
+                item.setdefault("q_filled", 0)
         if self.pilot_id:
             set_known(self.db, self.pilot_id, self.lang_code, slug, value)
         if value:
             self.award_once(f"known:{slug}", 2)
         self.save()
+
+    def move_warehouse(self, slug: str, state: str) -> str:
+        """Полка / в работе / отработано / обратно в набор — как склад английского."""
+        item = self.data["words"].setdefault(slug, {})
+        prev = str(item.get("wh_state") or "")
+        if state == "set":
+            item["wh_state"] = ""
+            self.set_known(slug, False)
+            return "set"
+        if state == "away":
+            item["wh_state"] = "away"
+            item.setdefault("q_goal", 20)
+            item.setdefault("q_filled", 0)
+        elif state == "done":
+            item["wh_state"] = "done"
+            item.setdefault("q_goal", 20)
+        else:
+            item["wh_state"] = "shelf"
+            item.setdefault("q_goal", 20)
+            if prev == "done":
+                item["q_filled"] = 0
+                item["wh_stars"] = 0
+            else:
+                item.setdefault("q_filled", 0)
+        if not item.get("known"):
+            self.set_known(slug, True)
+        else:
+            self.save()
+        return str((self.data["words"].get(slug) or {}).get("wh_state") or state)
+
+    def record_quality(self, slug: str, score: int, goal: int | None = None) -> dict[str, Any]:
+        """Слот качества: балл ≥ 80 зажигает повтор, цель 5/10/15/20 закрывает карточку."""
+        item = self.data["words"].setdefault(slug, {})
+        if goal in (5, 10, 15, 20):
+            item["q_goal"] = int(goal)
+        goal_n = int(item.get("q_goal") or 20)
+        filled = int(item.get("q_filled") or 0)
+        score_n = max(0, min(100, int(score)))
+        gained = False
+        if score_n >= 80 and filled < goal_n:
+            filled += 1
+            item["q_filled"] = filled
+            gained = True
+        if filled > goal_n:
+            filled = goal_n
+            item["q_filled"] = filled
+        stars = 3 if score_n >= 95 else 2 if score_n >= 80 else 1 if score_n >= 60 else int(item.get("wh_stars") or 0)
+        complete = goal_n > 0 and filled >= goal_n
+        if complete and str(item.get("wh_state") or "") != "away":
+            item["wh_state"] = "done"
+            item["wh_stars"] = stars if score_n else int(item.get("wh_stars") or stars)
+        if not item.get("known"):
+            self.set_known(slug, True)
+        else:
+            self.save()
+        stored = self.data["words"].get(slug) or item
+        return {
+            "ok": True,
+            "filled": int(stored.get("q_filled") or 0),
+            "goal": int(stored.get("q_goal") or 20),
+            "gained": gained,
+            "complete": complete,
+            "stars": int(stored.get("wh_stars") or 0),
+            "state": str(stored.get("wh_state") or ""),
+            "score": score_n,
+        }
 
     def is_learned(self, slug: str) -> bool:
         card = self.data["cards"].get(slug) or {}
@@ -401,6 +475,21 @@ class Progress:
         }
 
 
+def _word_meta(data: dict[str, Any] | None) -> dict[str, dict[str, Any]]:
+    """Поля склада (полка, качество) рядом с отметкой «знаю»."""
+    words = (data or {}).get("words") if isinstance(data, dict) else None
+    out: dict[str, dict[str, Any]] = {}
+    if not isinstance(words, dict):
+        return out
+    for slug, item in words.items():
+        if not isinstance(item, dict):
+            continue
+        extra = {k: v for k, v in item.items() if k != "known"}
+        if extra:
+            out[str(slug)] = extra
+    return out
+
+
 def load_progress(db: Session, pilot_id: int | None, language: str) -> Progress:
     """Прочитать прогресс пилота (или гостя) и подмешать слова «знаю» из таблицы."""
     data: dict[str, Any] | None = None
@@ -416,10 +505,11 @@ def load_progress(db: Session, pilot_id: int | None, language: str) -> Progress:
                 data = parsed if isinstance(parsed, dict) else None
             except (TypeError, ValueError):
                 data = None
+    meta = _word_meta(data)
     progress = Progress(db, pilot_id, language, data)
     if pilot_id:
         progress.data["words"] = {
-            slug: {"known": True}
+            slug: {"known": True, **meta.get(slug, {})}
             for slug in known_slugs(db, pilot_id, language)
         }
     return progress

@@ -383,7 +383,10 @@
       "bridge_set_box_lab": "Блок слова под гранкой",
       "export_pilot": "Экспорт клерка .stpilot",
       "speed_label": "Скорость",
-      "uplink_tag": "ПЕРЕВОД"
+      "uplink_tag": "ПЕРЕВОД",
+      "en_wh_strip_title": "КАРТОЧКИ УЧЕНИКА · {0}",
+      "en_wh_sent": "Слово лежит среди карточек",
+      "en_wh_no_examples": "Нет примеров — в карточки не попало"
     },
     "uk": {
       "bridge": "Фліт-стріт",
@@ -627,7 +630,10 @@
       "bridge_set_box_lab": "Блок слова під гранкою",
       "export_pilot": "Експорт клерка .stpilot",
       "speed_label": "Швидкість",
-      "uplink_tag": "ПЕРЕКЛАД"
+      "uplink_tag": "ПЕРЕКЛАД",
+      "en_wh_strip_title": "КАРТКИ УЧНЯ · {0}",
+      "en_wh_sent": "Слово серед карток",
+      "en_wh_no_examples": "Немає прикладів — до карток не потрапило"
     },
     "en": {
       "bridge": "Fleet Street",
@@ -871,7 +877,10 @@
       "bridge_set_box_lab": "Word box under the galley",
       "export_pilot": "Export clerk .stpilot",
       "speed_label": "Speed",
-      "uplink_tag": "TRANSLATION"
+      "uplink_tag": "TRANSLATION",
+      "en_wh_strip_title": "PUPIL'S CARDS · {0}",
+      "en_wh_sent": "The word is among the cards",
+      "en_wh_no_examples": "No examples — it never reached the cards"
     },
     "de": {
       "bridge": "Fleet Street",
@@ -1115,7 +1124,10 @@
       "bridge_set_box_lab": "Wortkasten unter der Fahne",
       "export_pilot": "Schreiber exportieren .stpilot",
       "speed_label": "Tempo",
-      "uplink_tag": "ÜBERSETZUNG"
+      "uplink_tag": "ÜBERSETZUNG",
+      "en_wh_strip_title": "KARTEN DES SCHÜLERS · {0}",
+      "en_wh_sent": "Wort liegt bei den Karten",
+      "en_wh_no_examples": "Keine Beispiele — nicht zu den Karten gelangt"
     }
   },
   "sounds_ready": true,

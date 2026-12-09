@@ -298,3 +298,43 @@ def test_reading_requires_engine(monkeypatch) -> None:
     monkeypatch.setattr(settings, "stamina_repo_root", Path("Z:/no-such-stamina-engine"))
     res = client.get("/api/languages/de/reading/queue")
     assert res.status_code == 503
+
+
+@needs_desktop
+def test_known_word_lands_on_warehouse_shelf() -> None:
+    """Znayu puts the card on the shelf; back to the set clears it."""
+    _register()
+    card = client.get("/api/languages/de/lookup?q=ich").json()
+    slug = card["slug"]
+    marked = client.post("/api/languages/de/known", json={"slug": slug, "known": True}).json()
+    assert marked["known"] is True
+    assert marked["wh_state"] == "shelf"
+    shelf = client.get("/api/languages/de/warehouse/cards?state=shelf").json()
+    assert any(row["slug"] == slug and row["wh_state"] == "shelf" for row in shelf["cards"])
+    assert shelf["counts"]["shelf"] >= 1
+    worked = client.post("/api/languages/de/warehouse/move", json={"slug": slug, "state": "away"})
+    assert worked.status_code == 200
+    away = client.get("/api/languages/de/warehouse/cards?state=away").json()
+    assert any(row["slug"] == slug for row in away["cards"])
+    back = client.post("/api/languages/de/warehouse/move", json={"slug": slug, "state": "set"})
+    assert back.status_code == 200
+    assert back.json()["known"] is False
+    shelf = client.get("/api/languages/de/warehouse/cards?state=shelf").json()
+    assert all(row["slug"] != slug for row in shelf["cards"])
+    legacy = client.get("/api/languages/de/warehouse?limit=5")
+    assert legacy.status_code == 200 and isinstance(legacy.json(), list)
+
+
+@needs_desktop
+def test_warehouse_shelf_stays_inside_one_language() -> None:
+    """A card marked known in German stays out of the French, Spanish and Italian shelves."""
+    _register()
+    slug = "air-noun"
+    marked = client.post("/api/languages/de/known", json={"slug": slug, "known": True}).json()
+    assert marked["wh_state"] == "shelf"
+    de = client.get("/api/languages/de/warehouse/cards?state=shelf").json()
+    assert any(row["slug"] == slug and row["lang"] == "de" for row in de["cards"])
+    for code in ("fr", "es", "it"):
+        other = client.get(f"/api/languages/{code}/warehouse/cards?state=shelf").json()
+        assert all(row["slug"] != slug for row in other["cards"]), code
+        assert all(row.get("lang") == code for row in other["cards"]), code

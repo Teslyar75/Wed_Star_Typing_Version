@@ -57,6 +57,8 @@ const WHEEL_OK =
     ".help-modal-body *",
     ".cmd-palette",
     ".cmd-palette *",
+    ".lounge.lounge-lobby",
+    ".lounge.lounge-lobby *",
     ".stage.is-fs",
     ".stage.is-fs *",
     ".stage:fullscreen",

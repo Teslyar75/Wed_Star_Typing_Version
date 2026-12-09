@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { t } from "../i18n";
 import { useGridNav } from "./useGridNav";
+import WordTileMenu from "./WordTileMenu";
 
 type Level = {
   id: string;
@@ -337,6 +338,7 @@ export default function CefrPage({ onOpenScanner, onStartMission, onLearnCards }
                     <button type="button" className="en-sm-act list" onClick={() => void toList(w)}>
                       ⊞ в отсек
                     </button>
+                    {w.id > 0 ? <WordTileMenu wordId={w.id} onChanged={() => void loadPage(level, block, page)} /> : null}
                   </div>
                 </article>
               );

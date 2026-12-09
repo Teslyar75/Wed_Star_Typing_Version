@@ -84,8 +84,12 @@ type PilotChip = { callsign: string; rank?: string; xp?: number; xp_next?: numbe
 export default function App() {
   const stageRef = useRef<HTMLElement>(null);
   const { fullscreen, toggleFullscreen } = useElementFullscreen(stageRef);
-  const [tab, setTabState] = useState<Tab>("bridge");
-  const [langFocus, setLangFocus] = useState<string | null>(null);
+  const [tab, setTabState] = useState<Tab>(() =>
+    new URLSearchParams(window.location.search).get("zone") === "languages" ? "languages" : "bridge",
+  );
+  const [langFocus, setLangFocus] = useState<string | null>(() =>
+    new URLSearchParams(window.location.search).get("en") ? "en" : null,
+  );
   const [lang, setLangState] = useState(getLang());
   const [helpOpen, setHelpOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -282,6 +286,9 @@ export default function App() {
   }, [refreshPilot]);
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("crew") === "0") {
+      localStorage.setItem(ASK_CREW_KEY, "0");
+    }
     bootSkin({ preferBase: true });
     useCabin.getState().hydrate();
     if (!localStorage.getItem("st_space_profile")) {

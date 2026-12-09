@@ -350,15 +350,25 @@ export default function ScannerPage({
           )}
         </div>
         <div className="en-sc-nav">
-          <button type="button" className="en-sm-chip" onClick={onBack}>
-            {t("en_back")}
+          <button type="button" className="en-sm-chip en-sc-arrow" onClick={onBack} title={t("en_back")} aria-label={t("en_back")}>
+            ←
           </button>
-          <button type="button" className="en-sm-chip" onClick={() => neighbor(-1)} disabled={!word}>
-            {t("en_prev")}
+          <button type="button" className="en-sm-chip en-sc-arrow" onClick={() => neighbor(-1)} disabled={!word} title={t("en_prev")} aria-label={t("en_prev")}>
+            ◀
           </button>
-          <button type="button" className="en-sm-chip" onClick={() => neighbor(1)} disabled={!word}>
-            {t("en_next")}
+          <button type="button" className="en-sm-chip en-sc-arrow" onClick={() => neighbor(1)} disabled={!word} title={t("en_next")} aria-label={t("en_next")}>
+            ▶
           </button>
+          {MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              className="en-sm-chip en-sc-mode"
+              onClick={() => onStartMission?.(m.id, word.word)}
+            >
+              {m.icon} {t(m.key)}
+            </button>
+          ))}
           <button
             type="button"
             className={`en-sm-chip en-sc-focus-btn ${focus ? "on" : ""}`}
@@ -487,19 +497,6 @@ export default function ScannerPage({
             </div>
           </div>
 
-          {/* MODES row spans all columns */}
-          <div className="en-sc-modes">
-            {MODES.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                className="en-sm-chip en-sc-mode"
-                onClick={() => onStartMission?.(m.id, word.word)}
-              >
-                {m.icon} {t(m.key)}
-              </button>
-            ))}
-          </div>
         </div>
 
         {/* CHANNEL — above, match readout right under sentence, always in frame */}

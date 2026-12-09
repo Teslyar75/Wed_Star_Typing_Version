@@ -90,25 +90,27 @@ const STUB_PROG: LanguageProgress = {
   data: { xp: { total: 0, by_day: {} }, best_streak: 0 },
 };
 
-const LAST_SCAN_KEY = "st_lang_last_scan";
+function scanStorageKey(lang: string): string {
+  return `st_lang_last_scan:${lang}`;
+}
 
 type Props = {
   initialLang?: LangCode | null;
 };
 
-function readLastScan(): string {
+function readLastScan(lang: string): string {
   try {
-    return (localStorage.getItem(LAST_SCAN_KEY) || "").trim();
+    return (localStorage.getItem(scanStorageKey(lang)) || "").trim();
   } catch {
     return "";
   }
 }
 
-function writeLastScan(word: string) {
+function writeLastScan(lang: string, word: string) {
   const w = word.trim();
   if (!w) return;
   try {
-    localStorage.setItem(LAST_SCAN_KEY, w);
+    localStorage.setItem(scanStorageKey(lang), w);
   } catch {
     /* private mode */
   }
@@ -126,8 +128,8 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
   }, [initialLang]);
 
   const [langProfile, setLangProfile] = useState<LanguageProfile | null>(null);
-  const [scanQ, setScanQ] = useState(() => readLastScan());
-  const [scanSeed, setScanSeed] = useState(() => readLastScan());
+  const [scanQ, setScanQ] = useState("");
+  const [scanSeed, setScanSeed] = useState("");
   const [scanBack, setScanBack] = useState<LangPage>("sets");
   const [prog, setProg] = useState<LanguageProgress>(STUB_PROG);
   const [settings, setSettings] = useState<LanguageProgress["settings"] | null>(null);
@@ -168,15 +170,16 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
     };
   }, []);
 
-  // При выборе языка — загружаем профиль и прогресс
+  // При выборе языка — свой профиль, свой прогресс, своё последнее слово сканера.
   useEffect(() => {
-    if (!currentLang) {
-      setLangProfile(null);
-      setProg(STUB_PROG);
-      setSettings(null);
-      _setWhCount(0);
-      return;
-    }
+    setLangProfile(null);
+    setProg(STUB_PROG);
+    setSettings(null);
+    _setWhCount(0);
+    if (!currentLang) return;
+    const saved = readLastScan(currentLang);
+    setScanQ(saved);
+    setScanSeed(saved);
     let cancelled = false;
     const load = async () => {
       try {
@@ -211,10 +214,10 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
 
   const rememberScan = (word: string) => {
     const w = word.trim();
-    if (!w) return;
+    if (!w || !currentLang) return;
     setScanQ(w);
     setScanSeed(w);
-    writeLastScan(w);
+    writeLastScan(currentLang, w);
   };
 
   const openScanner = (word: string, back?: LangPage) => {
@@ -260,7 +263,7 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
   };
 
   const runScan = () => {
-    const q = scanQ.trim() || scanSeed.trim() || readLastScan();
+    const q = scanQ.trim() || scanSeed.trim() || (currentLang ? readLastScan(currentLang) : "");
     openScanner(q, page);
   };
 
@@ -374,7 +377,7 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
 
       {currentLang && page === "scanner" && (langProfile || STUB_PROG) && (
         <LanguagesScannerPage
-          lang={currentLang}
+          key={currentLang} lang={currentLang}
           initialQuery={scanSeed || scanQ}
           _onDuck={onDuck}
           backPage={scanBack === "lists" ? "sets" : scanBack}
@@ -386,11 +389,12 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
 
       {currentLang && page === "sets" && (langProfile || STUB_PROG) && (
         <LanguagesSetsPage
-          lang={currentLang}
+          key={currentLang} lang={currentLang}
           profile={profile}
           progress={prog}
           settings={settings}
           onOpenScanner={(w) => openScanner(w, "sets")}
+          onWordMission={(mode, word) => startMission({ mode, source: "set", single: word })}
           onStartMission={(id) => startMission({ mode: "random", source: "set", setId: id })}
           onLearnCards={(id) => startMission({ mode: "random", source: "set", setId: id })}
           onDuck={onDuck}
@@ -399,7 +403,7 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
 
       {currentLang && page === "practice" && (langProfile || STUB_PROG) && (
         <LanguagesPracticePage
-          key={missionKey}
+          key={`${currentLang}-${missionKey}`}
           lang={currentLang}
           profile={profile}
           progress={prog}
@@ -421,7 +425,7 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
 
       {currentLang && page === "reading" && (langProfile || STUB_PROG) && (
         <LanguagesReadingPage
-          lang={currentLang}
+          key={currentLang} lang={currentLang}
           profile={profile}
           progress={prog}
           settings={settings}
@@ -431,7 +435,7 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
 
       {currentLang && page === "review" && (langProfile || STUB_PROG) && (
         <LanguagesReviewPage
-          lang={currentLang}
+          key={currentLang} lang={currentLang}
           profile={profile}
           progress={prog}
           settings={settings}
@@ -442,7 +446,7 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
 
       {currentLang && page === "warehouse" && (langProfile || STUB_PROG) && (
         <LanguagesWarehousePage
-          lang={currentLang}
+          key={currentLang} lang={currentLang}
           profile={profile}
           progress={prog}
           settings={settings}
@@ -454,7 +458,7 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
 
       {currentLang && page === "book" && (langProfile || STUB_PROG) && (
         <LanguagesBookPage
-          lang={currentLang}
+          key={currentLang} lang={currentLang}
           profile={profile}
           progress={prog}
           onBack={() => go("overview")}
@@ -463,7 +467,7 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
 
       {currentLang && page === "log" && (langProfile || STUB_PROG) && (
         <LanguagesLogPage
-          lang={currentLang}
+          key={currentLang} lang={currentLang}
           profile={profile}
           progress={prog}
           onReviewMistakes={startReview}
@@ -474,7 +478,7 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
 
       {currentLang && page === "settings" && (langProfile || STUB_PROG) && (
         <LanguagesSettingsPage
-          lang={currentLang}
+          key={currentLang} lang={currentLang}
           profile={profile}
           progress={prog}
           settings={settings}
@@ -485,7 +489,7 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
 
       {currentLang && page === "grammar" && (langProfile || STUB_PROG) && (
         <LanguagesGrammarPage
-          lang={currentLang}
+          key={currentLang} lang={currentLang}
           profile={profile}
           progress={prog}
           settings={settings}
