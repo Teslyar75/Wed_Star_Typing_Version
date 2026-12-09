@@ -137,6 +137,8 @@ export interface LanguageCefrWordsResponse {
   pages: number;
   words: LanguageWord[];
   unlocked: boolean;
+  block?: number;
+  blocks?: number;
 }
 
 export interface LanguageLookupResponse extends LanguageWord {}

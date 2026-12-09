@@ -85,6 +85,7 @@ async function mountAndOpenA1() {
         settings={PROGRESS.settings}
         onOpenScanner={() => undefined}
         onStartMission={() => undefined}
+        onLearnCards={() => undefined}
         onDuck={() => undefined}
       />,
     );

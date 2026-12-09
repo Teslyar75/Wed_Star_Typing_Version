@@ -392,6 +392,7 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
           settings={settings}
           onOpenScanner={(w) => openScanner(w, "sets")}
           onStartMission={(id) => startMission({ mode: "random", source: "set", setId: id })}
+          onLearnCards={(id) => startMission({ mode: "random", source: "set", setId: id })}
           onDuck={onDuck}
         />
       )}

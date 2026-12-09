@@ -10345,6 +10345,289 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
 .lang-word-actions .hud-btn { font-size: 9px; padding: 1px 5px; }
 .lang-pagination { display: flex; align-items: center; gap: 8px; }
 
+/* Наборы слов языков — плитки 6×4, как у английского en-sm-* */
+.lang-starmaps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  padding: 0 0.1rem;
+}
+
+/* Strip */
+.lang-sm-strip {
+  display: grid;
+  grid-template-columns: 5px minmax(0, 1fr) minmax(11rem, 16rem);
+  gap: 0.4rem;
+  align-items: center;
+  flex: 0 0 auto;
+  min-height: 0;
+}
+.lang-sm-strip-bar {
+  width: 5px;
+  align-self: stretch;
+  background: var(--st-accent);
+  margin: 0.15rem 0;
+}
+.lang-sm-title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--st-text);
+  line-height: 1.15;
+}
+.lang-sm-hint {
+  margin: 0.05rem 0 0;
+  font-size: 0.64rem;
+  color: var(--st-muted);
+  line-height: 1.2;
+}
+.lang-sm-prog { display: flex; flex-direction: column; gap: 0.2rem; }
+.lang-sm-prog-lab {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  color: var(--st-muted);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.lang-sm-prog-lab .mono { color: var(--st-cyan); font-weight: 600; }
+.lang-sm-prog-bar {
+  height: 8px;
+  border: 1px solid var(--st-line);
+  background: #050b14;
+}
+.lang-sm-prog-bar > div {
+  height: 100%;
+  background: var(--st-cyan);
+}
+
+/* Параметры */
+.lang-sm-params {
+  flex: 0 0 auto;
+  border: 1px solid var(--st-line);
+  background: color-mix(in srgb, var(--st-panel) 88%, #000);
+  padding: 0.18rem 0.4rem 0.22rem;
+}
+.lang-sm-params-title {
+  font-size: 0.6rem;
+  letter-spacing: 0.06em;
+  color: var(--st-muted);
+  text-transform: uppercase;
+  margin-bottom: 0.08rem;
+  line-height: 1.1;
+}
+.lang-sm-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.1rem 0.14rem;
+  margin-top: 0.12rem;
+  min-width: 0;
+}
+.lang-sm-lab {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--st-muted);
+  text-transform: uppercase;
+  margin-left: 0.35rem;
+}
+.lang-sm-search {
+  width: 7.2rem;
+  min-width: 0;
+  background: #050b14;
+  color: var(--st-text);
+  border: 1px solid var(--st-line);
+  padding: 0.08rem 0.32rem;
+  font: inherit;
+  font-size: 0.7rem;
+  min-height: 1.35rem;
+}
+.lang-sm-chip {
+  appearance: none;
+  background: color-mix(in srgb, var(--st-panel) 70%, #000);
+  color: var(--st-text);
+  border: 1px solid var(--st-line);
+  padding: 0.06rem 0.28rem;
+  min-height: 1.35rem;
+  font: inherit;
+  font-size: 0.62rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  cursor: pointer;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.lang-sm-chip:hover { border-color: var(--st-cyan); color: var(--st-cyan); }
+.lang-sm-chip.on {
+  border-color: var(--st-accent);
+  color: var(--st-accent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-accent) 35%, transparent);
+}
+.lang-sm-chip.danger { color: var(--st-danger, #ff4d6d); border-color: color-mix(in srgb, var(--st-danger, #ff4d6d) 55%, var(--st-line)); }
+.lang-sm-chip:disabled { opacity: 0.35; cursor: default; }
+
+/* Сетка 6×4 — плитки слов */
+.lang-sm-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: 0.28rem;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  align-content: stretch;
+}
+.lang-sm-tile {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--st-line-hi, var(--st-line));
+  background: color-mix(in srgb, var(--st-panel) 94%, #000);
+  clip-path: polygon(
+    9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px
+  );
+}
+.lang-sm-tile.known { border-color: var(--st-ok); border-width: 2px; }
+.lang-sm-tile:hover { border-color: var(--st-cyan); background: color-mix(in srgb, var(--st-panel) 80%, #0a1520); }
+.lang-sm-tile-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  padding: 0.28rem 0.28rem 0.1rem;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: center;
+}
+.lang-sm-rank {
+  position: absolute;
+  top: 0.3rem;
+  left: 0.4rem;
+  font-size: 0.65rem;
+  color: var(--st-muted);
+}
+.lang-sm-flip {
+  position: absolute;
+  top: 0.2rem;
+  right: 0.35rem;
+  color: var(--st-cyan);
+  font-size: 0.95rem;
+  padding: 0.1rem 0.2rem;
+  cursor: pointer;
+}
+.lang-sm-word {
+  font-size: clamp(0.82rem, 1.05vw, 1.02rem);
+  font-weight: 700;
+  line-height: 1.1;
+  word-break: break-word;
+  color: var(--st-text);
+}
+.lang-sm-def {
+  margin: 0;
+  font-size: 0.68rem;
+  line-height: 1.25;
+  color: var(--st-text);
+  max-height: 3.6em;
+  overflow: hidden;
+  padding: 0 0.15rem;
+}
+.lang-sm-tags {
+  display: flex;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.lang-sm-tag {
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--st-muted);
+  border: 1px solid color-mix(in srgb, var(--st-muted) 40%, transparent);
+  padding: 0.05rem 0.28rem;
+}
+.lang-sm-tag.diff-easy { color: var(--st-ok); border-color: color-mix(in srgb, var(--st-ok) 45%, transparent); }
+.lang-sm-tag.diff-medium { color: var(--st-cyan); border-color: color-mix(in srgb, var(--st-cyan) 45%, transparent); }
+.lang-sm-tag.diff-tricky { color: var(--st-accent); border-color: color-mix(in srgb, var(--st-accent) 45%, transparent); }
+.lang-sm-tile-foot {
+  display: flex;
+  border-top: 1px solid var(--st-line);
+  flex: 0 0 auto;
+}
+.lang-sm-act {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  color: color-mix(in srgb, var(--st-muted) 80%, #fff);
+  font: inherit;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 0.12rem 0.16rem;
+  cursor: pointer;
+  text-transform: none;
+}
+.lang-sm-act.ok { color: var(--st-ok); }
+.lang-sm-act.list { color: color-mix(in srgb, var(--st-muted) 70%, var(--st-accent)); }
+.lang-sm-act:hover { color: var(--st-cyan); }
+
+/* Футер */
+.lang-sm-foot {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  flex: 0 0 auto;
+  min-height: 0;
+  padding: 0;
+}
+.lang-sm-pager { display: flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; }
+.lang-sm-tip {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  text-align: center;
+  color: var(--st-accent);
+  font-size: 0.66rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lang-sm-cta { display: flex; gap: 0.35rem; }
+.lang-sm-cta-btn {
+  appearance: none;
+  background: color-mix(in srgb, var(--st-panel) 80%, #000);
+  color: var(--st-cyan);
+  border: 1px solid var(--st-cyan);
+  padding: 0.16rem 0.5rem;
+  min-height: 1.4rem;
+  font: inherit;
+  font-size: 0.66rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.lang-sm-cta-btn.amber {
+  color: var(--st-accent);
+  border-color: var(--st-accent);
+}
+
 /* ИЗ КНИГИ — режим практики предложений (паритет pages_book.py) */
 .en-book-drill { display: flex; flex-direction: column; gap: 0.6rem; }
 .en-book-card { padding: 1rem; display: flex; flex-direction: column; gap: 0.7rem; }
