@@ -181,3 +181,37 @@ def test_warehouse_run_flow() -> None:
         r = client.post("/api/english/warehouse/attempt", json={"word_id": wid, "key": i, "score": 95}).json()
     assert r["result"]["status"] == "cleared"
     assert r["state"] == "done" and r["stars"] == 3
+
+
+def test_warehouse_return_to_set() -> None:
+    cs = f"S-{uuid.uuid4().hex[:8]}"
+    reg = client.post("/api/pilots/register", json={"callsign": cs, "pin": "1234"})
+    assert reg.status_code == 200
+    client.cookies.set("st_token", reg.cookies["st_token"])
+    client.post("/api/english/seed?limit=40&batch=40")
+    words = client.get("/api/english/words?limit=40").json()
+    w = words[0]
+    wid = w["id"]
+    if not w.get("sentences"):
+        import json as _json
+
+        from app.api_english import VocabWord
+        from app.db import SessionLocal
+
+        with SessionLocal() as db:
+            vw = db.get(VocabWord, wid)
+            m = _json.loads(vw.meta or "{}")
+            m["sentences"] = [{"en": f"I like {w['word']} a lot.", "ru": "…"}]
+            vw.meta = _json.dumps(m)
+            db.commit()
+    assert client.post("/api/english/known", json={"word_id": wid, "known": True}).status_code == 200
+    shelf = client.get("/api/english/warehouse/cards?state=shelf").json()
+    assert any(c["id"] == wid for c in shelf["cards"])
+    moved = client.post("/api/english/warehouse/move", json={"word_id": wid, "state": "set"})
+    assert moved.status_code == 200
+    assert moved.json()["state"] == "set"
+    shelf = client.get("/api/english/warehouse/cards?state=shelf").json()
+    assert all(c["id"] != wid for c in shelf["cards"])
+    assert client.post("/api/english/known", json={"word_id": wid, "known": True}).status_code == 200
+    shelf = client.get("/api/english/warehouse/cards?state=shelf").json()
+    assert any(c["id"] == wid for c in shelf["cards"])

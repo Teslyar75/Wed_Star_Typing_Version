@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import type { EnWord } from "./types";
+import WordTileMenu from "./WordTileMenu";
 import { useGridNav } from "./useGridNav";
 import { createEpoch, isAbortError } from "../shell/requestEpoch";
 import { observeBox } from "../shell/resizeGuard";
@@ -417,6 +418,7 @@ export default function StarMapsPage({
                 <button type="button" className="en-sm-act list" onClick={() => void toList(w)}>
                   ⊞ в отсек
                 </button>
+                <WordTileMenu wordId={w.id} onChanged={() => void load()} />
               </div>
             </article>
           );
