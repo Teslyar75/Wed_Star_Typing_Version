@@ -1115,6 +1115,7 @@ html[data-ui-scale="XXL"] .bridge-cockpit .tele-list {
   height: auto !important;
   max-height: none !important;
   min-height: 0 !important;
+  flex: 0 0 auto !important;
 }
 
 .stage > .missions-map,
