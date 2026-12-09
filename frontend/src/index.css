@@ -7839,7 +7839,7 @@ html {
 /* Scanner strip — компактная версия для плотного этажа */
 .en-sc-strip {
   display: grid;
-  grid-template-columns: 5px minmax(0, 1fr) minmax(10rem, 14rem);
+  grid-template-columns: 5px minmax(0, 1fr) auto;
   gap: 0.3rem;
   align-items: center;
   flex: 0 0 auto;
@@ -8221,7 +8221,20 @@ html {
   overflow: hidden;
 }
 .en-sc-strip { flex: 0 0 auto; }
-.en-sc-nav { display: flex; flex-wrap: wrap; gap: 0.25rem; justify-content: flex-end; align-items: center; }
+.en-sc-nav { display: flex; flex-wrap: wrap; gap: 0.2rem; justify-content: flex-end; align-items: center; }
+.en-sc-nav .en-sm-chip {
+  flex: 0 0 auto;
+  height: 22px;
+  min-height: 22px;
+  padding: 0 0.42rem;
+  font-size: 0.68rem;
+  line-height: 1;
+}
+.en-sc-nav .en-sc-arrow {
+  width: 28px;
+  padding: 0;
+}
+.en-sc-nav .en-sc-mode { text-transform: uppercase; letter-spacing: 0.03em; }
 .en-sc-msg { margin: 0; color: var(--st-accent); font-size: calc(0.78rem * var(--sc-k, 1)); flex: 0 0 auto; }
 .en-sc-empty {
   display: flex;
@@ -9183,7 +9196,77 @@ html[data-ui-variant="alt"] .en-sm-grid-fit .en-sm-tile {
   transition: background-image 0.25s ease;
 }
 
-.en-setshub { display: flex; flex-direction: column; gap: 0.45rem; min-height: 0; flex: 1; }
+.en-setshub { display: flex; flex-direction: column; gap: 0.45rem; min-height: 0; flex: 1; overflow: hidden; }
+
+.en-sets-split {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  gap: 8px;
+  overflow: hidden;
+}
+.en-sets-split-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--st-line);
+  background: color-mix(in srgb, var(--st-panel) 88%, #000);
+}
+.en-sets-split-sets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px;
+  flex: 0 0 auto;
+}
+.en-sets-split-set { font-size: 0.62rem; padding: 0.15rem 0.4rem; }
+.en-sets-split-search { padding: 0 6px 6px; flex: 0 0 auto; }
+.en-sets-split-search .en-scan-input { width: 100%; }
+.en-sets-split-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+}
+.en-sets-split-list .en-sm-tile { flex: 0 0 auto; min-height: 112px; }
+.en-sets-split-list .en-sm-tile.on {
+  border-color: var(--st-amber, #f0b429);
+  box-shadow: inset 0 0 0 1px var(--st-amber, #f0b429);
+}
+.en-sets-split-list .en-sm-word { font-size: 1.15rem; }
+.en-sets-split-err,
+.en-sets-split-wait { margin: 0.4rem 0.55rem; }
+.en-sets-split-scan {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.en-sets-split-scan > .en-scanner {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  max-height: 100%;
+}
+.languages:has(.en-sets-split) {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+.languages:has(.en-sets-split) > .english {
+  flex: 1 1 auto !important;
+  height: auto !important;
+  max-height: none !important;
+  min-height: 0 !important;
+}
 .en-setshub-tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
 .en-setshub-hint { margin-left: 0.4rem; font-size: 0.78rem; }
 .en-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem; margin-bottom: 0.55rem; }
@@ -9491,6 +9574,7 @@ body.en-sc-focus .en-sc-window {
 body.en-sc-focus .en-sc-cols { display: contents; }
 body.en-sc-focus .en-sc-cols .en-sc-panel { min-height: 0; overflow: auto; }
 body.en-sc-focus .en-sc-modes { display: none; }
+body.en-sc-focus .en-sc-nav .en-sm-chip { font-size: 0.68rem; min-height: 22px; height: 22px; padding: 0 0.42rem; }
 body.en-sc-focus .en-sc-channel {
   flex: 1 1 auto;
   max-height: none;
@@ -10719,3 +10803,45 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
 
 /* Подсветка выбранной карточки/плитки при навигации стрелками */
 .is-kbd-selected { outline: 2px solid var(--st-cyan); outline-offset: -1px; }
+
+
+/* Наборы DE/FR/ES/IT: колонка карточек и сканер, как у английского. */
+.lang-sets.en-sets-split {
+  min-height: 0;
+  flex: 1 1 auto;
+  gap: 8px;
+}
+.languages:has(.en-sets-split) > .lang-sets {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.en-sets-split-side .lang-tabs,
+.en-sets-split-side .lang-blocks,
+.en-sets-split-side .lang-sm-foot,
+.en-sets-split-side .en-sets-split-wait {
+  flex: 0 0 auto;
+  padding: 4px 6px;
+  margin: 0;
+}
+.en-sets-split-side .lang-sm-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.en-sets-split-list .lang-sm-tile {
+  flex: 0 0 auto;
+  min-height: 112px;
+}
+.en-sets-split-list .lang-sm-tile.on {
+  border-color: var(--st-amber, #f0b429);
+  box-shadow: inset 0 0 0 1px var(--st-amber, #f0b429);
+}
+.en-sets-split-list .lang-sm-word { font-size: 1.15rem; }
+.en-sets-split-list .lang-sm-tag { text-transform: uppercase; }
+.en-sets-split-scan > .lang-scanner {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  max-height: 100%;
+  overflow: auto;
+}

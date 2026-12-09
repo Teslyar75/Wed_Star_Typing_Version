@@ -35,6 +35,8 @@ type Props = {
   wordId?: number;
   soundsLike?: string[];
   hideMatch?: boolean;
+  /** Язык распознавания. Пусто — английский сервер. de-DE и остальные идут в браузер. */
+  lang?: string;
   onDuck?: (on: boolean) => void;
   onResult?: (score: number, transcript: string, alternatives: string[]) => void;
   onMatch?: (info: MatchInfo) => void;
@@ -70,6 +72,7 @@ export default function MicTransmit({
   wordId,
   soundsLike,
   hideMatch = false,
+  lang,
   onDuck,
   onResult,
   onMatch,
@@ -197,11 +200,12 @@ export default function MicTransmit({
         },
       };
       let res: { transcript: string; alternatives: string[]; score: number; marks: [string, boolean][]; error?: string };
-      if (engine === "server") {
+      const foreign = !!lang && !lang.toLowerCase().startsWith("en");
+      if (engine === "server" && !foreign) {
         res = await listenOnceServer({ ...opts, mode, wordId });
       } else {
         // браузерный движок → та же автоматическая оценка, что на десктопе
-        const r = await listenOnce(opts);
+        const r = await listenOnce({ ...opts, lang });
         const alts = (r.alternatives?.length ? r.alternatives : [r.transcript]).filter((a) => a && a.trim());
         if (mode === "word") {
           res = { ...r, alternatives: alts, score: alts.length ? scoreWord(expected, alts, soundsLike) : 0, marks: [] };

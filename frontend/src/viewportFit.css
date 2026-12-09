@@ -1121,3 +1121,51 @@ body.en-wh-focus .english > .en-seed-hint,
 body.en-wh-focus .languages > .hud-btn[data-lang-nav="grid"] {
   display: none !important;
 }
+
+/* Наборы: узкое меню карточек слева, сканер справа. */
+.en-setshub {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
+}
+.en-sets-split {
+  display: grid !important;
+  grid-template-columns: 280px minmax(0, 1fr) !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
+}
+.en-sets-split-side {
+  width: 280px !important;
+  max-width: 280px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+.en-sets-split-list {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+.en-sets-split-list .en-sm-tile {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-height: 118px !important;
+  flex: 0 0 auto !important;
+}
+.en-sets-split-scan {
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+}

@@ -407,6 +407,14 @@ export interface LangWordRow {
   known: boolean;
   worked?: boolean;
   interval?: number;
+  lang?: string;
+  wh_state?: string;
+  q_filled?: number;
+  q_goal?: number;
+  wh_stars?: number;
+  diff?: number;
+  difficulty_n?: number;
+  n_sents?: number;
   sentences?: Array<{ en?: string; text?: string; ru?: string; translation?: string; quality_done?: boolean }>;
 }
 
@@ -430,6 +438,75 @@ export async function fetchLanguageWarehouse(
   if (!res.ok) throw new Error("Failed to fetch warehouse");
   const data = await res.json();
   return Array.isArray(data) ? (data as LangWordRow[]) : [];
+}
+
+export interface LanguageWarehouseCards {
+  cards: LangWordRow[];
+  counts: { shelf: number; away: number; done: number; today: number };
+}
+
+export async function fetchLanguageWarehouseCards(
+  code: string,
+  params?: { state?: string; diff?: number; q?: string },
+): Promise<LanguageWarehouseCards> {
+  const sp = new URLSearchParams();
+  if (params?.state) sp.set("state", params.state);
+  if (params?.diff) sp.set("diff", String(params.diff));
+  if (params?.q) sp.set("q", params.q);
+  const qs = sp.toString();
+  const res = await fetch(`${BASE}/${code}/warehouse/cards${qs ? `?${qs}` : ""}`, { credentials: "include" });
+  if (!res.ok) throw new Error("Failed to fetch warehouse");
+  const data = await res.json();
+  const counts = data?.counts || {};
+  return {
+    cards: Array.isArray(data?.cards) ? (data.cards as LangWordRow[]) : [],
+    counts: {
+      shelf: Number(counts.shelf || 0),
+      away: Number(counts.away || 0),
+      done: Number(counts.done || 0),
+      today: Number(counts.today || 0),
+    },
+  };
+}
+
+export async function postLanguageWarehouseMove(
+  code: string,
+  slug: string,
+  state: string,
+): Promise<{ ok: boolean; state: string; known: boolean }> {
+  const res = await fetch(`${BASE}/${code}/warehouse/move`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slug, state }),
+  });
+  if (!res.ok) throw new Error("Failed to move card");
+  return res.json();
+}
+
+export interface WarehouseAttemptOut {
+  ok: boolean;
+  filled: number;
+  goal: number;
+  gained: boolean;
+  complete: boolean;
+  stars: number;
+  state: string;
+  score: number;
+}
+
+export async function postLanguageWarehouseAttempt(
+  code: string,
+  body: { slug: string; score: number; goal?: number },
+): Promise<WarehouseAttemptOut> {
+  const res = await fetch(`${BASE}/${code}/warehouse/attempt`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error("Failed to record quality");
+  return res.json();
 }
 
 export async function fetchLanguageReview(code: string, limit?: number): Promise<LangWordRow[]> {

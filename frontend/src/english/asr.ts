@@ -564,6 +564,12 @@ export async function listenOnce(opts: ListenOpts): Promise<AsrResult> {
   };
 
   // Один движок за нажатие (не запускаем второй после СТОП).
+  // Vosk в проекте — английский. Другой язык слушаем браузером.
+  const asked = (opts.lang || "").toLowerCase();
+  if (asked && !asked.startsWith("en")) {
+    if (getSpeechRecognition()) return listenWebSpeech({ ...patched, lang: opts.lang });
+    return emptyResult("none", "no-asr");
+  }
   // Vosk: реальный VU + downsample 16 kHz + mute (иначе AEC глушит речь).
   if (await voskModelAvailable()) {
     return listenWithVosk(patched);
