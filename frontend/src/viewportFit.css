@@ -1246,3 +1246,43 @@ body.en-wh-focus .languages > .hud-btn[data-lang-nav="grid"] {
   font-size: 1rem;
   line-height: 1;
 }
+
+/* Отдых: превью игр выше, кнопка «Играть» не обрезается.
+   Лобби крутится колесом и ползунком. Окно самой игры не скроллится. */
+.stage .lounge.lounge-lobby {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  scrollbar-width: auto !important;
+  scrollbar-color: #8fd4ea #102033 !important;
+}
+.stage .lounge.lounge-lobby::-webkit-scrollbar {
+  width: 14px !important;
+  height: 14px !important;
+  display: block !important;
+}
+.stage .lounge.lounge-lobby::-webkit-scrollbar-thumb {
+  background: #8fd4ea !important;
+  border-radius: 7px;
+  border: 3px solid #102033;
+}
+.stage .lounge.lounge-lobby::-webkit-scrollbar-track {
+  background: #102033 !important;
+}
+.lounge.lounge-lobby .lounge-grid {
+  flex: 0 0 auto !important;
+  min-height: auto !important;
+  overflow: visible !important;
+}
+.stage .lounge.lounge-lobby .lounge-card.inst-panel {
+  height: auto !important;
+  min-height: 24rem !important;
+  max-height: none !important;
+  overflow: visible !important;
+  flex: 0 0 auto !important;
+}
+.lounge.lounge-lobby .lounge-prev {
+  height: 12rem !important;
+  min-height: 12rem !important;
+  flex: 0 0 auto !important;
+}

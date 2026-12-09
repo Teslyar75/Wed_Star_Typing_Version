@@ -5712,9 +5712,8 @@ html {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.65rem;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   align-items: stretch;
-  min-height: 0;
   width: 100%;
 }
 
@@ -5722,8 +5721,9 @@ html {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  min-height: 0;
-  height: 100%;
+  min-height: 24rem;
+  height: auto;
+  overflow: visible;
   padding: 0.75rem 0.85rem;
   background: transparent !important;
   --st-frame-fill: color-mix(in srgb, var(--st-panel) 8%, transparent);
@@ -5770,8 +5770,9 @@ html {
 
 .lounge-prev {
   width: 100%;
-  height: 5.6rem;
-  margin: 0.5rem 0 auto;
+  height: 12rem;
+  min-height: 12rem;
+  margin: 0.5rem 0 0;
   border: none;
   outline: none;
   flex: 0 0 auto;
