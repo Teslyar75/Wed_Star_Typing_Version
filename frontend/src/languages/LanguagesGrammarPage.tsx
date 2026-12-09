@@ -411,7 +411,7 @@ export default function LanguagesGrammarPage({
 
         <div className="gram-grid">
           <aside className="gram-sidebar">
-            <div className="inst-panel gram-list">
+            <div className="inst-panel gram-list" tabIndex={0}>
               <h3>{t("en_gram_lessons")}</h3>
               {!visibleRows.length ? (
                 <p className="muted gram-empty-list">{t("en_gram_empty")}</p>
@@ -443,7 +443,7 @@ export default function LanguagesGrammarPage({
             </div>
           </aside>
 
-          <section className="gram-work" data-gram-work>
+          <section className="gram-work" data-gram-work tabIndex={0}>
             <div className="inst-panel gram-empty">
               {t("en_gram_choose_lesson")}
             </div>
@@ -491,7 +491,7 @@ export default function LanguagesGrammarPage({
 
       <div className="gram-grid">
         <aside className="gram-sidebar">
-          <div className="inst-panel gram-list">
+          <div className="inst-panel gram-list" tabIndex={0}>
             <h3>{t("en_gram_lessons")}</h3>
             {grouped.map(([levelId, items]) => (
               <section className="gram-module" key={levelId}>
