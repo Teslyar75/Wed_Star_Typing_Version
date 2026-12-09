@@ -100,7 +100,8 @@ async function mountAndOpenA1() {
   await act(async () => {
     await Promise.resolve();
   });
-  const card = container.querySelector(".lang-cefr-card") as HTMLElement;
+  const card = [...container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "A1");
+  if (!card) throw new Error("A1 chip missing");
   await act(async () => card.click());
   await act(async () => {
     await Promise.resolve();
