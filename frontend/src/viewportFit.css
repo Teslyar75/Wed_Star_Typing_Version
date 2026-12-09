@@ -1056,3 +1056,67 @@ html[data-ui-scale="XXL"] .bridge-cockpit .tele-list {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
 }
+
+/* Грамматика EN: список уроков и окно урока крутятся внутри колонки.
+   .english принудительно height:100% + overflow:hidden, поэтому внешний
+   скролл .languages не появляется, а .inst-panel клипает обе колонки. */
+.english > .en-grammar {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: 100% !important;
+  overflow: hidden !important;
+}
+.en-grammar .gram-grid {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
+}
+.en-grammar .gram-sidebar,
+.en-grammar .gram-work {
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+}
+.stage .en-grammar .inst-panel {
+  min-height: 0 !important;
+  height: auto !important;
+  /* Не сжимать карточку: иначе кнопка «Правило» рисуется поверх следующей
+     панели и клик по ней не проходит. Прокрутка остаётся у колонки. */
+  flex-shrink: 0 !important;
+  overflow: visible !important;
+}
+
+.en-warehouse,
+.en-wh-card {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+.en-wh-scroll {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow: auto !important;
+}
+.en-wh-work {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  align-items: stretch !important;
+}
+
+body.en-wh-focus .cockpit > .top-bar,
+body.en-wh-focus .cockpit > .chrome-under-bar,
+body.en-wh-focus .cockpit > .zone-subnav,
+body.en-wh-focus .cockpit > .upd-banner,
+body.en-wh-focus .stage > .stage-fs-bar,
+body.en-wh-focus .english > .en-nav-row,
+body.en-wh-focus .english > .en-seed-hint,
+body.en-wh-focus .languages > .hud-btn[data-lang-nav="grid"] {
+  display: none !important;
+}
