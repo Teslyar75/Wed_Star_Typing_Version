@@ -10004,9 +10004,9 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
 
 .lang-grammar .gram-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr);
-  gap: 8px;
-  flex: 1;
+  grid-template-columns: minmax(205px, 280px) minmax(0, 1fr);
+  gap: 0.55rem;
+  flex: 1 1 auto;
   min-height: 0;
 }
 
@@ -10067,37 +10067,32 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
 }
 
 .lang-grammar .gram-lesson {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 0;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 8px 10px;
-  min-height: 96px;
-  background: var(--st-panel);
-  border: 1px solid var(--st-line);
-  border-radius: 2px;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.3rem 0.35rem;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
   color: var(--st-text);
-  text-align: left;
   cursor: pointer;
-  transition: border-color 120ms ease, background 120ms ease;
+  text-align: left;
 }
 
-.lang-grammar .gram-lesson:hover,
-.lang-grammar .gram-lesson:focus-visible {
-  background: color-mix(in srgb, var(--st-panel) 82%, var(--st-cyan));
-  border-color: var(--st-cyan);
-  outline: none;
+.lang-grammar .gram-lesson:hover { border-color: var(--st-line); }
+.lang-grammar .gram-lesson.on {
+  border-color: var(--st-amber, #f0b429);
+  background: color-mix(in srgb, var(--st-amber, #f0b429) 9%, transparent);
 }
 
-.lang-grammar .gram-lesson.done { border-color: var(--st-ok); box-shadow: inset 0 0 0 1px var(--st-ok); }
-.lang-grammar .gram-lesson.on { border-color: var(--st-cyan); background: color-mix(in srgb, var(--st-cyan) 12%, var(--st-panel)); }
+.lang-grammar .gram-lesson.done { border-color: var(--st-ok); }
 
 .lang-grammar .gram-num {
   color: var(--st-amber, #f0b429);
   font-family: var(--st-font-mono, Consolas, monospace);
-  font-size: 0.78rem;
+  font-size: 0.72rem;
+  flex-shrink: 0;
 }
 
 .lang-grammar .gram-row-body {
@@ -10119,6 +10114,7 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
 
 .lang-grammar .gram-done {
   color: var(--st-ok, #3dffa8);
+  flex-shrink: 0;
 }
 
 /* Рабочая область урока — как у английской грамматики. */

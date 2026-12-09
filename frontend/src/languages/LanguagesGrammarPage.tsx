@@ -63,12 +63,12 @@ function lessonNumber(value: number | string | undefined): string {
   return String(Number(digits) || 0).padStart(2, "0");
 }
 
-/** Мёрфи хранит номер числом, Advanced — строкой; на экране оба — `01`. */
+/** Проверка, является ли упражнение выбором варианта. */
 function exerciseIsChoice(ex: LanguageGrammarDrill): boolean {
   return ex.type === "choice" || (!!ex.options?.length && ["choice", "identify", "match"].includes(ex.type));
 }
 
-function TheoryBlock({ block }: { block: { p?: string; h?: string; table?: { head: string[]; rows: string[][] } } }) {
+function TheoryBlock({ block }: { block: LanguageGrammarTheoryBlock }) {
   return (
     <div className="gram-theory">
       {block.h ? <h4>{block.h}</h4> : null}
@@ -328,8 +328,6 @@ export default function LanguagesGrammarPage({
 
   const restart = () => {
     if (!lessonData) return;
-    const initial: Record<string, string> = {};
-    for (const ex of arr<LanguageGrammarDrill>(lessonData.exercises)) initial[ex.id] = "";
     setExerciseStates((prev) => {
       const next: Record<string, ExerciseState> = {};
       for (const ex of arr<LanguageGrammarDrill>(lessonData.exercises)) {
@@ -402,38 +400,47 @@ export default function LanguagesGrammarPage({
           >
             {focusMode ? t("en_gram_screen_exit") : t("en_gram_screen")}
           </button>
+          <button
+            type="button"
+            className="hud-btn"
+            onClick={onBack}
+          >
+            ← {t("back")}
+          </button>
         </div>
 
         <div className="gram-grid">
-          <aside className="inst-panel gram-list">
-            <h3>{t("en_gram_lessons")}</h3>
-            {!visibleRows.length ? (
-              <p className="muted gram-empty-list">{t("en_gram_empty")}</p>
-            ) : null}
-            {grouped.map(([levelId, items]) => (
-              <section className="gram-module" key={levelId}>
-                <h4>{levelId}</h4>
-                {items.map((row) => {
-                  const position = visibleRows.findIndex((item) => item.id === row.id) + 1;
-                  return (
-                    <button
-                      type="button"
-                      key={row.id}
-                      data-gram-lesson={row.id}
-                      className={`gram-lesson ${selectedLesson === row.id ? "on" : ""} ${row.worked ? "done" : ""}`}
-                      onClick={() => void setSelectedLesson(row.id)}
-                    >
-                      <span className="gram-num">{lessonNumber(row.id)}</span>
-                      <span className="gram-row-body">
-                        <span className="gram-row-title">{row.title}</span>
-                        <span className="gram-row-meta">{tr("en_gram_lesson_of", position, visibleRows.length)}</span>
-                      </span>
-                      {row.worked ? <span className="gram-done">✓</span> : null}
-                    </button>
-                  );
-                })}
-              </section>
-            ))}
+          <aside className="gram-sidebar">
+            <div className="inst-panel gram-list">
+              <h3>{t("en_gram_lessons")}</h3>
+              {!visibleRows.length ? (
+                <p className="muted gram-empty-list">{t("en_gram_empty")}</p>
+              ) : null}
+              {grouped.map(([levelId, items]) => (
+                <section className="gram-module" key={levelId}>
+                  <h4>{levelId}</h4>
+                  {items.map((row) => {
+                    const position = visibleRows.findIndex((item) => item.id === row.id) + 1;
+                    return (
+                      <button
+                        type="button"
+                        key={row.id}
+                        data-gram-lesson={row.id}
+                        className={`gram-lesson ${selectedLesson === row.id ? "on" : ""} ${row.worked ? "done" : ""}`}
+                        onClick={() => void setSelectedLesson(row.id)}
+                      >
+                        <span className="gram-num">{lessonNumber(row.id)}</span>
+                        <span className="gram-row-body">
+                          <span className="gram-row-title">{row.title}</span>
+                          <span className="gram-row-meta">{tr("en_gram_lesson_of", position, visibleRows.length)}</span>
+                        </span>
+                        {row.worked ? <span className="gram-done">✓</span> : null}
+                      </button>
+                    );
+                  })}
+                </section>
+              ))}
+            </div>
           </aside>
 
           <section className="gram-work" data-gram-work>
@@ -558,10 +565,6 @@ export default function LanguagesGrammarPage({
                 {arr<string>(lessonData.can_do).map((goal, i) => <li key={i}>▸ {goal}</li>)}
               </ul>
             </div>
-          ) : null}
-
-          {lessonData.bridge ? (
-            <div className="inst-panel gram-card gram-bridge">{lessonData.bridge}</div>
           ) : null}
 
           {showTheory && (
