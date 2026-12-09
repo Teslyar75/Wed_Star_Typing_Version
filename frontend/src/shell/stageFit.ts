@@ -27,7 +27,8 @@ function measureAndFit(stage: HTMLElement) {
   if (
     panel.classList.contains("zone-settings") ||
     panel.classList.contains("bridge-settings") ||
-    panel.classList.contains("settings-hub")
+    panel.classList.contains("settings-hub") ||
+    panel.classList.contains("languages")
   ) {
     stage.style.setProperty("--st-fit-scale", "1");
     return;

@@ -29,6 +29,17 @@ describe("колесо мыши в грамматике", () => {
       expect(wheelOn(inner), "внутри колонки урока").toBe(true);
       expect(wheelOn(side), "список уроков").toBe(true);
 
+      const foreign = document.createElement("div");
+      foreign.className = "languages";
+      const lesson = document.createElement("div");
+      lesson.className = "lang-lesson-content";
+      const theory = document.createElement("p");
+      lesson.append(theory);
+      foreign.append(lesson);
+      document.body.append(foreign);
+      expect(wheelOn(theory), "урок DE/FR/ES/IT").toBe(true);
+      foreign.remove();
+
       page.remove();
     } finally {
       dispose();
