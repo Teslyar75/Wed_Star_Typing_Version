@@ -19,6 +19,8 @@ type Props = {
   onWordMission?: (mode: "random" | "speaking" | "reading" | "questions", word: string) => void;
   initialWord?: string;
   onBack?: () => void;
+  /** Класс поверхности: наборы — en-starmaps, сканер — en-scanner. */
+  rootClass?: string;
 };
 
 const TABS: { id: HubTab; label: string; hint: string }[] = [
@@ -41,10 +43,11 @@ export default function SetsHubPage({
   onWordMission,
   initialWord = "",
   onBack,
+  rootClass = "",
 }: Props) {
   const [tab, setTab] = useState<HubTab>(initialTab);
   return (
-    <section className="en-setshub">
+    <section className={rootClass ? `en-setshub ${rootClass}` : "en-setshub"}>
       <div className="en-setshub-tabs">
         {TABS.map((tb) => (
           <button key={tb.id} type="button" className={"en-sm-chip" + (tab === tb.id ? " on" : "")} onClick={() => setTab(tb.id)}>

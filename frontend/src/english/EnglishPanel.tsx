@@ -438,6 +438,7 @@ export default function EnglishPanel() {
       {page === "sets" && (
         <SetsHubPage
           key={hubTab}
+          rootClass="en-starmaps"
           initialTab={hubTab}
           currentSet={missionSet}
           onOpenScanner={(w) => openScanner(w, "sets")}
@@ -459,6 +460,7 @@ export default function EnglishPanel() {
 
       {page === "scanner" && (
         <SetsHubPage
+          rootClass="en-scanner"
           initialTab="std"
           currentSet={missionSet}
           onOpenScanner={(w) => openScanner(w, "sets")}
