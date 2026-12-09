@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import "../i18n/setup";
+import { initI18n } from "../i18n/setup";
 import WarehousePage from "./WarehousePage";
 
 async function settle() {
@@ -10,6 +10,10 @@ async function settle() {
     await new Promise((r) => setTimeout(r, 0));
   }
 }
+
+beforeEach(async () => {
+  await initI18n("ru");
+});
 
 describe("WarehousePage — разбор ответа и слоты качества", () => {
   let host: HTMLDivElement;
@@ -60,8 +64,8 @@ describe("WarehousePage — разбор ответа и слоты качест
     await settle();
 
     expect(host.textContent).toContain("мостик");
-    expect(host.textContent).toContain("СЕГОДНЯ (1)");
-    expect(host.textContent).toContain("слоты 3/10");
+    expect(host.textContent).toContain("СЕГОДНЯ ПОВТОРИТЬ (1)");
+    expect(host.textContent).toContain("качество 3/10");
 
     const openBtn = host.querySelector<HTMLButtonElement>(".en-wh-row-main");
     expect(openBtn).not.toBeNull();

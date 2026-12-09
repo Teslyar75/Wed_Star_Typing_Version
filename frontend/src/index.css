@@ -8103,6 +8103,40 @@ html {
   border-top: 1px solid var(--st-line);
   flex: 0 0 auto;
 }
+.en-sm-act.menu { flex: 0 0 1.6rem; }
+.en-sm-burger-wrap { position: relative; display: flex; flex: 0 0 auto; }
+.en-sm-burger {
+  position: fixed;
+  z-index: 80;
+  min-width: 11rem;
+  display: flex;
+  flex-direction: column;
+  background: #071018;
+  border: 1px solid var(--st-cyan);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.en-sm-burger button {
+  background: transparent;
+  border: 0;
+  color: var(--st-text);
+  text-align: left;
+  padding: 0.45rem 0.65rem;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.78rem;
+}
+.en-sm-burger button:hover { background: color-mix(in srgb, var(--st-cyan) 16%, transparent); }
+.en-sm-burger-note {
+  position: fixed;
+  z-index: 81;
+  margin-top: 4.6rem;
+  max-width: 14rem;
+  padding: 0.35rem 0.5rem;
+  background: #071018;
+  border: 1px solid var(--st-line);
+  color: var(--st-cyan);
+  font-size: 0.72rem;
+}
 .en-sm-act {
   flex: 1;
   background: transparent;
@@ -8709,8 +8743,14 @@ html {
 .en-wh-list { list-style: none; margin: 0.5rem 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
 .en-wh-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; padding: 0.55rem 0.65rem; border: 1px solid var(--st-line); background: color-mix(in srgb, var(--st-panel) 90%, #000); }
 .en-wh-row-main { flex: 1 1 16rem; background: transparent; border: 0; color: inherit; text-align: left; cursor: pointer; font: inherit; display: flex; flex-direction: column; gap: 0.15rem; }
-.en-wh-row-act { display: flex; flex-direction: column; align-items: stretch; gap: 0.35rem; min-width: 7.5rem; }
-.en-wh-foot { margin: 0.4rem 0 0.6rem; }
+.en-wh-row-act { display: flex; flex-direction: column; align-items: stretch; gap: 0.3rem; min-width: 8.5rem; }
+.en-wh-en { display: block; color: var(--st-cyan); font-size: 0.82rem; }
+.en-wh-legend { margin: 0.2rem 0; font-size: 0.75rem; }
+.en-wh-card-head, .en-wh-stripbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.6rem; }
+.en-wh-active-lab { font-size: 0.72rem; letter-spacing: 0.08em; color: var(--st-cyan); text-transform: uppercase; }
+.en-wh-active-text { margin: 0.35rem 0 0.6rem; font-size: 1.15rem; }
+.en-wh-sent-row { display: flex; align-items: flex-start; gap: 0.4rem; }
+.en-wh-col, .en-wh-side { min-height: 0; overflow: auto; }
 .en-wh-face { padding: 0.75rem; }
 .en-wh-line {
   display: flex; justify-content: space-between; width: 100%; gap: 0.5rem;
@@ -9143,110 +9183,7 @@ html[data-ui-variant="alt"] .en-sm-grid-fit .en-sm-tile {
   transition: background-image 0.25s ease;
 }
 
-.en-setshub { display: flex; flex-direction: column; gap: 0.45rem; min-height: 0; flex: 1; overflow: hidden; }
-
-/* Наборы + сканер: список слов слева, весь сканер справа. Микрофон остаётся в колонке сканера. */
-.en-sets-split {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
-  gap: 8px;
-  overflow: hidden;
-}
-.en-sets-split-side {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-  border: 1px solid var(--st-line);
-  background: color-mix(in srgb, var(--st-panel) 88%, #000);
-}
-.en-sets-split-sets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 6px;
-  flex: 0 0 auto;
-}
-.en-sets-split-set { font-size: 0.62rem; padding: 0.15rem 0.4rem; }
-.en-sets-split-search { padding: 0 6px 6px; flex: 0 0 auto; }
-.en-sets-split-search .en-scan-input { width: 100%; }
-.en-sets-split-list {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 6px;
-}
-.en-sets-split-list .en-sm-tile {
-  flex: 0 0 auto;
-  min-height: 112px;
-}
-.en-sets-split-list .en-sm-tile.on {
-  border-color: var(--st-amber, #f0b429);
-  box-shadow: inset 0 0 0 1px var(--st-amber, #f0b429);
-}
-.en-sets-split-list .en-sm-word {
-  font-size: 1.15rem;
-}
-.en-sets-split-word {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
-  width: 100%;
-  padding: 0.35rem 0.55rem;
-  border: 0;
-  border-bottom: 1px solid var(--st-line);
-  background: transparent;
-  color: var(--st-text);
-  text-align: left;
-  cursor: pointer;
-}
-.en-sets-split-word.on {
-  background: color-mix(in srgb, var(--st-amber, #f0b429) 12%, transparent);
-  box-shadow: inset 2px 0 0 var(--st-amber, #f0b429);
-}
-.en-sets-split-w { font-weight: 700; }
-.en-sets-split-tr {
-  font-size: 0.72rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-}
-.en-sets-split-err,
-.en-sets-split-wait { margin: 0.4rem 0.55rem; }
-.en-sets-split-scan {
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-.en-sets-split-scan > .en-scanner {
-  flex: 1 1 auto;
-  min-height: 0;
-  height: 100%;
-  max-height: 100%;
-}
-/* Кнопка «назад к языкам» не должна выталкивать микрофон за край окна. */
-.languages:has(.en-sets-split) {
-  display: flex !important;
-  flex-direction: column !important;
-  overflow: hidden !important;
-}
-.languages:has(.en-sets-split) > .english {
-  flex: 1 1 auto !important;
-  height: auto !important;
-  max-height: none !important;
-  min-height: 0 !important;
-}
+.en-setshub { display: flex; flex-direction: column; gap: 0.45rem; min-height: 0; flex: 1; }
 .en-setshub-tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
 .en-setshub-hint { margin-left: 0.4rem; font-size: 0.78rem; }
 .en-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem; margin-bottom: 0.55rem; }

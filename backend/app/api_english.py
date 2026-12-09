@@ -380,7 +380,7 @@ class EnsureWordIn(BaseModel):
 
 class WarehouseMoveIn(BaseModel):
     word_id: int
-    state: str = Field(pattern="^(shelf|away|done)$")
+    state: str = Field(pattern="^(shelf|away|done|set)$")
 
 
 class WarehouseRunIn(BaseModel):
@@ -1628,6 +1628,9 @@ def warehouse_cards(
         if not sents:
             continue
         st = (c.wh_state or "")
+        # «В набор»: слово снова в списке набора, на склад само не возвращается.
+        if st == "set":
+            continue
         qp, slug = _qp_from_card(c, settings)
         complete = qeng.is_complete(qp, slug, n_sents=len(sents))
         if complete and st not in ("away", "done"):
@@ -1701,6 +1704,9 @@ def warehouse_move(
         card.wh_state = "away"
         card.known = 0
         card.due = date.today()
+    elif body.state == "set":
+        card.wh_state = "set"
+        card.known = 0
     else:
         card.wh_state = "done"
     db.commit()
