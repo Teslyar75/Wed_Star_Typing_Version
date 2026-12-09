@@ -127,6 +127,10 @@ body {
   -webkit-overflow-scrolling: touch !important;
 }
 
+.stage > .languages:has(.en-sets-split) {
+  overflow: hidden !important;
+}
+
 .stage .gram-sidebar,
 .stage .gram-work,
 .stage .lang-grammar-levels,

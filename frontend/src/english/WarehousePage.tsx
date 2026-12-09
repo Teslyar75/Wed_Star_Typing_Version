@@ -520,23 +520,40 @@ export default function WarehousePage({ onDuck, ttsRate = 1, defaultGoal = 2, on
     );
   }
 
+  const stripTitle =
+    state === "away"
+      ? `${t("en_wh_away")} · ${cards.length}`
+      : state === "done"
+        ? `${t("en_wh_done")} · ${cards.length}`
+        : state === "today"
+          ? t("en_wh_today").replace("{0}", String(cards.length))
+          : `СКЛАД КАРТОЧЕК · ${cards.length}`;
+  const stripHint =
+    state === "away" ? t("en_wh_away_hint") : state === "done" ? t("en_wh_done_hint") : state === "today" ? t("en_wh_today_hint") : t("en_wh_strip_hint");
+  const stripMeta =
+    state === "away"
+      ? t("en_wh_shelf_done").replace("{0}", String(counts.shelf)).replace("{1}", String(counts.done))
+      : state === "done"
+        ? t("en_wh_shelf_work").replace("{0}", String(counts.shelf)).replace("{1}", String(counts.away))
+        : t("en_wh_in_work").replace("{0}", String(counts.away)).replace("{1}", String(counts.done));
+  const emptyText =
+    state === "away" ? t("en_wh_empty_away") : state === "done" ? t("en_wh_empty_done") : state === "today" ? t("en_wh_empty_today") : t("en_wh_empty");
+
   return (
     <section className="en-warehouse">
       <div className="en-wh-strip">
-        <strong>СКЛАД КАРТОЧЕК</strong>
-        <span className="muted">
-          Сегодня: {counts.today} · Полка: {counts.shelf} · В работе: {counts.away} · Отработано: {counts.done}
-        </span>
-        <span className="en-wh-frac">Лимит/день: {cap}</span>
+        <strong>{stripTitle}</strong>
+        <span className="muted">{stripHint}</span>
+        <span className="en-wh-frac">{stripMeta}</span>
       </div>
 
       <div className="bridge-actions en-wh-tabs">
         {(
           [
-            ["today", `СЕГОДНЯ (${counts.today})`],
-            ["shelf", `${t("en_wh_shelf")} (${counts.shelf})`],
-            ["away", `${t("en_wh_away")} (${counts.away})`],
-            ["done", `${t("en_wh_done")} (${counts.done})`],
+            ["shelf", t("en_wh_shelf")],
+            ["away", t("en_wh_away")],
+            ["done", t("en_wh_done")],
+            ["today", t("en_wh_today").replace("{0}", String(counts.today))],
           ] as const
         ).map(([st, label]) => (
           <button
@@ -549,7 +566,7 @@ export default function WarehousePage({ onDuck, ttsRate = 1, defaultGoal = 2, on
           </button>
         ))}
 
-        <span className="muted">·</span>
+        <span className="muted">{t("en_wh_diff")}</span>
         {([null, 1, 2, 3] as const).map((d) => (
           <button
             key={String(d)}
@@ -557,14 +574,9 @@ export default function WarehousePage({ onDuck, ttsRate = 1, defaultGoal = 2, on
             className={`en-sm-chip ${diff === d ? "on" : ""}`}
             onClick={() => setDiff(d)}
           >
-            {d === null ? "Все" : state === "done" ? "★".repeat(d) : `Сложн. ${d}`}
+            {d === null ? t("en_all") : "★".repeat(d)}
           </button>
         ))}
-        {cards.length > 1 && (
-          <button type="button" className="hud-btn" onClick={shuffleList}>
-            🔀 Перемешать
-          </button>
-        )}
       </div>
 
       <ul className="en-wh-list">
@@ -573,23 +585,21 @@ export default function WarehousePage({ onDuck, ttsRate = 1, defaultGoal = 2, on
             <button type="button" className="en-wh-row-main" onClick={() => openCard(c)}>
               <strong>{c.translation || c.word}</strong>
               <span className="muted">
-                {(c.pos || "").toUpperCase()}
-                {c.q_goal ? ` · слоты ${c.q_filled ?? 0}/${c.q_goal}` : ""}
-                {c.left_today != null ? ` · сегодня ${c.left_today}` : ""}
-                {" · "}
-                {(t("en_wh_runs") || "прогонов {0}/{1}")
-                  .replace("{0}", String(c.wh_runs || 0))
-                  .replace("{1}", String(c.wh_goal || 2))}
-                {c.wh_stars ? ` · ${"★".repeat(c.wh_stars)}` : ""}
+                #{c.rank || "—"} · {(c.pos || "").toUpperCase()}
+                {c.n_sents != null ? ` · ${t("en_wh_sents").replace("{0}", String(c.n_sents))}` : ""}
+                {state !== "done" && c.q_goal ? ` · ${t("en_wh_qfrac").replace("{0}", String(c.q_filled ?? 0)).replace("{1}", String(c.q_goal))}` : ""}
+                {c.wh_stars ? t("en_wh_passed").replace("{0}", String(Math.round(c.wh_avg || 0))) : ""}
               </span>
             </button>
             <div className="en-wh-row-act">
-              {state === "shelf" && (
+              <span className={c.wh_stars ? "en-wh-stars" : "muted"}>
+                {c.wh_stars ? stars(c.wh_stars) : t("en_wh_not_done")}
+              </span>
+              {state === "shelf" || state === "today" ? (
                 <button type="button" className="hud-btn" onClick={() => void move(c.id, "away")}>
                   {t("en_wh_to_work")}
                 </button>
-              )}
-              {(state === "away" || state === "done") && (
+              ) : (
                 <button type="button" className="hud-btn" onClick={() => void move(c.id, "shelf")}>
                   {t("en_wh_to_shelf")}
                 </button>
@@ -600,17 +610,35 @@ export default function WarehousePage({ onDuck, ttsRate = 1, defaultGoal = 2, on
             </div>
           </li>
         ))}
-        {!cards.length && (
-          <li className="muted en-wh-empty">
-            {t("en_wh_empty")}{" "}
-            {onOpenScanner && (
-              <button type="button" className="hud-btn" onClick={onOpenScanner}>
-                {t("en_open_scanner")}
-              </button>
-            )}
-          </li>
-        )}
+        {!cards.length && <li className="muted en-wh-empty">{emptyText}</li>}
       </ul>
+      <div className="bridge-actions en-wh-foot">
+        {cards.length > 1 && (
+          <button type="button" className="hud-btn" onClick={shuffleList}>
+            {t("en_wh_shuffle")}
+          </button>
+        )}
+        {!cards.length && onOpenScanner && (
+          <button type="button" className="hud-btn" onClick={onOpenScanner}>
+            {t("en_open_scanner")}
+          </button>
+        )}
+        {state !== "shelf" && (
+          <button type="button" className="hud-btn" onClick={() => setState("shelf")}>
+            {t("en_wh_shelf")}
+          </button>
+        )}
+        {state === "shelf" && counts.away > 0 && (
+          <button type="button" className="hud-btn" onClick={() => setState("away")}>
+            {t("en_wh_away")} ({counts.away})
+          </button>
+        )}
+        {state === "shelf" && counts.done > 0 && (
+          <button type="button" className="hud-btn" onClick={() => setState("done")}>
+            {t("en_wh_done")} ({counts.done})
+          </button>
+        )}
+      </div>
       {msg && <p className={`muted tone-${msgTone}`}>{msg}</p>}
     </section>
   );

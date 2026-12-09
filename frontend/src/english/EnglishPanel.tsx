@@ -15,7 +15,6 @@ import ListsPage from "./ListsPage";
 import LogPage from "./LogPage";
 import MissionsPage from "./MissionsPage";
 import ReviewPage from "./ReviewPage";
-import ScannerPage from "./ScannerPage";
 import SettingsPage from "./SettingsPage";
 import SetsHubPage from "./SetsHubPage";
 import WarehousePage from "./WarehousePage";
@@ -116,7 +115,10 @@ function writeLastScan(word: string) {
 export default function EnglishPanel() {
   const textId = useReadingPos((s) => s.textId);
   const sentenceId = useReadingPos((s) => s.sentenceId);
-  const [page, setPage] = useState<EnPage>("overview");
+  const [page, setPage] = useState<EnPage>(() => {
+    const en = new URLSearchParams(window.location.search).get("en");
+    return en === "sets" || en === "scanner" ? "sets" : "overview";
+  });
   const [scanQ, setScanQ] = useState(() => readLastScan());
   /** последнее слово в зоне сканера — вкладка «Сканер» всегда открывает его */
   const [scanSeed, setScanSeed] = useState(() => readLastScan());
@@ -448,19 +450,30 @@ export default function EnglishPanel() {
           onDuck={onDuck}
           ttsRate={settings?.tts_rate ?? 1}
           onPracticeBook={() => startMission({ mode: "speaking", source: "book", autoStart: true })}
+          initialWord={scanSeed}
+          onWordMission={(mode, word) =>
+            startMission({ mode, source: "set", setId: missionSet, single: word, autoStart: true })
+          }
         />
       )}
 
       {page === "scanner" && (
-        <ScannerPage
-          initialQuery={scanSeed}
+        <SetsHubPage
+          initialTab="std"
+          currentSet={missionSet}
+          onOpenScanner={(w) => openScanner(w, "sets")}
+          onStartMission={(id) => startMission({ mode: "random", source: "set", setId: id })}
+          onLearnCards={(id) => {
+            setMissionSet(id);
+            startReview();
+          }}
+          onSetChange={setMissionSet}
           onDuck={onDuck}
           ttsRate={settings?.tts_rate ?? 1}
-          backPage={scanBack}
-          currentSet={missionSet}
+          onPracticeBook={() => startMission({ mode: "speaking", source: "book", autoStart: true })}
+          initialWord={scanSeed}
           onBack={() => go(scanBack || "sets")}
-          onNeighborWord={(w) => rememberScan(w)}
-          onStartMission={(mode, word) =>
+          onWordMission={(mode, word) =>
             startMission({ mode, source: "set", setId: missionSet, single: word, autoStart: true })
           }
         />

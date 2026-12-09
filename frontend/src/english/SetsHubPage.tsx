@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { t } from "../i18n";
-import CefrPage from "./CefrPage";
 import FromBookPage from "./FromBookPage";
-import StarMapsPage from "./StarMapsPage";
+import SetsScannerSplit from "./SetsScannerSplit";
 import VerbsPage from "./VerbsPage";
 
 type HubTab = "std" | "cefr" | "verbs" | "book";
@@ -17,6 +16,9 @@ type Props = {
   onDuck?: (on: boolean) => void;
   ttsRate?: number;
   onPracticeBook: () => void;
+  onWordMission?: (mode: "random" | "speaking" | "reading" | "questions", word: string) => void;
+  initialWord?: string;
+  onBack?: () => void;
 };
 
 const TABS: { id: HubTab; label: string; hint: string }[] = [
@@ -36,6 +38,9 @@ export default function SetsHubPage({
   onDuck,
   ttsRate = 1,
   onPracticeBook,
+  onWordMission,
+  initialWord = "",
+  onBack,
 }: Props) {
   const [tab, setTab] = useState<HubTab>(initialTab);
   return (
@@ -49,19 +54,26 @@ export default function SetsHubPage({
         <span className="muted en-setshub-hint">{t(TABS.find((x) => x.id === tab)?.hint || "")}</span>
       </div>
       {tab === "std" ? (
-        <StarMapsPage
+        <SetsScannerSplit
           currentSet={currentSet}
-          onOpenScanner={onOpenScanner}
-          onStartMission={onStartMission}
-          onLearnCards={onLearnCards}
+          initialWord={initialWord}
           onSetChange={onSetChange}
+          onDuck={onDuck}
+          ttsRate={ttsRate}
+          onStartMission={onWordMission}
+          onBack={onBack}
         />
       ) : null}
       {tab === "cefr" ? (
-        <CefrPage
-          onOpenScanner={onOpenScanner}
-          onStartMission={(lv) => onStartMission("cefr-" + lv.toLowerCase().replace(".", "-"))}
-          onLearnCards={onLearnCards}
+        <SetsScannerSplit
+          source="cefr"
+          currentSet={currentSet?.startsWith("cefr-") ? currentSet : "cefr-a1"}
+          initialWord={initialWord}
+          onSetChange={onSetChange}
+          onDuck={onDuck}
+          ttsRate={ttsRate}
+          onStartMission={onWordMission}
+          onBack={onBack}
         />
       ) : null}
       {tab === "verbs" ? <VerbsPage onDuck={onDuck} ttsRate={ttsRate} /> : null}
