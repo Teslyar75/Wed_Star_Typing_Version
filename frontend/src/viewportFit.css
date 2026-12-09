@@ -1085,9 +1085,21 @@ html[data-ui-scale="XXL"] .bridge-cockpit .tele-list {
   overflow-x: hidden !important;
   overflow-y: auto !important;
 }
-.stage .en-grammar .inst-panel {
-  min-height: 0 !important;
-  height: auto !important;
+/* Карточка урока — блок на высоту своего текста.
+   Иначе flex-колонка .gram-work с min-height:0 сжимает верхние окна
+   (цель, примеры, ошибки) до полоски, а следующая карточка закрывает текст. */
+.stage .en-grammar .gram-sidebar > .inst-panel,
+.stage .en-grammar .gram-work > .inst-panel,
+.stage .en-grammar .gram-work .gram-exercise,
+.stage .lang-grammar .gram-sidebar > .inst-panel,
+.stage .lang-grammar .gram-work > .inst-panel,
+.stage .lang-grammar .gram-work .gram-exercise {
+  display: block !important;
+  flex: 0 0 auto !important;
+  flex-shrink: 0 !important;
+  height: max-content !important;
+  min-height: max-content !important;
+  max-height: none !important;
   overflow: visible !important;
 }
 
@@ -1168,4 +1180,69 @@ body.en-wh-focus .languages > .hud-btn[data-lang-nav="grid"] {
   overflow: hidden !important;
   display: flex !important;
   flex-direction: column !important;
+}
+
+/* Грамматика всех языков: карточки не схлопываются, у колонок виден ползунок.
+   .stage * ставит scrollbar-width:none — для списка уроков и текста урока
+   ползунок возвращаем. Бургер (is-menu-closed) прячет колонку уроков. */
+.languages:has(.lang-grammar) {
+  overflow: hidden !important;
+}
+.languages > .lang-grammar {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: 100% !important;
+  overflow: hidden !important;
+}
+.lang-grammar .gram-grid {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
+}
+.lang-grammar .gram-sidebar,
+.lang-grammar .gram-work {
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
+  overflow-x: hidden !important;
+  overflow-y: scroll !important;
+}
+/* Ползунок только у DE/FR/ES/IT. Английская грамматика свой скролл не меняет. */
+.lang-grammar .gram-sidebar,
+.lang-grammar .gram-work {
+  overflow-y: scroll !important;
+  scrollbar-width: auto !important;
+  scrollbar-color: #8fd4ea #102033 !important;
+}
+.stage .lang-grammar .gram-sidebar::-webkit-scrollbar,
+.stage .lang-grammar .gram-work::-webkit-scrollbar {
+  width: 14px !important;
+  height: 14px !important;
+  display: block !important;
+}
+.stage .lang-grammar .gram-sidebar::-webkit-scrollbar-thumb,
+.stage .lang-grammar .gram-work::-webkit-scrollbar-thumb {
+  background: #8fd4ea !important;
+  border-radius: 7px;
+  border: 3px solid #102033;
+}
+.stage .lang-grammar .gram-sidebar::-webkit-scrollbar-track,
+.stage .lang-grammar .gram-work::-webkit-scrollbar-track {
+  background: #102033 !important;
+}
+.en-grammar.is-menu-closed .gram-sidebar,
+.lang-grammar.is-menu-closed .gram-sidebar {
+  display: none !important;
+}
+.en-grammar.is-menu-closed .gram-grid,
+.lang-grammar.is-menu-closed .gram-grid {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+.gram-burger {
+  flex: 0 0 auto;
+  min-width: 2.2rem;
+  font-size: 1rem;
+  line-height: 1;
 }

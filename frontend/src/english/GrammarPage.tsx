@@ -272,6 +272,7 @@ export default function GrammarPage() {
   /* «ЭКРАН»: как на десктопе — только контент урока, без навигации и списка.
      Выход — кнопка, Esc или двойной Esc; состояние только у этой страницы. */
   const [focusMode, setFocusMode] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(true);
   useEffect(() => {
     if (!focusMode) return;
     const onKey = (e: KeyboardEvent) => {
@@ -290,8 +291,19 @@ export default function GrammarPage() {
   const correct = exercises.filter((ex) => verdicts[ex.id]?.correct).length;
 
   return (
-    <div className={`en-grammar${focusMode ? " is-focus" : ""}`} data-testid="grammar-page">
+    <div className={`en-grammar${focusMode ? " is-focus" : ""}${menuOpen ? "" : " is-menu-closed"}`} data-testid="grammar-page">
       <div className="gram-toolbar">
+        <button
+          type="button"
+          className={`hud-btn gram-burger${menuOpen ? " on" : ""}`}
+          data-gram-burger
+          aria-pressed={menuOpen}
+          aria-label={t("en_gram_lessons")}
+          title={t("en_gram_lessons")}
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          ☰
+        </button>
         <div className="gram-source-tabs" role="tablist" aria-label={t("en_grammar_tab")}>
           {SOURCES.map((id) => (
             <button
