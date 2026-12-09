@@ -1084,6 +1084,9 @@ html[data-ui-scale="XXL"] .bridge-cockpit .tele-list {
 .stage .en-grammar .inst-panel {
   min-height: 0 !important;
   height: auto !important;
+  /* Не сжимать карточку: иначе кнопка «Правило» рисуется поверх следующей
+     панели и клик по ней не проходит. Прокрутка остаётся у колонки. */
+  flex-shrink: 0 !important;
   overflow: visible !important;
 }
 
