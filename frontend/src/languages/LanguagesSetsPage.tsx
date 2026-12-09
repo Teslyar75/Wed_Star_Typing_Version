@@ -127,8 +127,9 @@ export default function LanguagesSetsPage({
         setPages(data.pages ?? 1);
         setPage(data.page ?? 0);
         setCefrLevel(level);
-        setBlock(data.block ?? 0);
-        setBlocks(data.blocks ?? 1);
+        const portionCount = Math.max(1, Math.ceil((data.total || 0) / PORTION));
+        setBlock(typeof data.block === "number" ? data.block : b);
+        setBlocks(typeof data.blocks === "number" ? data.blocks : portionCount);
       } catch (e) {
         console.error(e);
       } finally {
@@ -339,6 +340,29 @@ export default function LanguagesSetsPage({
           </button>
         </div>
       </div>
+
+      {cefrLevel && totalN > PORTION && (
+        <div className="lang-blocks" data-testid="lang-blocks">
+          {Array.from({ length: Math.ceil(totalN / PORTION) }, (_, i) => (
+            <button
+              key={i}
+              type="button"
+              className={`hud-btn lang-block${i === block ? " amber" : ""}`}
+              onClick={() => {
+                void loadCefrWords(cefrLevel, search, i, Math.floor((i * PORTION) / PAGE_SIZE));
+              }}
+            >
+              {i + 1}
+            </button>
+          ))}
+          <span className="muted">
+            {t("lang_block_of")
+              .replace("{0}", String(block + 1))
+              .replace("{1}", String(Math.ceil(totalN / PORTION)))
+              .replace("{2}", String(totalN))}
+          </span>
+        </div>
+      )}
 
       {/* Сетка 6×4 — плитки слов */}
       {!loading && (
