@@ -37,6 +37,15 @@ const WHEEL_OK =
     ".gram-sidebar *",
     ".gram-work",
     ".gram-work *",
+    // Грамматика иностранных языков (DE/FR/ES/IT): такие же колонки, как у английской.
+    ".lang-grammar",
+    ".lang-grammar *",
+    ".lang-grammar-levels",
+    ".lang-grammar-levels *",
+    ".lang-lesson-content",
+    ".lang-lesson-content *",
+    ".lang-selfcheck-exercise",
+    ".lang-selfcheck-exercise *",
     // Языковой отсек: контент длинный, прокрутка разрешена только здесь.
     ".languages",
     ".languages *",

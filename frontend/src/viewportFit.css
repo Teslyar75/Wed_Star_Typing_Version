@@ -114,6 +114,31 @@ body {
   will-change: transform;
 }
 
+/* Иностранные языки: грамматика крутится колесом, панель не сжимается scale. */
+.stage > .languages {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  transform: none !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
+  touch-action: pan-y !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+
+.stage .gram-sidebar,
+.stage .gram-work,
+.stage .lang-grammar-levels,
+.stage .lang-lesson-content,
+.stage .lang-selfcheck-exercise {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  min-height: 0 !important;
+  overscroll-behavior: contain !important;
+  touch-action: pan-y !important;
+}
+
 /* ÐÐ°Ð½ÐµÐ»Ð¸ Ð¸ Ð¼Ð¾Ð´Ð°Ð»ÐºÐ¸ â Ð±ÐµÐ· Ð²Ð½ÑÑÑÐµÐ½Ð½ÐµÐ¹ Ð¿ÑÐ¾ÐºÑÑÑÐºÐ¸ ÐºÐ¾Ð»ÐµÑÐ¾Ð¼ */
 .stage .inst-panel,
 .stage .sr-hub,

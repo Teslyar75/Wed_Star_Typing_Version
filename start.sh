@@ -73,7 +73,7 @@ fi
 # Движок языков (stamina): словари DE/FR/ES/IT, грамматика, чтение.
 # Ищем соседний десктопный клон; нет его — языковая зона отвечает 503.
 if [ -z "${STAMINA_REPO_HOST:-}" ]; then
-  for d in "../My_Stamina" ".." "../My_New_Stamina"; do
+  for d in "../My_Stamina" ".." "../My_New_Stamina" "/d/Star_Typing" "/mnt/d/Star_Typing"; do
     if [ -d "$d/stamina/languages/core" ]; then
       STAMINA_REPO_HOST="$(cd "$d" && pwd)"
       break

@@ -9812,6 +9812,42 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
   border-color: var(--st-ok);
 }
 
+/* Сектор CEFR как у английского отсека: sparkline + статус + 10 полосок. */
+.lang-sector-spark {
+  width: 100%;
+  height: 28px;
+  margin-top: 4px;
+  overflow: visible;
+}
+
+.lang-sector-spark polyline {
+  stroke: var(--st-muted);
+}
+
+.lang-sector.tone-done .lang-sector-spark polyline { stroke: var(--st-ok); }
+.lang-sector.tone-ready .lang-sector-spark polyline { stroke: var(--st-accent); }
+.lang-sector.tone-idle .lang-sector-spark polyline { stroke: color-mix(in srgb, var(--st-muted) 60%, transparent); }
+
+/* Серия дней — как у английского отсека (en-streak-block / en-seg). */
+.lang-streak-block { margin-top: 0.65rem; }
+.lang-streak-segs {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  gap: 3px;
+  margin-top: 0.3rem;
+}
+.lang-seg {
+  height: 12px;
+  border: 1px solid var(--st-line);
+  background: transparent;
+  opacity: 0.4;
+}
+.lang-seg.on {
+  opacity: 1;
+  background: color-mix(in srgb, var(--st-ok) 65%, transparent);
+  border-color: var(--st-ok);
+}
+
 @media (max-width: 1100px) {
   .lang-groups { flex-wrap: wrap; }
   .lang-sector { flex: 1 1 calc(50% - 6px); }
@@ -9902,7 +9938,295 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
   display: inline-flex;
 }
 
-/* ── Секторы языка (обзор): сетка карточек CEFR, как на десктопе ──────────
+/* ── Грамматика языков (DE/FR/ES/IT): разметка как у английской грамматики ──
+   Две колонки: список уроков слева, контент урока справа. */
+.lang-grammar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+.lang-grammar.is-focus {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  padding: 10px 14px 14px;
+  background: var(--st-bg, #050b14);
+  height: auto;
+  max-height: none;
+}
+
+.lang-grammar.is-focus .gram-toolbar,
+.lang-grammar.is-focus .gram-sidebar {
+  display: none;
+}
+
+.lang-grammar.is-focus .gram-grid {
+  grid-template-columns: minmax(0, 1fr);
+  height: 100%;
+}
+
+.lang-grammar.is-focus .gram-work {
+  max-height: 100%;
+  padding: 0 4px;
+}
+
+.lang-grammar .gram-screen-btn { margin-left: auto; }
+.lang-grammar.is-focus .gram-screen-btn {
+  position: fixed;
+  top: 10px;
+  right: 16px;
+  z-index: 1300;
+  display: inline-flex;
+}
+
+.lang-grammar .gram-toolbar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 4px 8px;
+  background: var(--st-panel);
+  border-bottom: 1px solid var(--st-line);
+}
+
+.lang-grammar .gram-level-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.lang-grammar .gram-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr);
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+}
+
+.lang-grammar .gram-sidebar {
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-bottom: 0.5rem;
+}
+
+.lang-grammar .gram-work {
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-right: 4px;
+  padding-bottom: 0.5rem;
+}
+
+.lang-grammar .lang-grammar-levels,
+.lang-grammar .lang-lesson-content {
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+
+.lang-grammar .gram-list {
+  padding: 0;
+}
+
+.lang-grammar .gram-list h3 {
+  margin: 0 0 6px;
+  font: 700 0.78rem/1.2 inherit;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--st-muted);
+}
+
+.lang-grammar .gram-module {
+  margin-bottom: 6px;
+}
+
+.lang-grammar .gram-module h4 {
+  margin: 0 0 4px;
+  font-size: 0.72rem;
+  color: var(--st-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.lang-grammar .gram-lesson {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  min-height: 96px;
+  background: var(--st-panel);
+  border: 1px solid var(--st-line);
+  border-radius: 2px;
+  color: var(--st-text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.lang-grammar .gram-lesson:hover,
+.lang-grammar .gram-lesson:focus-visible {
+  background: color-mix(in srgb, var(--st-panel) 82%, var(--st-cyan));
+  border-color: var(--st-cyan);
+  outline: none;
+}
+
+.lang-grammar .gram-lesson.done { border-color: var(--st-ok); box-shadow: inset 0 0 0 1px var(--st-ok); }
+.lang-grammar .gram-lesson.on { border-color: var(--st-cyan); background: color-mix(in srgb, var(--st-cyan) 12%, var(--st-panel)); }
+
+.lang-grammar .gram-num {
+  color: var(--st-amber, #f0b429);
+  font-family: var(--st-font-mono, Consolas, monospace);
+  font-size: 0.78rem;
+}
+
+.lang-grammar .gram-row-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.lang-grammar .gram-row-title {
+  font-size: 0.78rem;
+  line-height: 1.2;
+}
+
+.lang-grammar .gram-row-meta {
+  font-size: 0.62rem;
+  color: var(--st-muted);
+}
+
+.lang-grammar .gram-done {
+  color: var(--st-ok, #3dffa8);
+}
+
+/* Рабочая область урока — как у английской грамматики. */
+.lang-grammar .gram-work { display: flex; flex-direction: column; gap: 0.5rem; padding-right: 0.15rem; }
+.lang-grammar .gram-empty { padding: 1rem; text-align: center; color: var(--st-muted); }
+.lang-grammar .gram-head-row { display: flex; align-items: flex-start; gap: 0.6rem; }
+.lang-grammar .gram-big-num {
+  color: var(--st-amber, #f0b429);
+  font-family: var(--st-font-mono, Consolas, monospace);
+  font-size: 1.5rem;
+  line-height: 1;
+}
+.lang-grammar .gram-head-text { flex: 1; min-width: 0; }
+.lang-grammar .gram-head-text h2 { margin: 0; font-size: 1rem; line-height: 1.25; }
+.lang-grammar .gram-en { margin: 0.1rem 0 0; color: var(--st-cyan); font-size: 0.72rem; }
+.lang-grammar .gram-level-badge {
+  font: 700 0.68rem/1 ui-monospace, monospace;
+  color: var(--st-muted);
+  border: 1px solid var(--st-line);
+  border-radius: 2px;
+  padding: 0 6px;
+}
+.lang-grammar .gram-summary { margin: 0.5rem 0 0; font-size: 0.82rem; line-height: 1.4; }
+.lang-grammar .gram-actions { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.55rem; align-items: center; }
+.lang-grammar .gram-actions .hud-btn { font-size: 0.64rem; }
+.lang-grammar .gram-done-label { font-size: 0.68rem; color: var(--st-ok, #3dffa8); }
+
+.lang-grammar .gram-card { padding: 0.6rem 0.7rem; }
+.lang-grammar .gram-card-title,
+.lang-grammar .gram-list h3,
+.lang-grammar .gram-ex-head h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--st-muted);
+}
+
+.lang-grammar .gram-theory { padding: 0.35rem 0 0.5rem; border-top: 1px solid var(--st-line); }
+.lang-grammar .gram-theory h4 { margin: 0.2rem 0 0.25rem; font-size: 0.78rem; color: var(--st-amber, #f0b429); }
+.lang-grammar .gram-theory p { margin: 0 0 0.3rem; font-size: 0.8rem; line-height: 1.45; }
+.lang-grammar .gram-table-wrap { overflow-x: auto; }
+.lang-grammar .gram-table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
+.lang-grammar .gram-table th,
+.lang-grammar .gram-table td { border: 1px solid var(--st-line); padding: 0.25rem 0.35rem; text-align: left; }
+.lang-grammar .gram-table th { color: var(--st-muted); font-weight: 600; }
+
+.lang-grammar .gram-example,
+.lang-grammar .gram-trap { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.2rem 0; font-size: 0.8rem; }
+.lang-grammar .gram-example-en { font-weight: 600; }
+.lang-grammar .gram-trap .ok { color: var(--st-ok, #3dffa8); }
+.lang-grammar .gram-trap .bad { color: var(--st-error, #d96a5f); }
+
+.lang-grammar .gram-ex-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+.lang-grammar .gram-ex-head h3 { margin: 0; }
+.lang-grammar .gram-exercise { padding: 0.55rem 0.7rem; }
+.lang-grammar .gram-ex-top { display: flex; gap: 0.4rem; align-items: flex-start; }
+.lang-grammar .gram-ex-num { color: var(--st-amber, #f0b429); font-family: var(--st-font-mono, Consolas, monospace); }
+.lang-grammar .gram-ex-top p { margin: 0; font-size: 0.82rem; line-height: 1.4; }
+.lang-grammar .gram-instruction { margin: 0.2rem 0 0 1.3rem; font-size: 0.7rem; }
+.lang-grammar .gram-options { display: flex; flex-direction: column; gap: 0.2rem; margin: 0.4rem 0 0 1.3rem; }
+.lang-grammar .gram-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.8rem;
+  border: 1px solid var(--st-line);
+  background: var(--st-panel);
+  color: var(--st-text);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.lang-grammar .gram-option span { color: var(--st-amber, #f0b429); margin-right: 0.35rem; }
+.lang-grammar .gram-option.right { border-color: var(--st-ok, #3dffa8); color: var(--st-ok, #3dffa8); }
+.lang-grammar .gram-option.wrong { border-color: var(--st-error, #d96a5f); color: var(--st-error, #d96a5f); }
+.lang-grammar .gram-answer-row { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.4rem 0 0 1.3rem; }
+.lang-grammar .gram-answer {
+  flex: 1 1 12rem;
+  min-width: 8rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.8rem;
+  border: 1px solid var(--st-line);
+  background: var(--st-panel);
+  color: var(--st-text);
+  border-radius: 2px;
+}
+.lang-grammar .gram-hint { flex: 1 1 100%; font-size: 0.7rem; }
+.lang-grammar .gram-verdict { margin: 0.35rem 0 0 1.3rem; font-size: 0.75rem; line-height: 1.4; }
+.lang-grammar .gram-verdict.ok { color: var(--st-ok, #3dffa8); }
+.lang-grammar .gram-verdict.bad { color: var(--st-error, #d96a5f); }
+.lang-grammar .gram-finish { margin: 0; color: var(--st-ok, #3dffa8); font-size: 0.75rem; }
+.lang-grammar .gram-finish.again { color: var(--st-amber, #f0b429); }
+
+.lang-grammar .lang-word-bank { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.4rem 0 0 1.3rem; }
+.lang-grammar .lang-word-bank-item { font-size: 0.8rem; padding: 0.2rem 0.5rem; }
+.lang-grammar .lang-word-bank-item.used { background: color-mix(in srgb, var(--st-ok) 20%, var(--st-panel)); }
+.lang-grammar .lang-reorder-result { margin: 0.2rem 0 0 1.3rem; font-family: var(--st-font-mono, Consolas, monospace); font-size: 0.8rem; }
+.lang-grammar .lang-exercise-hint { margin: 0.2rem 0 0 1.3rem; font-size: 0.7rem; color: var(--st-cyan); }
+.lang-grammar .lang-exercise-feedback { margin: 0.2rem 0 0 1.3rem; font-size: 0.75rem; }
+.lang-grammar .lang-exercise-feedback.correct { color: var(--st-ok, #3dffa8); }
+.lang-grammar .lang-exercise-feedback.wrong { color: var(--st-error, #d96a5f); }
+
+@media (max-width: 1100px) {
+  .lang-grammar .gram-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ── Секторы языка (обзор): сетка карточек CEFR, как на десктопе ──
    Без этих правил карточки шли столбиком и разъезжались. */
 .lang-sectors {
   display: grid;
@@ -9923,13 +10247,34 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
 .lang-warehouse,
 .lang-lists,
 .lang-log,
-.lang-settings,
-.lang-grammar {
+.lang-settings {
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-height: calc(100vh - 9rem);
   min-width: 0;
+}
+
+/* Грамматика DE/FR/ES/IT: список и урок крутятся внутри окна, шапка остаётся. */
+.lang-grammar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  max-height: 100%;
+  overflow: hidden;
+}
+.lang-grammar-levels,
+.lang-lesson-content,
+.lang-selfcheck-exercise,
+.lang-selfcheck-result {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .lang-sets-grid,
 .lang-cefr-grid {

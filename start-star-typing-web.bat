@@ -137,6 +137,7 @@ REM Без него DE/FR/ES/IT отвечают 503, остальной сай�
 if "%STAMINA_REPO_HOST%"=="" for %%I in ("%~dp0..") do if exist "%%~fI\stamina\languages\core" set "STAMINA_REPO_HOST=%%~fI"
 if "%STAMINA_REPO_HOST%"=="" for %%I in ("%~dp0..\My_Stamina") do if exist "%%~fI\stamina\languages\core" set "STAMINA_REPO_HOST=%%~fI"
 if "%STAMINA_REPO_HOST%"=="" for %%I in ("%~dp0..\My_New_Stamina") do if exist "%%~fI\stamina\languages\core" set "STAMINA_REPO_HOST=%%~fI"
+if "%STAMINA_REPO_HOST%"=="" if exist "D:\Star_Typing\stamina\languages\core" set "STAMINA_REPO_HOST=D:\Star_Typing"
 if not "%STAMINA_REPO_HOST%"=="" if "%STAMINA_REPO_ROOT%"=="" set "STAMINA_REPO_ROOT=/stamina-src"
 if not "%STAMINA_REPO_HOST%"=="" (
   echo       Language engine: !STAMINA_REPO_HOST! ^(read-only^)
