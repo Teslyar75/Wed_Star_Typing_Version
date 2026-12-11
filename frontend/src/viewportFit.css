@@ -1181,6 +1181,26 @@ body.en-wh-focus .languages > .hud-btn[data-lang-nav="grid"] {
   display: flex !important;
   flex-direction: column !important;
 }
+/* Режим фокуса сканера (O): прячет шапку и вкладки, но список слов набора остаётся на экране. */
+body.en-sc-focus .en-sets-split {
+  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr) !important;
+}
+body.en-sc-focus .en-sets-split-side {
+  display: flex !important;
+  width: auto !important;
+  max-width: none !important;
+}
+body.en-sc-focus .en-sets-split-list {
+  display: flex !important;
+}
+/* Иностранные языки: в фокусе прячем ряд вкладок (как en-nav-row у английского), список слов остаётся. */
+body.en-sc-focus .languages > .lang-nav-row {
+  display: none !important;
+}
+body.en-sc-focus .languages {
+  height: 100%;
+  min-height: 0;
+}
 
 /* Грамматика всех языков: карточки не схлопываются, у колонок виден ползунок.
    .stage * ставит scrollbar-width:none — для списка уроков и текста урока

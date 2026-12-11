@@ -59,7 +59,7 @@ export function tokens(text: string): string[] {
   const t = text.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9' ]+/g, " ");
   const out: string[] = [];
   for (const raw of t.split(/\s+/)) {
-    let w = raw.replace(/^'+|'+$/g, "");
+    const w = raw.replace(/^'+|'+$/g, "");
     if (!w) continue;
     if (CONTRACTIONS[w]) out.push(...CONTRACTIONS[w].split(" "));
     else if (w.endsWith("'s")) out.push(w.slice(0, -2));

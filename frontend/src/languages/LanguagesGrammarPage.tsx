@@ -1,5 +1,5 @@
 /** Страница грамматики для иностранных языков (DE/FR/ES/IT) — разметка как у английской грамматики. */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { t } from "../i18n";
 import type {
   LangCode,
@@ -14,7 +14,6 @@ import type {
 import {
   fetchGrammarLessons,
   fetchGrammarLessonDetail,
-  fetchGrammarTables,
   postGrammarCheck,
 } from "./api";
 
@@ -101,13 +100,6 @@ export default function LanguagesGrammarPage({
   const [selectedLevel, setSelectedLevel] = useState<string>("");
   const [selectedLesson, setSelectedLesson] = useState<string>("");
   const [lessonData, setLessonData] = useState<LanguageGrammarLessonDetail | null>(null);
-  const [bridge, setBridge] = useState<{
-    title: string;
-    what_you_will_learn: string;
-    bridge_ru_de: string;
-    trap: string;
-  } | null>(null);
-  const [loadingTables, setLoadingTables] = useState<string | null>(null);
 
   // Exercise states
   const [exerciseStates, setExerciseStates] = useState<Record<string, ExerciseState>>({});
@@ -154,7 +146,6 @@ export default function LanguagesGrammarPage({
     try {
       const lesson = await fetchGrammarLessonDetail(lang, lessonId);
       setLessonData(lesson);
-      setBridge(null);
       // Reset exercise states for new lesson
       const initialStates: Record<string, ExerciseState> = {};
       lesson.exercises?.forEach((ex) => {
@@ -172,33 +163,6 @@ export default function LanguagesGrammarPage({
       loadLesson(selectedLesson);
     }
   }, [selectedLesson, loadLesson]);
-
-  // Lazy load tables
-  const loadTable = async (tableRef: string) => {
-    if (loadingTables === tableRef) return;
-    setLoadingTables(tableRef);
-    try {
-      const tables = await fetchGrammarTables(lang, selectedLevel);
-      const table = tables.find((t) => t.id === tableRef);
-      if (table && lessonData) {
-        setLessonData((prev) => {
-          if (!prev) return prev;
-          return {
-            ...prev,
-            theory: prev.theory.map((block) =>
-              block.table && block.table.head.length === 0 && block.h === table.title
-                ? { ...block, table: { head: table.columns, rows: table.rows } }
-                : block
-            ),
-          };
-        });
-      }
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setLoadingTables(null);
-    }
-  };
 
   // Exercise answer checking
   const checkAnswer = async (drill: LanguageGrammarDrill, answer: string) => {
@@ -239,14 +203,6 @@ export default function LanguagesGrammarPage({
   // Handle choice exercise
   const handleChoice = (drill: LanguageGrammarDrill, option: string) => {
     checkAnswer(drill, option);
-  };
-
-  // Handle fill exercise
-  const handleFill = (drill: LanguageGrammarDrill, value: string) => {
-    setExerciseStates((prev) => ({
-      ...prev,
-      [drill.id]: { ...prev[drill.id], given: value },
-    }));
   };
 
   const handleFillSubmit = (drill: LanguageGrammarDrill, value: string) => {
@@ -328,14 +284,13 @@ export default function LanguagesGrammarPage({
 
   const restart = () => {
     if (!lessonData) return;
-    setExerciseStates((prev) => {
+    setExerciseStates(() => {
       const next: Record<string, ExerciseState> = {};
       for (const ex of arr<LanguageGrammarDrill>(lessonData.exercises)) {
         next[ex.id] = { given: "", correct: false, checked: false, showHint: false };
       }
       return next;
     });
-    setBridge(null);
   };
 
   const showTheoryHandler = () => {
@@ -633,7 +588,6 @@ export default function LanguagesGrammarPage({
               {exercises.map((ex, i) => {
                 const state = exerciseStates[ex.id];
                 const isReorder = ex.type === "reorder";
-                const isFill = ex.type === "fill";
                 const choice = exerciseIsChoice(ex);
                 const options = arr<string>(ex.options);
                 const value = state?.given ?? "";

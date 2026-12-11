@@ -44,16 +44,14 @@ test("S1 English: скрытая подстраница не остаётся в
   await expect(panel).toHaveAttribute("data-en-page", "sets");
   await expect(page.locator(".en-starmaps")).toBeVisible();
   await expect(page.locator(".en-overview-grid")).toHaveCount(0);
-  await expect(page.locator(".en-scanner")).toHaveCount(0);
 
-  await page.locator('[data-en-nav="scanner"]').click();
-  await expect(panel).toHaveAttribute("data-en-page", "scanner");
-  await expect(page.locator(".en-scanner")).toBeVisible();
-  await expect(page.locator(".en-starmaps")).toHaveCount(0);
+  // Сканер — не отдельная вкладка: список наборов и сканер на одном экране «Наборы»
+  await expect(page.locator('[data-en-nav="scanner"]')).toHaveCount(0);
+  await expect(page.locator('[data-testid="sets-scanner-split"]')).toBeVisible();
 
   await page.locator('[data-en-nav="overview"]').click();
   await expect(page.locator(".en-overview-grid")).toBeVisible();
-  await expect(page.locator(".en-scanner")).toHaveCount(0);
+  await expect(page.locator('[data-testid="sets-scanner-split"]')).toHaveCount(0);
   await expect(page.locator(".en-starmaps")).toHaveCount(0);
 });
 

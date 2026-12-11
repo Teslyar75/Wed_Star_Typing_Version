@@ -163,7 +163,7 @@ export class DocUndoStack {
   private undo: UndoSnap[] = [];
   private redo: UndoSnap[] = [];
 
-  reset(_snap?: UndoSnap) {
+  reset() {
     this.undo = [];
     this.redo = [];
   }
