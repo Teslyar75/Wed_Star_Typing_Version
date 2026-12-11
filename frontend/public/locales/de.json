@@ -1327,5 +1327,10 @@
  "🔊 ТЕСТ": "🔊 PRÜFUNG",
  "🔍 ИСКАТЬ": "🔍 SUCHEN",
  "🔒 КОД": "🔒 ANHANG",
- "🔒 КОД ЗАДАН": "🔒 VORGEGEBENER CODE"
+ "🔒 КОД ЗАДАН": "🔒 VORGEGEBENER CODE",
+ "en_gram_vocab_title": "VOKABELN DER LEKTION",
+ "en_gram_vocab_th_speak": "🔊",
+ "en_gram_vocab_th_word": "WORT",
+ "en_gram_vocab_th_pron": "AUSSPRACHE",
+ "en_gram_vocab_th_ru": "ÜBERSETZUNG"
 }

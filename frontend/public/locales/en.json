@@ -1341,5 +1341,10 @@
  "🔊 ТЕСТ": "🔊 TEST",
  "🔍 ИСКАТЬ": "🔍 SEARCH",
  "🔒 КОД": "🔒 CODE",
- "🔒 КОД ЗАДАН": "🔒 CODE SPECIFIED"
+ "🔒 КОД ЗАДАН": "🔒 CODE SPECIFIED",
+ "en_gram_vocab_title": "LESSON VOCABULARY",
+ "en_gram_vocab_th_speak": "🔊",
+ "en_gram_vocab_th_word": "WORD",
+ "en_gram_vocab_th_pron": "PRONUNCIATION",
+ "en_gram_vocab_th_ru": "TRANSLATION"
 }

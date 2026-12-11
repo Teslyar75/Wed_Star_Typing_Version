@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import uuid
 from pathlib import Path
 
@@ -13,11 +14,13 @@ if DESKTOP.is_dir():
     os.environ["STAMINA_REPO_ROOT"] = str(DESKTOP)
 os.environ["DATABASE_URL"] = "sqlite:///./test_advanced_grammar_web.db"
 
+import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app import course_progress as course  # noqa: E402
 from app import grammar_data as gdata  # noqa: E402
 from app.db import Base, engine, init_db  # noqa: E402
+from app.english_vocab import load_raw_words  # noqa: E402
 from app.main import app  # noqa: E402
 
 Base.metadata.drop_all(bind=engine)
@@ -78,6 +81,94 @@ def test_advanced_lesson_is_loaded_by_id_without_level_lock() -> None:
     assert client.get(
         "/api/english/grammar/lessons/adv001?source=murphy"
     ).status_code == 400
+
+
+def _desktop_vocabulary(lesson: dict) -> list[dict]:
+    """Независимый порт desktop _extract_vocabulary для сверки с ответом API."""
+    by_slug: dict[str, dict] = {}
+    for item in load_raw_words(limit=20000, include_dev=True):
+        if not isinstance(item, dict):
+            continue
+        word = str(item.get("word") or "").strip()
+        if not word or not item.get("rank"):
+            continue
+        slug = str(item.get("slug") or word.lower()).strip().lower()
+        by_slug[slug] = item
+
+    seen: set[str] = set()
+    out: list[dict] = []
+
+    def add(form: str | None) -> None:
+        form = (form or "").strip().lower()
+        if not form or form in seen:
+            return
+        seen.add(form)
+        word = by_slug.get(form)
+        if not word:
+            return
+        translation = word.get("ru", "")
+        ipa = word.get("ipa", "")
+        respelling = word.get("respelling", "")
+        if translation:
+            pronunciation = ipa if ipa else (respelling if respelling else "—")
+            out.append({
+                "lemma": word.get("word", form),
+                "translation": translation,
+                "pronunciation": pronunciation,
+            })
+
+    for ex in lesson.get("examples") or []:
+        for token in re.findall(r"[a-zA-Z']+", str(ex.get("en") or "")):
+            add(token)
+    for ex in lesson.get("exercises") or []:
+        for token in re.findall(r"[a-zA-Z']+", str(ex.get("q") or "")):
+            add(token)
+        for opt in ex.get("options") or []:
+            for token in re.findall(r"[a-zA-Z']+", str(opt)):
+                add(token)
+        a = ex.get("a")
+        if isinstance(a, list):
+            for ans in a:
+                for token in re.findall(r"[a-zA-Z']+", str(ans)):
+                    add(token)
+        elif a:
+            for token in re.findall(r"[a-zA-Z']+", str(a)):
+                add(token)
+    for trap in lesson.get("traps") or []:
+        for token in re.findall(r"[a-zA-Z']+", str(trap.get("good") or "")):
+            add(token)
+    return out
+
+
+def _assert_lesson_vocabulary(unit_id: str) -> None:
+    res = client.get(f"/api/english/grammar/lessons/{unit_id}")
+    if res.status_code in (400, 404):
+        pytest.skip(f"lesson {unit_id} unavailable in this environment")
+    assert res.status_code == 200, res.text
+    data = res.json()
+    vocab = data.get("vocabulary") or []
+    assert vocab
+    for item in vocab:
+        assert isinstance(item.get("lemma"), str) and item["lemma"]
+        assert isinstance(item.get("translation"), str) and item["translation"]
+        assert isinstance(item.get("pronunciation"), str) and item["pronunciation"]
+    lemmas = [item["lemma"] for item in vocab]
+    assert len(lemmas) == len(set(lemmas))
+
+    expected = _desktop_vocabulary(data)
+    assert len(vocab) == len(expected)
+    for got, want in zip(vocab, expected):
+        assert got["lemma"] == want["lemma"]
+        assert got["translation"] == want["translation"]
+        assert got["pronunciation"] == want["pronunciation"]
+
+
+def test_advanced_lesson_vocabulary_pronunciation_keys() -> None:
+    _assert_lesson_vocabulary("adv001")
+
+
+def test_murphy_lesson_vocabulary_matches_desktop() -> None:
+    _assert_lesson_vocabulary("u001")
 
 
 def test_advanced_answer_check_is_desktop_exact() -> None:

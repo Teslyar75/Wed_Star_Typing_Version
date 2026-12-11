@@ -18,5 +18,6 @@
     "noUncheckedSideEffectImports": true,
     "resolveJsonModule": true
   },
-  "include": ["src", "../packages/themes/*.json"]
+  "include": ["src", "../packages/themes/*.json"],
+  "exclude": ["src/languages/api.test.ts"]
 }
