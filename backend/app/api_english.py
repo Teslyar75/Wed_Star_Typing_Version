@@ -6,10 +6,12 @@ import hashlib
 import json
 import os
 import random
+import re
 import shutil
 import subprocess
 import threading
 from datetime import date, datetime, timedelta
+from functools import lru_cache
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
@@ -36,6 +38,85 @@ FALLBACK_SEED = [
     ("type", "печатать", "type faster"),
     ("space", "космос / пробел", "outer space"),
 ]
+
+
+@lru_cache(maxsize=1)
+def _grammar_vocab_by_slug() -> dict[str, dict]:
+    """Как desktop Vocab.by_slug: slug -> запись словаря, собираем один раз."""
+    from app.english_vocab import load_raw_words
+
+    out: dict[str, dict] = {}
+    for item in load_raw_words(limit=20000, include_dev=True):
+        if not isinstance(item, dict):
+            continue
+        word = str(item.get("word") or "").strip()
+        if not word or not item.get("rank"):
+            continue
+        slug = str(item.get("slug") or word.lower()).strip().lower()
+        if not slug:
+            continue
+        out[slug] = {
+            "word": word,
+            "ru": str(item.get("ru") or ""),
+            "ipa": str(item.get("ipa") or ""),
+            "respelling": str(item.get("respelling") or ""),
+        }
+    return out
+
+
+def _extract_grammar_vocabulary(lesson: dict) -> list[dict]:
+    """Точный порт desktop _extract_vocabulary: порядок первого появления, без лимита."""
+    vocab = _grammar_vocab_by_slug()
+    seen: set[str] = set()
+    vocab_items: list[dict] = []
+
+    def add_word(form: str | None) -> None:
+        form = (form or "").strip().lower()
+        if not form or form in seen:
+            return
+        seen.add(form)
+        word = vocab.get(form)
+        if not word:
+            return
+        translation = word.get("ru", "")
+        ipa = word.get("ipa", "")
+        respelling = word.get("respelling", "")
+        if translation:
+            pronunciation = ipa if ipa else (respelling if respelling else "—")
+            vocab_items.append({
+                "lemma": word.get("word", form),
+                "translation": translation,
+                "pronunciation": pronunciation,
+                "word": word.get("word", form),
+                "ru": translation,
+                "ipa": ipa or None,
+                "respelling": respelling or None,
+            })
+
+    for ex in lesson.get("examples") or []:
+        for token in re.findall(r"[a-zA-Z']+", str(ex.get("en") or "")):
+            add_word(token)
+
+    for ex in lesson.get("exercises") or []:
+        for token in re.findall(r"[a-zA-Z']+", str(ex.get("q") or "")):
+            add_word(token)
+        for opt in ex.get("options") or []:
+            for token in re.findall(r"[a-zA-Z']+", str(opt)):
+                add_word(token)
+        a = ex.get("a")
+        if isinstance(a, list):
+            for ans in a:
+                for token in re.findall(r"[a-zA-Z']+", str(ans)):
+                    add_word(token)
+        elif a:
+            for token in re.findall(r"[a-zA-Z']+", str(a)):
+                add_word(token)
+
+    for trap in lesson.get("traps") or []:
+        for token in re.findall(r"[a-zA-Z']+", str(trap.get("good") or "")):
+            add_word(token)
+
+    return vocab_items
 
 
 class VocabWord(Base):
@@ -2693,38 +2774,8 @@ def grammar_lesson(
         raise HTTPException(400, "unit_id") from exc
     except FileNotFoundError as exc:
         raise HTTPException(404, "lesson not found") from exc
-    if not data.get("vocabulary"):
-        # Как в десктопе: слова урока собираются из примеров, заданий и ловушек,
-        # а перевод берём из общего словаря БД — второй копии в клиенте нет.
-        import re
-
-        tokens: list[str] = []
-        for ex in data.get("examples") or []:
-            tokens.extend(re.findall(r"[A-Za-z']+", str(ex.get("en") or "")))
-        for trap in data.get("traps") or []:
-            tokens.extend(re.findall(r"[A-Za-z']+", str(trap.get("good") or "")))
-        for ex in data.get("exercises") or []:
-            tokens.extend(re.findall(r"[A-Za-z']+", str(ex.get("q") or "")))
-            for opt in ex.get("options") or []:
-                tokens.extend(re.findall(r"[A-Za-z']+", str(opt)))
-            answers = ex.get("a")
-            answers = answers if isinstance(answers, list) else [answers]
-            for answer in answers:
-                tokens.extend(re.findall(r"[A-Za-z']+", str(answer or "")))
-        needles = list(dict.fromkeys(t.lower() for t in tokens if len(t) > 2))[:120]
-        rows = []
-        if needles:
-            rows = (
-                db.query(VocabWord)
-                .filter(func.lower(VocabWord.word).in_(needles))
-                .order_by(VocabWord.rank.asc())
-                .limit(12)
-                .all()
-            )
-        data["vocabulary"] = [
-            {"id": w.id, "word": w.word, "slug": w.slug, "ru": w.translation}
-            for w in rows
-        ]
+    # Как в десктопе: всегда перезаписываем словарь урока из примеров/заданий/ловушек.
+    data["vocabulary"] = _extract_grammar_vocabulary(data)
     lesson_id = str(data.get("id") or unit_id).lower()
     worked = course.worked_keys(db, pilot.id if pilot else 0, "en")
     for i, ex in enumerate(data.get("exercises") or [], 1):

@@ -1447,5 +1447,10 @@
   "in_progress": "In progress",
   "show_theory": "Show theory",
   "hide_theory": "Hide theory",
-  "exercises": "Exercises"
+  "exercises": "Exercises",
+ "en_gram_vocab_title": "LESSON VOCABULARY",
+ "en_gram_vocab_th_speak": "🔊",
+ "en_gram_vocab_th_word": "WORD",
+ "en_gram_vocab_th_pron": "PRONUNCIATION",
+ "en_gram_vocab_th_ru": "TRANSLATION"
 }

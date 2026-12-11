@@ -70,7 +70,7 @@ export type GrammarLesson = {
   examples?: { en?: string; ru?: string }[];
   traps?: { bad?: string; good?: string; why?: string }[];
   exercises?: GrammarExercise[];
-  vocabulary?: { word?: string; lemma?: string; ru?: string; translation?: string }[];
+  vocabulary?: { word?: string; lemma?: string; ru?: string; translation?: string; pronunciation?: string; ipa?: string; respelling?: string }[];
   worked?: boolean;
 };
 
