@@ -49,7 +49,6 @@ export function slugPath(segs: { slug: string }[]): string {
 export const EN_PAGES = [
   "overview",
   "sets",
-  "scanner",
   "practice",
   "review",
   "warehouse",

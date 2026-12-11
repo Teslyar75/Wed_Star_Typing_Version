@@ -18,6 +18,8 @@ type Props = {
   onPracticeBook: () => void;
   onWordMission?: (mode: "random" | "speaking" | "reading" | "questions", word: string) => void;
   initialWord?: string;
+  /** слово выбрано извне — не заменять его первым словом набора */
+  pinWord?: boolean;
   onBack?: () => void;
   /** Класс поверхности: наборы — en-starmaps, сканер — en-scanner. */
   rootClass?: string;
@@ -42,6 +44,7 @@ export default function SetsHubPage({
   onPracticeBook,
   onWordMission,
   initialWord = "",
+  pinWord = false,
   onBack,
   rootClass = "",
 }: Props) {
@@ -60,6 +63,7 @@ export default function SetsHubPage({
         <SetsScannerSplit
           currentSet={currentSet}
           initialWord={initialWord}
+          pinWord={pinWord}
           onSetChange={onSetChange}
           onDuck={onDuck}
           ttsRate={ttsRate}
@@ -72,6 +76,7 @@ export default function SetsHubPage({
           source="cefr"
           currentSet={currentSet?.startsWith("cefr-") ? currentSet : "cefr-a1"}
           initialWord={initialWord}
+          pinWord={pinWord}
           onSetChange={onSetChange}
           onDuck={onDuck}
           ttsRate={ttsRate}

@@ -14,6 +14,8 @@ type Props = {
   source?: Source;
   currentSet?: string;
   initialWord?: string;
+  /** слово задано извне (открыто из другой вкладки) — не подменять его первым словом набора */
+  pinWord?: boolean;
   onSetChange?: (setId: string) => void;
   onDuck?: (on: boolean) => void;
   ttsRate?: number;
@@ -36,7 +38,10 @@ function levelOf(setId: string): string {
   return tail.toUpperCase();
 }
 
-const PAGE = 120;
+/** Как CHUNK = 30 в десктопном SetsScannerSplit: список строится порциями по 30 карточек. */
+const CHUNK = 30;
+/** Сервер отдаёт страницу CEFR не больше 24 слов — добираем в буфер и выдаём порциями по CHUNK. */
+const CEFR_PAGE = 24;
 
 const POS_SHORT: Record<string, string> = {
   noun: "NOUN",
@@ -65,6 +70,7 @@ export default function SetsScannerSplit({
   source = "std",
   currentSet = "top-1000",
   initialWord = "",
+  pinWord = false,
   onSetChange,
   onDuck,
   ttsRate = 1,
@@ -81,12 +87,21 @@ export default function SetsScannerSplit({
   const [word, setWord] = useState(initialWord);
   const [flipped, setFlipped] = useState<Record<string, boolean>>({});
   const cefrCursor = useRef({ block: 0, page: 0, done: false });
+  const cefrBuf = useRef<EnWord[]>([]);
+  const [focus, setFocus] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const offsetRef = useRef(0);
   const listRef = useRef<HTMLDivElement | null>(null);
   const genRef = useRef(0);
-  const pickedRef = useRef(false);
+  const pickedRef = useRef(pinWord);
+
+  // слово из поиска/другой вкладки пришло, когда экран уже открыт
+  useEffect(() => {
+    if (!pinWord || !initialWord) return;
+    pickedRef.current = true;
+    setWord((cur) => (cur === initialWord ? cur : initialWord));
+  }, [pinWord, initialWord]);
 
   useEffect(() => {
     setSetId(chipOf(currentSet));
@@ -123,16 +138,18 @@ export default function SetsScannerSplit({
       setErr("");
       try {
         if (source === "cefr") {
-          if (replace) cefrCursor.current = { block: 0, page: 0, done: false };
+          if (replace) {
+            cefrCursor.current = { block: 0, page: 0, done: false };
+            cefrBuf.current = [];
+          }
           const needle = query.trim().toLowerCase();
-          const acc: EnWord[] = [];
           let totalN = 0;
           let guard = 0;
-          while (acc.length < 24 && !cefrCursor.current.done && guard < 8) {
+          while (cefrBuf.current.length < CHUNK && !cefrCursor.current.done && guard < 8) {
             guard += 1;
             const { block, page } = cefrCursor.current;
             const r = await fetch(
-              `/api/english/cefr/${encodeURIComponent(setId)}?block=${block}&page=${page}&page_size=24`,
+              `/api/english/cefr/${encodeURIComponent(setId)}?block=${block}&page=${page}&page_size=${CEFR_PAGE}`,
               { credentials: "include" },
             );
             if (my !== genRef.current) return;
@@ -166,7 +183,7 @@ export default function SetsScannerSplit({
                 return bag.includes(needle);
               })
               .map((w) => ({ ...w, translation: w.translation || w.ru || "" }));
-            acc.push(...chunk);
+            cefrBuf.current.push(...chunk);
             const pages = Math.max(1, j.pages || 1);
             const blocks = Math.max(1, j.blocks || 1);
             let nb = j.block || 0;
@@ -179,6 +196,7 @@ export default function SetsScannerSplit({
             else cefrCursor.current = { block: nb, page: np, done: false };
           }
           if (my !== genRef.current) return;
+          const acc = cefrBuf.current.splice(0, CHUNK);
           setTotal(totalN);
           setItems((prev) => (replace ? acc : prev.concat(acc)));
           if (replace) {
@@ -191,7 +209,7 @@ export default function SetsScannerSplit({
           return;
         }
         const params = new URLSearchParams({
-          limit: String(PAGE),
+          limit: String(CHUNK),
           offset: String(offset),
           sort: "freq",
           status: "unknown",
@@ -245,7 +263,7 @@ export default function SetsScannerSplit({
     const el = listRef.current;
     if (!el || busy) return;
     if (source === "cefr") {
-      if (cefrCursor.current.done) return;
+      if (cefrCursor.current.done && cefrBuf.current.length === 0) return;
     } else if (items.length >= total) {
       return;
     }
@@ -407,6 +425,8 @@ export default function SetsScannerSplit({
           <ScannerPage
             key={`${scanSet}:${word}`}
             initialQuery={word}
+            initialFocus={focus}
+            onFocusChange={setFocus}
             currentSet={scanSet}
             onDuck={onDuck}
             ttsRate={ttsRate}
