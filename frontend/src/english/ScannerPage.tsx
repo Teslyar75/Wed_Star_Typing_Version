@@ -241,9 +241,10 @@ export default function ScannerPage({
     return () => window.removeEventListener("keydown", onKey);
   }, [focus]);
 
+  const focusCb = useRef(onFocusChange);
+  focusCb.current = onFocusChange;
   useEffect(() => {
-    onFocusChange?.(focus);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- сообщаем только смену режима
+    focusCb.current?.(focus);
   }, [focus]);
 
   // Toggle body class for focus mode CSS

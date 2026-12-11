@@ -12,7 +12,7 @@ import {
   postReadingRecord,
 } from "./api";
 import { speakText } from "../english/speak";
-import { speechRecognitionCtor, type LangRecognition } from "./speech";
+import { speechRecognitionCtor, type LangRecognition, type LangRecognitionEvent } from "./speech";
 
 type Props = {
   lang: LangCode;
@@ -138,7 +138,7 @@ export default function LanguagesReadingPage({
     setSpeaking(true);
     try {
       await speakText(currentSentence.text, lang, slow ? 0.7 : 1.0);
-    } catch (e) {
+    } catch {
       setFeedback({ text: t("tts_error"), type: "error" });
     } finally {
       setSpeaking(false);
@@ -154,7 +154,7 @@ export default function LanguagesReadingPage({
     recognition.start();
   }, [currentSentence, cancelAutoAdvance]);
 
-  const handleSpeechResult = useCallback(async (event: any) => {
+  const handleSpeechResult = useCallback(async (event: LangRecognitionEvent) => {
     if (!currentSentence || !sentencesData) return;
 
     const alts: string[] = [];
@@ -225,7 +225,7 @@ export default function LanguagesReadingPage({
         autoAdvanceRef.current = null;
         advanceToNext(updated);
       }, AUTO_ADVANCE_MS);
-    } catch (e) {
+    } catch {
       setFeedback({ text: t("record_error"), type: "error" });
     }
   }, [lang, currentSentence, sentenceIndex, totalSentences, sentencesData, cardIndex, cancelAutoAdvance]);

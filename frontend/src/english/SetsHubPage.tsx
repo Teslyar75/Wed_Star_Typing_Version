@@ -9,9 +9,6 @@ type HubTab = "std" | "cefr" | "verbs" | "book";
 type Props = {
   initialTab?: HubTab;
   currentSet?: string;
-  onOpenScanner: (word: string) => void;
-  onStartMission: (setId: string) => void;
-  onLearnCards: (setId: string) => void;
   onSetChange?: (setId: string) => void;
   onDuck?: (on: boolean) => void;
   ttsRate?: number;
@@ -35,9 +32,6 @@ const TABS: { id: HubTab; label: string; hint: string }[] = [
 export default function SetsHubPage({
   initialTab = "std",
   currentSet,
-  onOpenScanner,
-  onStartMission,
-  onLearnCards,
   onSetChange,
   onDuck,
   ttsRate = 1,

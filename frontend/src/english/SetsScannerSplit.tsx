@@ -1,6 +1,7 @@
 /** Наборы и сканер в одном окне: слева слова набора, справа весь сканер. */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
+import { CHUNK, nearBottom } from "./lazyChunk";
 import ScannerPage from "./ScannerPage";
 import type { EnWord } from "./types";
 
@@ -38,8 +39,6 @@ function levelOf(setId: string): string {
   return tail.toUpperCase();
 }
 
-/** Как CHUNK = 30 в десктопном SetsScannerSplit: список строится порциями по 30 карточек. */
-const CHUNK = 30;
 /** Сервер отдаёт страницу CEFR не больше 24 слов — добираем в буфер и выдаём порциями по CHUNK. */
 const CEFR_PAGE = 24;
 
@@ -267,7 +266,7 @@ export default function SetsScannerSplit({
     } else if (items.length >= total) {
       return;
     }
-    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 48) {
+    if (nearBottom(el)) {
       void load(offsetRef.current, false);
     }
   };

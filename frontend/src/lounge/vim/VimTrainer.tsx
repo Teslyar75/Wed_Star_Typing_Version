@@ -65,9 +65,8 @@ export default function VimTrainer({ lessons, topics = [], completed, onComplete
   const [index, setIndex] = useState(0);
   const [reference, setReference] = useState(false);
   const [sandbox, setSandbox] = useState(false);
-  const [escIsolated, setEscIsolated] = useState(true);
+  const escIsolated = useRef(true);
   const [hintIndex, setHintIndex] = useState(0);
-  const [idleKeys, setIdleKeys] = useState(0);
   const [message, setMessage] = useState("");
   const [messageOk, setMessageOk] = useState(false);
   const [version, setVersion] = useState(0); // перерисовка сетки
@@ -104,7 +103,6 @@ export default function VimTrainer({ lessons, topics = [], completed, onComplete
   useEffect(() => {
     resetLesson(lesson);
     setHintIndex(0);
-    setIdleKeys(0);
   }, [lesson, resetLesson]);
 
   const finish = useCallback(() => {
@@ -176,11 +174,9 @@ export default function VimTrainer({ lessons, topics = [], completed, onComplete
       }
       if (e.key === "F3") {
         e.preventDefault();
-        setEscIsolated((on) => {
-          setMessage(on ? t("vim_esc_free") : t("vim_esc_isolated"));
-          setMessageOk(false);
-          return !on;
-        });
+        setMessage(escIsolated.current ? t("vim_esc_free") : t("vim_esc_isolated"));
+        setMessageOk(false);
+        escIsolated.current = !escIsolated.current;
         return;
       }
       if (reference) {

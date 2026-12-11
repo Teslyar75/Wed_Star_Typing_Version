@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import { useRadio } from "../radio/radioStore";
 import { useReadingPos } from "../reading/positionStore";
-import { EN_PAGES } from "../shell/routes";
 import { registerGoHandler, setDeepRoute, setZoneScreens } from "../shell/routeStore";
 import { isAbortError } from "../shell/requestEpoch";
 import EnglishOverview from "./EnglishOverview";
@@ -448,12 +447,6 @@ export default function EnglishPanel() {
           rootClass="en-starmaps"
           initialTab={hubTab}
           currentSet={missionSet}
-          onOpenScanner={(w) => openScanner(w, "sets")}
-          onStartMission={(id) => startMission({ mode: "random", source: "set", setId: id })}
-          onLearnCards={(id) => {
-            setMissionSet(id);
-            startReview();
-          }}
           onSetChange={setMissionSet}
           onDuck={onDuck}
           ttsRate={settings?.tts_rate ?? 1}

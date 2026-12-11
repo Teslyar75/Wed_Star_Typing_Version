@@ -1,9 +1,8 @@
 /** Обзор ИНОСТРАННЫХ ЯЗЫКОВ — сетка карточек DE/FR/ES/IT. */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { t } from "../i18n";
 import type {
   LangCode,
-  LangPage,
   LanguageCefrLevelsResponse,
   LanguageOverviewCourse,
   LanguagePlugin,
@@ -11,7 +10,7 @@ import type {
   LanguageProgress,
 } from "./types";
 import { fetchLanguageWordOfDay, fetchLanguageOverview, fetchLanguageCefrLevels } from "./api";
-import { todayRing, ringColorVar, streakText, quickMissionLabel } from "./overviewToday";
+import { todayRing, ringColorVar, quickMissionLabel } from "./overviewToday";
 import { useGridNav } from "../english/useGridNav";
 
 type Props =
@@ -32,7 +31,10 @@ type Props =
       onBack: () => void;
     };
 
-function isGridMode(props: Props): props is { plugins: LanguagePlugin[]; onSelectLanguage: (lang: LangCode) => void; onScanWord: (word: string) => void } {
+type GridProps = Extract<Props, { plugins: LanguagePlugin[] }>;
+type CourseProps = Exclude<Props, GridProps>;
+
+function isGridMode(props: Props): props is GridProps {
   return "plugins" in props;
 }
 
@@ -94,50 +96,49 @@ function LanguageCard({ plugin, selected, onHover, onSelectLanguage }: { plugin:
   );
 }
 
-export default function LanguagesOverview(props: Props) {
-  const [wod, setWod] = useState<{ word: string; translation: string; example: string; rank: number; pos: string } | null>(null);
-  const activeTab = useRef<LangPage>("overview");
-
-  function setActiveTab(tab: LangPage) {
-    activeTab.current = tab;
-  }
-
-  const gridMode = isGridMode(props);
-  const gridPlugins = gridMode ? props.plugins : [];
+/** Режим «выбор языка»: сетка карточек (стрелки + Enter как на десктопе). */
+function LanguagesGrid(props: GridProps) {
   const { index: gridIdx, setIndex: setGridIdx } = useGridNav({
-    count: gridPlugins.length,
-    cols: Math.max(1, gridPlugins.length),
-    enabled: gridMode,
+    count: props.plugins.length,
+    cols: Math.max(1, props.plugins.length),
+    enabled: true,
     onActivate: (i) => {
-      if (gridMode && gridPlugins[i]) props.onSelectLanguage(gridPlugins[i].code);
+      if (props.plugins[i]) props.onSelectLanguage(props.plugins[i].code);
     },
   });
 
-  if (gridMode) {
-    // Режим: выбор языка (сетка карточек — стрелки + Enter как на десктопе)
-    return (
-      <div className="lang-overview-grid" data-grid-nav>
-        <section className="lang-sectors-wrap">
-          <h3 className="lang-sec-title">{t("sectors_sets")}</h3>
-          <div className="lang-groups">
-            {props.plugins.map((plugin, idx) => (
-              <LanguageCard
-                key={plugin.code}
-                plugin={plugin}
-                selected={idx === gridIdx}
-                onHover={() => setGridIdx(idx)}
-                onSelectLanguage={props.onSelectLanguage}
-              />
-            ))}
-          </div>
-        </section>
-      </div>
-    );
-  }
+  // Режим: выбор языка (сетка карточек — стрелки + Enter как на десктопе)
+  return (
+    <div className="lang-overview-grid" data-grid-nav>
+      <section className="lang-sectors-wrap">
+        <h3 className="lang-sec-title">{t("sectors_sets")}</h3>
+        <div className="lang-groups">
+          {props.plugins.map((plugin, idx) => (
+            <LanguageCard
+              key={plugin.code}
+              plugin={plugin}
+              selected={idx === gridIdx}
+              onHover={() => setGridIdx(idx)}
+              onSelectLanguage={props.onSelectLanguage}
+            />
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
 
+export default function LanguagesOverview(props: Props) {
+  if (isGridMode(props)) return <LanguagesGrid {...props} />;
+  return <LanguageCourseOverview {...props} />;
+}
+
+/** Режим «обзор конкретного языка»: разметка как у английского отсека (EnglishOverview). */
+function LanguageCourseOverview(props: CourseProps) {
+  const [wod, setWod] = useState<{ word: string; translation: string; example: string; rank: number; pos: string } | null>(null);
   // Режим: обзор конкретного языка (после выбора) — разметка как у английского отсека (EnglishOverview)
-  const { plugin, progress, settings, onStartLesson, onQuickMission, onOpenSet, onScanWord, onBack } = props;
-  const { xp, goal, pct, sub } = todayRing(progress);
+  const { plugin, progress, settings, onStartLesson, onQuickMission, onOpenSet, onScanWord } = props;
+  const { pct, sub } = todayRing(progress);
   const [course, setCourse] = useState<LanguageOverviewCourse | null>(null);
   /** CEFR-секторы A1–C2: карточки сектора как у английского отсека. */
   const [cefr, setCefr] = useState<LanguageCefrLevelsResponse["levels"]>([]);

@@ -3315,7 +3315,7 @@ const UI: Record<string, Record<string, string>> = {
     terraformer_blurb_full: "керуйте відрядом, будуйте бази, уникайте червя",
     terraformer_open: "Відкрити",
     terraformer_back_to_bay: "Назад в ангар",
-    terraformer_trainer_coming: "Тренер з\'явиться пізніше",
+    terraformer_trainer_coming: "Тренер з'явиться пізніше",
     terraformer_controls: "I — ізометрія · ЛКМ — відряд/виділення · ПКМ — наказ · СКМ — панорама · Ctrl+колесо — зум",
     bay_blurb: "оберіть терраформера та запустіть місію",
     trainer_blurb: "планетарна стратегія: копайте, будуйте, виконуйте завдання",

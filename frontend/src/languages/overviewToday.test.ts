@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import { todayRing, ringColorVar, streakText, quickMissionLabel } from "./overviewToday";
 import type { LanguageProgress, LanguageOverviewCourse } from "./types";
 

@@ -109,7 +109,7 @@ export function removePunctuation(text: string): string {
       prev = add;
     }
   }
-  return out.replace(/\x01/g, "'");
+  return out.split("\x01").join("'");
 }
 
 export function normalizeTypography(text: string): string {

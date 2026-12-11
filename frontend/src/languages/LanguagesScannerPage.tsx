@@ -5,24 +5,22 @@ import MicTransmit from "../english/MicTransmit";
 import SpeakButton from "../english/SpeakButton";
 import { addLanguageListWord, createLanguageList, fetchLanguageLists, fetchLanguageLookup, fetchLanguageWord, postLanguageKnown } from "./api";
 import type { LangCode, LanguageListRow, LanguageWord } from "./types";
-import { speechRecognitionCtor, type LangRecognition } from "./speech";
 
 type Props = {
   lang: LangCode;
   initialQuery: string;
   _onDuck: (on: boolean) => void;
-  backPage: "overview" | "sets" | "practice" | "reading" | "review" | "warehouse" | "book" | "log" | "settings" | "grammar" | "scanner";
-  onBack: () => void;
+  /** «Назад» на вкладку, откуда открыли слово; без него кнопки и Esc-выхода нет. */
+  onBack?: () => void;
+  /** Режим фокуса живёт снаружи: смена слова в списке его не сбрасывает. */
+  initialFocus?: boolean;
+  onFocusChange?: (on: boolean) => void;
   _onNeighborWord: (word: string) => void;
   onStartMission: (mode: "random" | "speaking" | "reading" | "questions", word: string) => void;
-  embedded?: boolean;
   neighbors?: string[];
 };
 
 const VOICES: Record<string, string> = { de: "de-DE", fr: "fr-FR", es: "es-ES", it: "it-IT" };
-
-// Web Speech API support
-const SpeechRecognition = speechRecognitionCtor();
 
 const MODES = [
   { id: "random" as const, icon: "⤢", key: "en_m_rnd" },
@@ -57,7 +55,8 @@ export default function LanguagesScannerPage({
   onBack,
   _onNeighborWord: onNeighborWord,
   onStartMission,
-  embedded = false,
+  initialFocus = false,
+  onFocusChange,
   neighbors = [],
 }: Props) {
   const [query, setQuery] = useState(initialQuery);
@@ -66,19 +65,15 @@ export default function LanguagesScannerPage({
   const [sentenceIndex, setSentenceIndex] = useState(0);
   const [showTranslation, setShowTranslation] = useState(false);
   const [hint, setHint] = useState("");
-  const [match, setMatch] = useState<"exact" | "partial" | "wrong" | null>(null);
   const [loading, setLoading] = useState(false);
-  const [focusMode, setFocusMode] = useState(false);
+  const [focusMode, setFocusMode] = useState(initialFocus);
   const [speaking, setSpeaking] = useState(false);
-  const [listening, setListening] = useState(false);
-  const [recognition, setRecognition] = useState<LangRecognition | null>(null);
   const [ptab, setPtab] = useState<"ipa" | "syl" | "guide" | "notes">("ipa");
   const [showHint, setShowHint] = useState(false);
   const [lists, setLists] = useState<LanguageListRow[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const sentenceRef = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<number | undefined>(undefined);
-  const recognitionRef = useRef<LangRecognition | null>(null);
 
   // Загрузка слова
   const loadWord = async (q: string) => {
@@ -90,7 +85,6 @@ export default function LanguagesScannerPage({
       setWord(data);
       setSentences(data.sentences || []);
       setSentenceIndex(0);
-      setMatch(null);
       setHint("");
     } catch {
       // Попробуем поиск
@@ -99,8 +93,7 @@ export default function LanguagesScannerPage({
         setWord(data);
         setSentences(data.sentences || []);
         setSentenceIndex(0);
-        setMatch(null);
-        setHint("");
+          setHint("");
       } catch {
         setWord(null);
         setSentences([]);
@@ -182,7 +175,7 @@ export default function LanguagesScannerPage({
 
       // Esc вне фокуса — выход из приложения/назад
       if (e.code === "Escape") {
-        onBack();
+        onBack?.();
         return;
       }
 
@@ -227,45 +220,6 @@ export default function LanguagesScannerPage({
     };
   }, [focusMode, sentences, sentenceIndex, onBack]);
 
-// Инициализация Speech Recognition
-  useEffect(() => {
-    if (!SpeechRecognition) {
-      setRecognition(null);
-      return;
-    }
-    const recognition = new SpeechRecognition();
-    recognition.lang = { de: "de-DE", fr: "fr-FR", es: "es-ES", it: "it-IT", en: "en-US" }[lang];
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 3;
-    recognition.continuous = false;
-    recognitionRef.current = recognition;
-
-    recognition.onresult = (event) => {
-      const transcript = event.results[0][0].transcript.trim();
-      // Простое совпадение с текущим словом или предложением
-      setListening(false);
-      setSpeaking(false);
-      // Можно отправить результат на backend или пометить как узнавание
-      console.log("Recognized:", transcript);
-    };
-
-    recognition.onerror = (event) => {
-      setListening(false);
-      setSpeaking(false);
-      console.error("Speech recognition error:", event.error);
-    };
-
-    recognition.onend = () => {
-      setListening(false);
-      setSpeaking(false);
-    };
-
-    return () => {
-      recognition.abort();
-      recognitionRef.current = null;
-    };
-  }, [lang]);
-
   // Авто-подгонка шрифта (debounced)
   useEffect(() => {
     if (sentenceRef.current) {
@@ -276,6 +230,12 @@ export default function LanguagesScannerPage({
     }
     return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
   }, [sentenceIndex, sentences]);
+
+  const focusCb = useRef(onFocusChange);
+  focusCb.current = onFocusChange;
+  useEffect(() => {
+    focusCb.current?.(focusMode);
+  }, [focusMode]);
 
   useEffect(() => {
     document.body.classList.toggle("en-sc-focus", focusMode);
@@ -291,7 +251,6 @@ export default function LanguagesScannerPage({
   }, [lang]);
 
   const currentSentence = sentences[sentenceIndex];
-  const displayWord = word?.word || query;
 
   const handleKnown = async (known: boolean) => {
     if (!word) return;
@@ -363,7 +322,7 @@ export default function LanguagesScannerPage({
           <div className="en-sc-strip-main">
             <h2 className="en-sc-title">{t("en_scan_object")}</h2>
           </div>
-          {!embedded ? <button type="button" className="en-sm-chip en-sc-arrow" onClick={onBack} aria-label={t("en_back")}>←</button> : null}
+          {onBack ? <button type="button" className="en-sm-chip en-sc-arrow" onClick={onBack} aria-label={t("en_back")}>←</button> : null}
         </header>
         <form className="en-sc-empty" onSubmit={(e) => { e.preventDefault(); void loadWord(query); }}>
           <p className="muted">{loading ? "…" : (hint || t("enter_word"))}</p>
