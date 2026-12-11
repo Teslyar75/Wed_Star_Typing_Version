@@ -1447,5 +1447,10 @@
   "in_progress": "У процесі",
   "show_theory": "Показати теорію",
   "hide_theory": "Приховати теорію",
-  "exercises": "Вправи"
+  "exercises": "Вправи",
+ "en_gram_vocab_title": "СЛОВНИК УРОКУ",
+ "en_gram_vocab_th_speak": "🔊",
+ "en_gram_vocab_th_word": "СЛОВО",
+ "en_gram_vocab_th_pron": "ВИМОВА",
+ "en_gram_vocab_th_ru": "ПЕРЕКЛАД"
 }

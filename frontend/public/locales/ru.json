@@ -1273,5 +1273,10 @@
   "in_progress": "В процессе",
   "show_theory": "Показать теорию",
   "hide_theory": "Скрыть теорию",
-  "exercises": "Упражнения"
+  "exercises": "Упражнения",
+ "en_gram_vocab_title": "СЛОВАРЬ УРОКА",
+ "en_gram_vocab_th_speak": "🔊",
+ "en_gram_vocab_th_word": "СЛОВО",
+ "en_gram_vocab_th_pron": "ПРОИЗНОШЕНИЕ",
+ "en_gram_vocab_th_ru": "ПЕРЕВОД"
 }

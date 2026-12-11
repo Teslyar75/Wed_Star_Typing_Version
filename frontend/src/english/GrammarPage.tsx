@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { t } from "../i18n";
 import { createEpoch, isAbortError } from "../shell/requestEpoch";
+import SpeakButton from "./SpeakButton";
 import type {
   GrammarCheck,
   GrammarExercise,
@@ -432,6 +433,39 @@ export default function GrammarPage() {
                   {lesson.worked ? <span className="gram-done-label">✓ {t("en_gram_done")}</span> : null}
                 </div>
               </article>
+
+              {arr<{ word?: string; lemma?: string; ru?: string; translation?: string; pronunciation?: string; ipa?: string; respelling?: string }>(lesson.vocabulary).length > 0 ? (
+                <div className="inst-panel gram-card gram-vocab" data-testid="grammar-vocab">
+                  <h3 className="gram-card-title">{t("en_gram_vocab_title")}</h3>
+                  <div className="gram-table-wrap">
+                    <table className="gram-table gram-vocab-table">
+                      <thead>
+                        <tr>
+                          <th>{t("en_gram_vocab_th_speak")}</th>
+                          <th>{t("en_gram_vocab_th_word")}</th>
+                          <th>{t("en_gram_vocab_th_pron")}</th>
+                          <th>{t("en_gram_vocab_th_ru")}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {arr<{ word?: string; lemma?: string; ru?: string; translation?: string; pronunciation?: string; ipa?: string; respelling?: string }>(lesson.vocabulary).map((v, i) => {
+                          const w = (v.lemma || v.word || "").trim();
+                          const trRu = (v.translation || v.ru || "").trim();
+                          const pron = (v.pronunciation || v.ipa || v.respelling || "").trim();
+                          return (
+                            <tr key={`${w}-${i}`}>
+                              <td>{w ? <SpeakButton text={w} label="🔊" className="hud-btn gram-vocab-speak" /> : null}</td>
+                              <td>{w || "—"}</td>
+                              <td>{pron || "—"}</td>
+                              <td>{trRu || "—"}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ) : null}
 
               {lesson.attribution ? (
                 <p className="muted gram-attribution">{lesson.attribution}</p>
