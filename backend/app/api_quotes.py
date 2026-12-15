@@ -16,10 +16,13 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
+from app.db import get_db
 from app.ssrf import assert_safe_url
+from app.translate_cache import cache_get, cache_put, uplink_translate
 
 router = APIRouter(prefix="/api/quotes", tags=["quotes"])
 
@@ -259,6 +262,33 @@ def _zenquotes(requested: str) -> QuoteOut:
         date=day,
         note="Для этого языка цитата дня пока недоступна — показана английская.",
     )
+
+
+@router.get("/translate")
+def translate_quote(
+    text: str = Query(..., min_length=1, max_length=900),
+    src: str = Query("en", min_length=2, max_length=8),
+    dst: str = Query("uk", min_length=2, max_length=8),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Онлайн-перевод цитаты для языка интерфейса с кэшированием."""
+    clean = text.strip()
+    source = src.strip().lower()[:8]
+    target = dst.strip().lower()[:8]
+    if not clean:
+        raise HTTPException(400, "text is empty")
+    if source == target:
+        return {"tr": clean, "approximate": False}
+
+    hit = cache_get(db, clean, source, target)
+    if hit is not None:
+        return {"tr": hit, "approximate": hit.startswith(f"[{target}] ")}
+
+    translated = uplink_translate(clean, source, target)
+    approximate = not translated or translated.startswith(f"[{target}] ")
+    if translated:
+        cache_put(db, clean, source, target, translated)
+    return {"tr": translated, "approximate": approximate}
 
 
 @router.get("/daily", response_model=QuoteOut)

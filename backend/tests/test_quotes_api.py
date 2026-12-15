@@ -74,6 +74,38 @@ def test_unknown_language_falls_back_to_en(monkeypatch) -> None:
     assert row["lang"] == "en"
 
 
+def test_translate_quote(monkeypatch) -> None:
+    monkeypatch.setattr(api_quotes, "cache_get", lambda db, text, src, dst: None)
+    monkeypatch.setattr(api_quotes, "cache_put", lambda db, text, src, dst, tr: None)
+    monkeypatch.setattr(
+        api_quotes,
+        "uplink_translate",
+        lambda text, src, dst: "Das Leben beginnt heute.",
+    )
+    row = client.get(
+        "/api/quotes/translate",
+        params={"text": "Life begins today.", "src": "en", "dst": "de"},
+    ).json()
+    assert row["tr"] == "Das Leben beginnt heute."
+    assert row["approximate"] is False
+
+
+def test_translate_quote_marks_stub_as_approximate(monkeypatch) -> None:
+    monkeypatch.setattr(api_quotes, "cache_get", lambda db, text, src, dst: None)
+    monkeypatch.setattr(api_quotes, "cache_put", lambda db, text, src, dst, tr: None)
+    monkeypatch.setattr(
+        api_quotes,
+        "uplink_translate",
+        lambda text, src, dst: f"[{dst}] {text}",
+    )
+    row = client.get(
+        "/api/quotes/translate",
+        params={"text": "Life begins today for an approximate test.", "src": "en", "dst": "ru"},
+    ).json()
+    assert row["tr"] == "[ru] Life begins today for an approximate test."
+    assert row["approximate"] is True
+
+
 def test_parse_qotd_skips_file_link() -> None:
     wikitext = "[[File:cover.jpg|292px]]\n" + WIKI_HTML
     text, author = api_quotes.parse_qotd(wikitext)
