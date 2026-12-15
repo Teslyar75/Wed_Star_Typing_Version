@@ -42,9 +42,24 @@ VOICES: list[dict[str, str]] = [
     {"id": "de-DE-KatjaNeural", "lang": "de", "accent": "DE", "gender": "F", "name": "Katja"},
     {"id": "de-DE-ConradNeural", "lang": "de", "accent": "DE", "gender": "M", "name": "Conrad"},
     {"id": "de-DE-AmalaNeural", "lang": "de", "accent": "DE", "gender": "F", "name": "Amala"},
+    {"id": "fr-FR-DeniseNeural", "lang": "fr", "accent": "FR", "gender": "F", "name": "Denise"},
+    {"id": "fr-FR-HenriNeural", "lang": "fr", "accent": "FR", "gender": "M", "name": "Henri"},
+    {"id": "es-ES-ElviraNeural", "lang": "es", "accent": "ES", "gender": "F", "name": "Elvira"},
+    {"id": "es-ES-AlvaroNeural", "lang": "es", "accent": "ES", "gender": "M", "name": "Alvaro"},
+    {"id": "it-IT-ElsaNeural", "lang": "it", "accent": "IT", "gender": "F", "name": "Elsa"},
+    {"id": "it-IT-IsabellaNeural", "lang": "it", "accent": "IT", "gender": "F", "name": "Isabella"},
+    {"id": "it-IT-DiegoNeural", "lang": "it", "accent": "IT", "gender": "M", "name": "Diego"},
 ]
 VOICE_IDS = {v["id"] for v in VOICES}
-DEFAULT_VOICE = {"en": "en-US-AriaNeural", "ru": "ru-RU-SvetlanaNeural", "uk": "uk-UA-PolinaNeural", "de": "de-DE-KatjaNeural"}
+DEFAULT_VOICE = {
+    "en": "en-US-AriaNeural",
+    "ru": "ru-RU-SvetlanaNeural",
+    "uk": "uk-UA-PolinaNeural",
+    "de": "de-DE-KatjaNeural",
+    "fr": "fr-FR-DeniseNeural",
+    "es": "es-ES-ElviraNeural",
+    "it": "it-IT-ElsaNeural",
+}
 MAX_CHARS = 1000
 
 

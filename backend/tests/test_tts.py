@@ -17,6 +17,9 @@ def test_voices_list():
     j = c.get("/api/tts/voices").json()
     ids = {v["id"] for v in j["voices"]}
     assert "en-US-AriaNeural" in ids and "en-GB-RyanNeural" in ids
+    assert "fr-FR-DeniseNeural" in ids
+    assert "es-ES-ElviraNeural" in ids
+    assert "it-IT-ElsaNeural" in ids
     assert j["defaults"]["en"] in ids
 
 
