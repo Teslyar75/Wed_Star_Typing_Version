@@ -61,10 +61,8 @@ def test_set_page_limit_in_sql() -> None:
     """Страница набора режется в SQL: ответ короче полного фильтра, порядок по rank."""
     import json
 
-    from sqlalchemy import event
-
-    from app.api_english import VocabWord
-    from app.db import SessionLocal, engine
+    from app.api_english import CardProgress, VocabWord
+    from app.db import SessionLocal
 
     prefix = f"zzp{uuid.uuid4().hex[:6]}"
     db = SessionLocal()
@@ -82,6 +80,27 @@ def test_set_page_limit_in_sql() -> None:
         db.commit()
     finally:
         db.close()
+
+    try:
+        _check_set_page_limit_in_sql(prefix)
+    finally:
+        # Слова живут в живой базе стенда: за собой убираем, иначе мусор
+        # всплывает в наборе top-1000 у мобильного клиента.
+        db = SessionLocal()
+        try:
+            ids = [w.id for w in db.query(VocabWord).filter(VocabWord.slug.like(f"{prefix}-%")).all()]
+            if ids:
+                db.query(CardProgress).filter(CardProgress.word_id.in_(ids)).delete(synchronize_session=False)
+                db.query(VocabWord).filter(VocabWord.id.in_(ids)).delete(synchronize_session=False)
+            db.commit()
+        finally:
+            db.close()
+
+
+def _check_set_page_limit_in_sql(prefix: str) -> None:
+    from sqlalchemy import event
+
+    from app.db import engine
 
     seen: list[str] = []
 

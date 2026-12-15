@@ -148,6 +148,9 @@ class CardProgress(Base):
     english_xp: Mapped[int] = mapped_column(Integer, default=0)
     known: Mapped[int] = mapped_column(Integer, default=0)  # 1 = «ЗНАЮ» в сканере
     my_tr: Mapped[str] = mapped_column(String(256), default="")
+    # Быстрая сортировка набора свайпом: "" | known | unknown.
+    # Пустая метка — слово лежит в основном списке набора.
+    mark: Mapped[str] = mapped_column(String(16), default="")
     # Склад карточек (WAREHOUSE_CARDS.md): shelf | away | done | ""
     wh_state: Mapped[str] = mapped_column(String(16), default="")
     wh_runs: Mapped[int] = mapped_column(Integer, default=0)
@@ -264,6 +267,8 @@ class WordOut(BaseModel):
     sets: list[str] = []
     my_tr: str = ""
     known: bool = False
+    # known | unknown | "" — список быстрой сортировки набора (свайп в мобильном)
+    mark: str = ""
     wh_state: str = ""
     wh_runs: int = 0
     wh_goal: int = 2
@@ -314,6 +319,7 @@ def serialize_word(w: VocabWord, card: CardProgress | None = None) -> WordOut:
         sets=[str(x) for x in (m.get("sets") or [])],
         my_tr=(card.my_tr if card else "") or "",
         known=bool(card and card.known),
+        mark=(card.mark if card else "") or "",
         wh_state=(card.wh_state if card else "") or "",
         wh_runs=int(card.wh_runs if card else 0),
         wh_goal=int(card.wh_goal if card else 2) or 2,
@@ -446,6 +452,14 @@ class KnownIn(BaseModel):
     word_id: int
     known: bool = True
     my_tr: str = ""
+
+
+class MarkIn(BaseModel):
+    """Быстрая сортировка набора: свайп вправо/влево и возврат в основной список."""
+
+    word_id: int = 0
+    slug: str = ""
+    mark: str = Field(default="", pattern="^(known|unknown|)$")
 
 
 class EnsureWordIn(BaseModel):
@@ -1517,7 +1531,39 @@ def _meta_text(key: str):
     return func.json_extract(raw, f"$.{key}")
 
 
-def _set_word_query(db: Session, set_id: str, q: str, pos: str, difficulty: str, status: str, length: str, pid: int):
+def _mark_where(mark: str):
+    """Условие быстрой сортировки. Слово, отмеченное в сканере (known), считается «знаю»."""
+    if mark == "known":
+        return or_(
+            CardProgress.mark == "known",
+            and_(
+                or_(CardProgress.mark.is_(None), CardProgress.mark == ""),
+                CardProgress.known == 1,
+            ),
+        )
+    if mark == "unknown":
+        return CardProgress.mark == "unknown"
+    # main: ещё не сортировали (ни «знаю», ни «не знаю»)
+    return or_(
+        CardProgress.id.is_(None),
+        and_(
+            or_(CardProgress.mark.is_(None), CardProgress.mark == ""),
+            CardProgress.known == 0,
+        ),
+    )
+
+
+def _set_word_query(
+    db: Session,
+    set_id: str,
+    q: str,
+    pos: str,
+    difficulty: str,
+    status: str,
+    length: str,
+    pid: int,
+    mark: str = "",
+):
     """Фильтры набора в SQL. Случайная сортировка применяется к id отдельно."""
     from app.english_vocab import SET_LIMIT, THEMATIC_SETS
 
@@ -1550,13 +1596,26 @@ def _set_word_query(db: Session, set_id: str, q: str, pos: str, difficulty: str,
         query = query.filter(diff_expr == difficulty)
 
     card_on = and_(CardProgress.word_id == VocabWord.id, CardProgress.pilot_id == pid)
+    joined = False
     if status == "known":
         query = query.join(CardProgress, card_on).filter(CardProgress.known == 1)
+        joined = True
     elif status == "unknown":
-        query = query.outerjoin(CardProgress, card_on).filter(or_(CardProgress.id.is_(None), CardProgress.known == 0))
+        query = query.outerjoin(CardProgress, card_on).filter(
+            or_(CardProgress.id.is_(None), CardProgress.known == 0)
+        )
+        joined = True
     elif status == "review":
         query = query.join(CardProgress, card_on).filter(CardProgress.known == 0)
+        joined = True
+
+    if mark in ("main", "known", "unknown"):
+        # Одна связка с карточкой на запрос: второй join SQLAlchemy не переживёт.
+        if not joined:
+            query = query.outerjoin(CardProgress, card_on)
+        query = query.filter(_mark_where(mark))
     return query
+
 
 
 def _ordered_set_page(
@@ -1605,10 +1664,15 @@ def words_in_set(
     length: str = "all",
     sort: str = "todo",
     seed: int = 1,
+    mark: str = "",
     db: Session = Depends(get_db),
     pilot: Pilot | None = Depends(get_optional_pilot),
 ) -> dict:
-    """Фильтры как desktop vocab.filtered — до пагинации, страница в SQL."""
+    """Фильтры как desktop vocab.filtered — до пагинации, страница в SQL.
+
+    `mark` — быстрая сортировка мобильного клиента: main | known | unknown.
+    Пустой параметр (веб) — прежнее поведение со статусами.
+    """
     from app.english_vocab import SET_LIMIT, THEMATIC_SETS
 
     dev = is_developer(pilot)
@@ -1627,6 +1691,9 @@ def words_in_set(
     status_n = (status or "all").lower()
     length_n = (length or "all").lower()
     sort_n = (sort or "freq").lower()
+    mark_n = (mark or "").lower()
+    if mark_n not in ("main", "known", "unknown"):
+        mark_n = ""
     query = _set_word_query(
         db,
         set_id,
@@ -1636,6 +1703,7 @@ def words_in_set(
         status_n,
         length_n,
         pid,
+        mark_n,
     )
     worked_words = course.worked_keys(db, pid, "en", "word")
     worked_ids = {int(k[2:]) for k in worked_words if k.startswith("w:") and k[2:].isdigit()}
@@ -1652,7 +1720,51 @@ def words_in_set(
     page = [serialize_word(r, cards.get(r.id)) for r in rows]
     for row in page:
         row.worked = row.id in worked_ids
-    return {"set_id": set_id, "total": total, "offset": offset, "items": page, **access}
+    out = {"set_id": set_id, "total": total, "offset": offset, "items": page, **access}
+    if mark_n:
+        # Счётчики плиток «Слова / Знаю / Не знаю» — по тем же фильтрам, что и список.
+        base = dict(
+            set_id=set_id,
+            q=q,
+            pos=(pos or "").strip().lower(),
+            difficulty=(difficulty or "").strip().lower(),
+            status=status_n,
+            length=length_n,
+            pid=pid,
+        )
+        out["marks"] = {
+            name: _set_word_query(db, mark=name, **base).count()
+            for name in ("main", "known", "unknown")
+        }
+        out["mark"] = mark_n
+    return out
+
+
+@router.post("/mark")
+def set_mark(
+    body: MarkIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Быстрая сортировка набора свайпом: known | unknown | "" (вернуть в основной).
+
+    Метка живёт в карточке слова рядом с галочкой сканера: `mark` — где лежит слово,
+    `known` — старая отметка «знаю». Возврат в основной список снимает обе.
+    """
+    w = db.get(VocabWord, body.word_id) if body.word_id else None
+    if w is None and body.slug.strip():
+        needle = body.slug.strip().lower()
+        w = db.query(VocabWord).filter(func.lower(VocabWord.slug) == needle).first()
+        if w is None:
+            w = db.query(VocabWord).filter(func.lower(VocabWord.word) == needle).first()
+    if w is None:
+        raise HTTPException(404, "word not found")
+    pid = pilot.id if pilot else 0
+    card = _card(db, pid, w.id)
+    card.mark = body.mark
+    card.known = 1 if body.mark == "known" else 0
+    db.commit()
+    return {"ok": True, "word_id": w.id, "mark": card.mark, "known": bool(card.known)}
 
 
 @router.post("/known")
@@ -2882,22 +2994,55 @@ def ensure_word(
     return {"id": row.id, "word": row.word, "slug": row.slug}
 
 
+def _card_marks(db: Session, pid: int | None, ids: list[int]) -> dict[int, str]:
+    """word_id → "" | known | unknown. Старые отметки сканера (known без метки) — «знаю».
+
+    Гость хранится как пилот 0 — это нормальный ключ, а не «нет пилота».
+    """
+    if not ids:
+        return {}
+    cards = (
+        db.query(CardProgress)
+        .filter(CardProgress.pilot_id == (pid if pid is not None else 0), CardProgress.word_id.in_(ids))
+        .all()
+    )
+    out: dict[int, str] = {}
+    for c in cards:
+        value = (c.mark or "").strip()
+        if not value and (c.known or c.bin == "learned" or c.interval >= 21):
+            value = "known"
+        out[c.word_id] = value
+    return out
+
+
 @router.get("/cefr/{level}")
 def cefr_level(
     level: str,
     block: int = 0,
     page: int = 0,
     page_size: int = 24,
+    offset: int | None = Query(None),
+    limit: int | None = Query(None),
+    mark: str = "",
     db: Session = Depends(get_db),
     pilot: Pilot | None = Depends(get_optional_pilot),
 ) -> dict:
-    """Порция карточек: только этот уровень, страница 24, без hub_stats на 8 файлах."""
+    """Порция карточек: только этот уровень, страница 24, без hub_stats на 8 файлах.
+
+    `mark` — быстрая сортировка мобильного клиента: main | known | unknown.
+    Мобильный клиент листает по offset/limit, веб — по block/page.
+    """
     if level not in {lv for lv, _t, _d in packs.LEVELS}:
         raise HTTPException(404, "cefr_level")
     if not packs.cefr_path(level).exists():
         raise HTTPException(404, "cefr_level")
     pid = pilot.id if pilot else None
     dev = is_developer(pilot)
+    size = max(1, min(int(limit or page_size or 24), 120))
+    start = max(0, int(offset)) if offset is not None else max(0, int(page)) * size
+    mark_n = (mark or "").lower()
+    if mark_n not in ("main", "known", "unknown"):
+        mark_n = ""
     rows = _cefr_level_info(db, pid, stop_at=level, warm_only=False, developer=dev)
     info = next((r for r in rows if r["id"] == level), None)
     if info and not info["unlocked"]:
@@ -2907,7 +3052,42 @@ def cefr_level(
             "block": 0, "blocks": 0, "page": 0, "pages": 0, "words": [], **info,
             "hint": hint,
         }
-    data = packs.cefr_page(level, block, page, page_size)
+
+    if mark_n:
+        all_words = [dict(w) for w in packs.cefr_words(level)]
+        _attach_ids(db, all_words)
+        by_id = _card_marks(db, pid or 0, [int(w["id"]) for w in all_words if w.get("id")])
+        keys = [by_id.get(int(w.get("id") or 0), "") for w in all_words]
+        want = "" if mark_n == "main" else mark_n
+        picked = [w for w, value in zip(all_words, keys) if value == want]
+        counts = {
+            name: sum(1 for value in keys if value == ("" if name == "main" else name))
+            for name in ("main", "known", "unknown")
+        }
+        chunk = picked[start : start + size]
+        known = _known_slugs(db, pid, [w["slug"] for w in chunk])
+        for w in chunk:
+            w["known"] = w["slug"] in known
+        return {
+            "level": level,
+            "title": packs.LEVEL_TITLE.get(level, level),
+            "unlocked": True,
+            "developer": dev,
+            "block": 0,
+            "blocks": 1,
+            "page": start // size,
+            "pages": max(1, (len(picked) + size - 1) // size),
+            "page_size": size,
+            "block_size": packs.BLOCK_SIZE,
+            "block_words": len(picked),
+            "total": len(picked),
+            "known": info["known"] if info else 0,
+            "marks": counts,
+            "mark": mark_n,
+            "words": [packs.card_view(w) for w in chunk],
+        }
+
+    data = packs.cefr_page(level, block, page, size)
     chunk = data["words"]
     slugs = [w["slug"] for w in chunk]
     known = _known_slugs(db, pid, slugs)

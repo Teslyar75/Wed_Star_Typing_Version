@@ -99,6 +99,7 @@ def _ensure_columns() -> None:
         ("vocab_words", "meta", "TEXT DEFAULT ''"),
         ("card_progress", "known", "INTEGER DEFAULT 0"),
         ("card_progress", "my_tr", "VARCHAR(256) DEFAULT ''"),
+        ("card_progress", "mark", "VARCHAR(16) DEFAULT ''"),
         ("card_progress", "wh_state", "VARCHAR(16) DEFAULT ''"),
         ("card_progress", "wh_runs", "INTEGER DEFAULT 0"),
         ("card_progress", "wh_goal", "INTEGER DEFAULT 2"),
