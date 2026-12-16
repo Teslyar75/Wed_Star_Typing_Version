@@ -16,7 +16,12 @@ def _find_desktop() -> Path | None:
     env = os.environ.get("STAMINA_REPO_ROOT")
     if env:
         candidates.append(Path(env))
-    candidates += [web_root.parent, web_root, web_root.parent / "My_Stamina"]
+    candidates += [
+        web_root.parent,
+        web_root.parent / "Star_Typing",
+        web_root,
+        web_root.parent / "My_Stamina",
+    ]
     for candidate in candidates:
         if (candidate / "stamina" / "languages" / "core").is_dir():
             return candidate

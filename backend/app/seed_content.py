@@ -12,6 +12,8 @@
 from __future__ import annotations
 
 import argparse
+import ast
+import importlib
 import json
 import sys
 from datetime import datetime, timezone
@@ -93,6 +95,126 @@ def build_vim_references() -> list[dict]:
 
 
 TRAINER_BUILDERS["vim"] = (build_vim_lessons, build_vim_references)
+
+TERMINAL_MISSION_SOURCES = {
+    "docker": ("docker_trainer.py", "MISSIONS"),
+    "linux": ("linux_trainer.py", "LINUX_MISSIONS"),
+    "powershell": ("powershell_trainer.py", "POWERSHELL_MISSIONS"),
+}
+
+
+def _literal_ast(node: ast.AST) -> object:
+    """Read mission data literals without importing desktop UI modules."""
+    if isinstance(node, ast.Constant):
+        return node.value
+    if isinstance(node, (ast.List, ast.Tuple)):
+        values = [_literal_ast(item) for item in node.elts]
+        return values if isinstance(node, ast.List) else tuple(values)
+    if isinstance(node, ast.Dict):
+        if any(key is None for key in node.keys):
+            raise ValueError("mission data cannot contain dictionary unpacking")
+        return {
+            _literal_ast(key): _literal_ast(value)
+            for key, value in zip(node.keys, node.values)
+        }
+    if (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "_t"
+        and len(node.args) == 1
+        and not node.keywords
+    ):
+        return _literal_ast(node.args[0])
+    raise ValueError(f"unsupported mission data expression: {ast.dump(node, include_attributes=False)}")
+
+
+def build_terminal_lessons(trainer: str) -> list[dict]:
+    """Read mission text from desktop sources, omitting executable check callbacks."""
+    from app.config import settings
+
+    try:
+        filename, assignment_name = TERMINAL_MISSION_SOURCES[trainer]
+    except KeyError as exc:
+        raise ValueError(f"unsupported terminal trainer: {trainer}") from exc
+
+    source_path = settings.repo_root() / "stamina" / "lounge" / filename
+    tree = ast.parse(source_path.read_text(encoding="utf-8"), filename=str(source_path))
+    mission_nodes = None
+    for statement in tree.body:
+        targets = (
+            statement.targets
+            if isinstance(statement, ast.Assign)
+            else [statement.target]
+            if isinstance(statement, ast.AnnAssign)
+            else []
+        )
+        if any(
+            isinstance(target, ast.Name) and target.id == assignment_name
+            for target in targets
+        ):
+            mission_nodes = statement.value
+            break
+    if not isinstance(mission_nodes, ast.List):
+        raise ValueError(f"{assignment_name} list not found in {source_path}")
+
+    lessons = []
+    for order_no, mission_node in enumerate(mission_nodes.elts, start=1):
+        if not isinstance(mission_node, ast.Dict):
+            raise ValueError(f"mission {order_no} is not a dictionary in {source_path}")
+        mission = {}
+        for key_node, value_node in zip(mission_node.keys, mission_node.values):
+            if key_node is None:
+                raise ValueError(f"mission {order_no} uses dictionary unpacking in {source_path}")
+            key = _literal_ast(key_node)
+            if key != "check":
+                mission[key] = _literal_ast(value_node)
+        lesson_id = str(mission.get("id") or "")
+        if not lesson_id:
+            raise ValueError(f"mission {order_no} has no id in {source_path}")
+        lessons.append(
+            {
+                "lesson_id": lesson_id,
+                "order_no": order_no,
+                "module_id": str(mission.get("module") or ""),
+                "title_key": str(mission.get("title") or ""),
+                "keys": str(mission.get("keys") or ""),
+                "exam": bool(mission.get("exam")),
+                "body": mission,
+            }
+        )
+    return lessons
+
+
+def build_terminal_references(trainer: str) -> list[dict]:
+    """Read terminal reference topics directly from the desktop data modules."""
+    if trainer not in TERMINAL_MISSION_SOURCES:
+        raise ValueError(f"unsupported terminal trainer: {trainer}")
+    _ensure_desktop_path()
+    from stamina.i18n import set_language
+
+    set_language("ru")
+    reference = importlib.import_module(f"stamina.lounge.{trainer}_reference")
+    topics = reference.topics()
+    rows = []
+    for order_no, topic in enumerate(topics, start=1):
+        rows.append(
+            {
+                "topic_id": str(topic.get("id") or f"topic-{order_no}"),
+                "order_no": order_no,
+                "title_key": str(topic.get("title") or ""),
+                "blurb_key": str(topic.get("blurb") or ""),
+                "theory": list(topic.get("theory") or []),
+                "entries": list(topic.get("commands") or []),
+            }
+        )
+    return rows
+
+
+for _terminal_trainer in TERMINAL_MISSION_SOURCES:
+    TRAINER_BUILDERS[_terminal_trainer] = (
+        lambda trainer=_terminal_trainer: build_terminal_lessons(trainer),
+        lambda trainer=_terminal_trainer: build_terminal_references(trainer),
+    )
 
 
 def seed_trainer(trainer: str, version: str) -> dict:

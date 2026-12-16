@@ -1,11 +1,12 @@
 """Content source adapter for language learning data.
 
-This module provides a protocol for content sources and two implementations:
+This module provides a protocol for content sources and their implementations:
 - LocalStaminaSource: wraps the local stamina package import (current behavior)
 - HttpContentSource: HTTP client to a remote content API with ETag caching
 
 The CONTENT_SOURCE environment variable controls which source is used:
 - "local" (default): uses LocalStaminaSource
+- "db": reads shared content tables from the application database
 - "http": uses HttpContentSource with CONTENT_API_URL and CONTENT_API_TOKEN
 """
 from __future__ import annotations
@@ -601,14 +602,14 @@ _CONTENT_SOURCE_LOCK = threading.RLock()
 
 
 def _content_source_key() -> tuple[str, str | None, str | None]:
-    source_type = os.environ.get("CONTENT_SOURCE", "local").lower()
+    source_type = os.environ.get("CONTENT_SOURCE", settings.content_source).lower()
     return (source_type, os.environ.get("CONTENT_API_URL"), os.environ.get("CONTENT_API_TOKEN"))
 
 
 def get_content_source() -> ContentSource:
     """Factory function to get the configured content source.
 
-    Reads CONTENT_SOURCE environment variable (default: "local").
+    Reads CONTENT_SOURCE from the environment or application settings (default: "local").
     For "http", requires CONTENT_API_URL and CONTENT_API_TOKEN.
 
     The instance is cached for the process lifetime so expensive vocab loads

@@ -1,3 +1,5 @@
+name: web_star_typing
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -21,7 +23,8 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql+psycopg://star:star@postgres:5432/star_typing
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://star:star@postgres:5432/star_typing}
+      CONTENT_SOURCE: ${CONTENT_SOURCE:-db}
       # локально: явный ключ (>=32). В проде задайте SECRET_KEY в .env
       SECRET_KEY: ${SECRET_KEY:-local-dev-star-typing-jwt-secret-key-32b}
       SECRET_KEY_FILE: /secrets/jwt_secret
@@ -34,7 +37,7 @@ services:
       # (Windows Hyper-V excluded ranges). ORION_OPENCODE_PORT на хосте — предпочтение.
       ORION_OPENCODE_URL: ${ORION_OPENCODE_URL:-http://host.docker.internal:8765}
       ORION_OPENCODE_RUNTIME: /runtime/opencode_bridge.json
-      ORION_OPENCODE_MODEL: opencode/deepseek-v4.1-flash-free
+      ORION_OPENCODE_MODEL: freellmapi/gemini-3.5-flash-lite
       ORION_OPENCODE_TIMEOUT: "180"
       ORION_OPENCODE_TOKEN: ${ORION_OPENCODE_TOKEN:-}
       WEB_UPDATE_URL: http://host.docker.internal:8766

@@ -17,6 +17,7 @@ def _find_desktop() -> Path | None:
         candidates.append(Path(env))
     candidates += [
         web_root.parent,
+        web_root.parent / "Star_Typing",
         web_root,
         web_root.parent / "My_Stamina",
         web_root.parent / "My_New_Stamina",

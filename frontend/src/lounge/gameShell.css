@@ -11,3 +11,16 @@
   min-height: 0;
   height: 100%;
 }
+
+.game-shell:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  padding: 1rem;
+  background: var(--st-bg);
+}
+
+.game-shell-error {
+  margin: 0;
+  color: var(--st-error);
+  font-size: 0.8rem;
+}

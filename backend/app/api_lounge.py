@@ -86,6 +86,13 @@ def _check_kind(kind: str) -> str:
     return k
 
 
+def _terminal_call(operation, *args, **kwargs) -> dict:
+    try:
+        return operation(*args, **kwargs)
+    except term_eng.TrainerContentUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+
 @router.get("/terminal/{kind}/state")
 def terminal_state(
     kind: str,
@@ -93,13 +100,13 @@ def terminal_state(
     pilot: Pilot | None = Depends(get_optional_pilot),
 ) -> dict:
     k = _check_kind(kind)
-    return term_eng.get_state(db, pilot.id if pilot else None, k)
+    return _terminal_call(term_eng.get_state, db, pilot.id if pilot else None, k)
 
 
 @router.get("/terminal/{kind}/reference")
 def terminal_reference(kind: str) -> dict:
     k = _check_kind(kind)
-    return term_eng.get_reference(k)
+    return _terminal_call(term_eng.get_reference, k)
 
 
 @router.post("/terminal/{kind}/exec")
@@ -110,7 +117,8 @@ def terminal_exec(
     pilot: Pilot | None = Depends(get_optional_pilot),
 ) -> dict:
     k = _check_kind(kind)
-    res = term_eng.exec_command(
+    res = _terminal_call(
+        term_eng.exec_command,
         db,
         pilot.id if pilot else None,
         k,
@@ -140,7 +148,8 @@ def terminal_reset(
     pilot: Pilot | None = Depends(get_optional_pilot),
 ) -> dict:
     k = _check_kind(kind)
-    return term_eng.reset_session(
+    return _terminal_call(
+        term_eng.reset_session,
         db,
         pilot.id if pilot else None,
         k,

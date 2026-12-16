@@ -14,9 +14,52 @@ $SiteUrl  = "http://127.0.0.1:5173/"
 # import by name + PIN). The SQLite database remains backend/star_typing_web.db.
 $env:DESKTOP_DATA_DIR  = Join-Path $env:APPDATA "Stamina"
 $env:STAMINA_REPO_ROOT = "D:\Star_Typing"
+$env:VOSK_MODEL_DIR    = "D:\Star_Typing\models\vosk-model-small-en-us-0.15"
+$env:ORION_OPENCODE_RUNTIME = Join-Path $Repo ".runtime\opencode_bridge.json"
+$env:ORION_OPENCODE_URL     = "http://127.0.0.1:8765"
+$env:FREELLMAPI_API_KEY     = [Environment]::GetEnvironmentVariable("FREELLMAPI_API_KEY", "User")
 
 Set-Location $Repo
 Write-Host "=== Star Typing Web (без Docker) ===" -ForegroundColor Cyan
+
+function Start-Llm {
+    try {
+        $r = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:31415/v1/models" -TimeoutSec 2 -Headers @{ Authorization = "Bearer $env:FREELLMAPI_API_KEY" }
+        if ($r.StatusCode -eq 200) { return }
+    } catch {}
+    $llmExe = Join-Path $env:LOCALAPPDATA "Programs\freellmapi-desktop\FreeLLMAPI.exe"
+    if (Test-Path $llmExe) {
+        Write-Host "Запускаю шлюз моделей FreeLLMAPI..." -ForegroundColor Green
+        Start-Process $llmExe
+        for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep -Seconds 1
+            try {
+                $r = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:31415/v1/models" -TimeoutSec 2 -Headers @{ Authorization = "Bearer $env:FREELLMAPI_API_KEY" }
+                if ($r.StatusCode -eq 200) { return }
+            } catch {}
+        }
+    }
+    Write-Host "FreeLLMAPI не запустился — 'Орион' ответит только подсказками." -ForegroundColor Yellow
+}
+
+function Start-Bridge {
+    $port = 0
+    if (Test-Path $env:ORION_OPENCODE_RUNTIME) {
+        try { $port = [int](Get-Content $env:ORION_OPENCODE_RUNTIME -Raw | ConvertFrom-Json).port } catch {}
+    }
+    if ($port -gt 0) {
+        try {
+            $h = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$port/health" -TimeoutSec 2
+            if ($h.StatusCode -eq 200) { return }
+        } catch {}
+    }
+    $python = Join-Path $Backend ".venv\Scripts\python.exe"
+    if (-not (Test-Path $python)) { return }
+    New-Item -ItemType Directory -Force -Path (Join-Path $Repo ".runtime") | Out-Null
+    Write-Host "Запускаю мост OpenCode для 'Ориона'..." -ForegroundColor Green
+    Start-Process -FilePath $python -ArgumentList @("tools\opencode_bridge.py") -WorkingDirectory $Repo -WindowStyle Hidden `
+        -RedirectStandardOutput (Join-Path $Repo ".runtime\bridge_out.log") -RedirectStandardError (Join-Path $Repo ".runtime\bridge_err.log") | Out-Null
+}
 
 function Test-Url([string]$Url) {
     try {
@@ -48,6 +91,8 @@ function Start-Ui {
     Start-Process -FilePath "npm.cmd" -ArgumentList @("run", "dev", "--", "--host", "127.0.0.1") -WorkingDirectory $Frontend -WindowStyle Normal
 }
 
+Start-Llm
+Start-Bridge
 if (Test-Url $ApiUrl) { Write-Host "API уже запущен — не дублирую." } else { Start-Api }
 if (Test-Url $SiteUrl) { Write-Host "Интерфейс уже запущен — не дублирую." } else { Start-Ui }
 

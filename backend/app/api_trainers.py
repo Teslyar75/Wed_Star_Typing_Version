@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 
-from app.content_source import get_content_source
+from app.content_db_source import _DbContentSource
 
 router = APIRouter(prefix="/api/lounge", tags=["lounge"])
 
@@ -21,8 +21,10 @@ def _trainer(name: str) -> str:
 def trainer_lessons(trainer: str) -> dict:
     """Все уроки тренажёра по порядку прохождения."""
     name = _trainer(trainer)
-    source = get_content_source()
+    source = _DbContentSource()
     lessons = source.trainer_lessons(name)
+    if not lessons:
+        raise HTTPException(503, f"{name} trainer content is not seeded in the shared database")
     return {
         "trainer": name,
         "content_version": source.manifest().get("content_version"),
@@ -33,7 +35,7 @@ def trainer_lessons(trainer: str) -> dict:
 @router.get("/trainers/{trainer}/lessons/{lesson_id}")
 def trainer_lesson(trainer: str, lesson_id: str) -> dict:
     name = _trainer(trainer)
-    lesson = get_content_source().trainer_lesson(name, lesson_id)
+    lesson = _DbContentSource().trainer_lesson(name, lesson_id)
     if lesson is None:
         raise HTTPException(404, "lesson not found")
     return lesson
@@ -43,8 +45,10 @@ def trainer_lesson(trainer: str, lesson_id: str) -> dict:
 def trainer_references(trainer: str) -> dict:
     """Справка F2: темы, теория и клавиши/команды."""
     name = _trainer(trainer)
-    source = get_content_source()
+    source = _DbContentSource()
     topics = source.trainer_references(name)
+    if not topics:
+        raise HTTPException(503, f"{name} trainer references are not seeded in the shared database")
     return {
         "trainer": name,
         "content_version": source.manifest().get("content_version"),

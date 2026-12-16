@@ -14,6 +14,7 @@ from __future__ import annotations
 import errno
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -27,9 +28,20 @@ from pathlib import Path
 
 DEFAULT_PORT = 8765
 HOSTS = ("0.0.0.0",)
-DEFAULT_MODEL = "opencode/deepseek-v4.1-flash-free"
+DEFAULT_MODEL = "freellmapi/gemini-3.5-flash-lite"
 TIMEOUT = float(os.environ.get("ORION_OPENCODE_TIMEOUT", "180"))
 TOKEN = os.environ.get("ORION_OPENCODE_TOKEN", "")
+ORION_AGENT_PROMPT = (
+    "Ты — Орион, бортовой искусственный интеллект проекта Star Typing Web. "
+    "Отвечай на языке пользователя, дружелюбно, кратко и по делу. "
+    "У тебя нет инструментов: не вызывай команды, не читай файлы и не запускай поиск — просто ответь текстом. "
+    "Никогда не выводи в ответе команды, код или пути к скриптам озвучки: голосовую озвучку веб включает сам."
+)
+ORION_AGENT_NAMES = ("orion", "orion-commander", "orion-recon", "orion-chat")
+ORION_TOOL_NAMES = (
+    "bash", "read", "edit", "write", "glob", "grep", "webfetch", "task",
+    "todowrite", "websearch", "lsp", "skill", "apply_patch", "codesearch",
+)
 HERE = Path(__file__).resolve()
 # tools/ → web_star_typing → My_New_Stamina (desktop monorepo, if present)
 PROJECT_DIR = HERE.parents[2] if (HERE.parents[2] / "stamina").is_dir() else HERE.parents[1]
@@ -258,11 +270,99 @@ def parse_reply(stdout: str) -> str:
     return blob
 
 
+def _orion_config_path() -> Path:
+    return RUNTIME_PATH.parent / "opencode_orion.json"
+
+
+def _orion_home() -> Path:
+    home = RUNTIME_PATH.parent / "orion-home"
+    home.mkdir(parents=True, exist_ok=True)
+    return home
+
+
+def _provider_config() -> dict:
+    """Провайдер FreeLLMAPI из глобального opencode.json (или минимальный fallback)."""
+    key = os.environ.get("FREELLMAPI_API_KEY", "").strip()
+    global_cfg: dict = {}
+    try:
+        home_cfg = Path(os.environ.get("USERPROFILE") or Path.home()) / ".config" / "opencode" / "opencode.json"
+        global_cfg = json.loads(home_cfg.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        global_cfg = {}
+    provider = json.loads(json.dumps((global_cfg.get("provider") or {}).get("freellmapi") or {}))
+    options = provider.setdefault("options", {})
+    options.setdefault("baseURL", os.environ.get("FREELLMAPI_BASE_URL", "http://127.0.0.1:31415/v1"))
+    if key:
+        options["apiKey"] = key
+    provider.setdefault("npm", "@ai-sdk/openai-compatible")
+    provider.setdefault("name", "FreeLLMAPI")
+    provider.setdefault("models", {
+        "gemini-3.5-flash-lite": {"name": "Gemini 3.5 Flash Lite", "limit": {"context": 128000, "output": 8192}},
+        "auto": {"name": "FreeLLMAPI Auto", "limit": {"context": 128000, "output": 8192}},
+    })
+    return provider
+
+
+def ensure_orion_config() -> Path:
+    """Лёгкий конфиг OpenCode только для «Ориона»: без MCP и без проектных AGENTS/HANDOFF."""
+    path = _orion_config_path()
+    cfg = {
+        "$schema": "https://opencode.ai/config.json",
+        "provider": {"freellmapi": _provider_config()},
+        "model": DEFAULT_MODEL,
+        "agent": {
+            name: {
+                "description": "Орион — бортовой ИИ-помощник (только текстовый ответ)",
+                "mode": "primary",
+                "model": DEFAULT_MODEL,
+                "prompt": ORION_AGENT_PROMPT,
+                "tools": {tool: False for tool in ORION_TOOL_NAMES},
+            }
+            for name in ORION_AGENT_NAMES
+        },
+    }
+    raw = json.dumps(cfg, ensure_ascii=False, indent=2)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if not path.is_file() or path.read_text(encoding="utf-8") != raw:
+            path.write_text(raw, encoding="utf-8")
+    except OSError:
+        pass
+    return path
+
+
 def cli_env() -> dict[str, str]:
-    """Окружение для OpenCode CLI: глушим локальный say.py (двойная озвучка с вебом)."""
-    env = dict(os.environ)
+    """Окружение OpenCode CLI: без переменных родительского агента, со своим лёгким конфигом."""
+    env = {
+        k: v for k, v in os.environ.items()
+        if k.upper() != "OPENCODE" and not k.upper().startswith("OPENCODE_")
+    }
+    env["OPENCODE_CONFIG"] = str(ensure_orion_config())
+    env["OPENCODE_DISABLE_AUTOUPDATE"] = "1"
     env["ORION_SILENT_SAY"] = "1"
+    # Изолируем глобальные AGENTS.md/навыки: иначе «Орион» цитирует команды say.py.
+    home = _orion_home()
+    env["HOME"] = str(home)
+    env["XDG_CONFIG_HOME"] = str(home / ".config")
     return env
+
+
+def clean_reply(text: str) -> str:
+    """Убираем случайные shell-вставки с озвучкой (say.py), если модель их всё же вывела."""
+    def _drop_voice_block(match: re.Match[str]) -> str:
+        block = match.group(0)
+        low = block.lower()
+        return "" if ("say.py" in low or "voice\\say" in low or "voice/say" in low) else block
+
+    text = re.sub(r"```[^\n]*\n.*?```", _drop_voice_block, text or "", flags=re.S)
+    lines = [
+        ln for ln in text.splitlines()
+        if not (ln.strip().lower().startswith(("python ", "py ", "& ")) and "say.py" in ln.lower())
+    ]
+    return "\n".join(lines).strip()
+
+
+_run_lock = threading.Lock()
 
 
 def run_opencode(prompt: str, model: str, agent: str, timeout: float) -> dict:
@@ -270,7 +370,8 @@ def run_opencode(prompt: str, model: str, agent: str, timeout: float) -> dict:
     if not exe:
         return {"error": "no_cli", "reply": ""}
     model = (model or DEFAULT_MODEL).strip()
-    cmd = [exe, "run", "--format", "json", "--dir", str(PROJECT_DIR)]
+    home = _orion_home()
+    cmd = [exe, "run", "--format", "json", "--dir", str(home)]
     if agent:
         cmd += ["--agent", agent]
     if model:
@@ -281,7 +382,7 @@ def run_opencode(prompt: str, model: str, agent: str, timeout: float) -> dict:
             cmd,
             capture_output=True,
             timeout=max(30.0, timeout),
-            cwd=str(PROJECT_DIR),
+            cwd=str(home),
             env=cli_env(),
             creationflags=_NO_WINDOW,
         )
@@ -291,11 +392,14 @@ def run_opencode(prompt: str, model: str, agent: str, timeout: float) -> dict:
         return {"error": "spawn", "detail": str(exc), "reply": ""}
     out = proc.stdout.decode("utf-8", "replace")
     err = proc.stderr.decode("utf-8", "replace")
-    reply = parse_reply(out)
+    reply = clean_reply(parse_reply(out))
+    tail = (err or out).strip().splitlines()
     if not reply and proc.returncode:
-        tail = (err or out).strip().splitlines()
         return {"error": "opencode_fail", "detail": (tail[-1] if tail else f"code_{proc.returncode}")[:300], "reply": ""}
-    return {"reply": reply, "error": "" if reply else "empty"}
+    if not reply:
+        detail = next((ln for ln in reversed(tail) if "error" in ln.lower() or "fail" in ln.lower()), tail[-1] if tail else "")
+        return {"reply": "", "error": "empty", "detail": detail[:300]}
+    return {"reply": reply, "error": ""}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -351,12 +455,15 @@ class Handler(BaseHTTPRequestHandler):
             self._send(400, {"error": "empty"})
             return
         timeout = float(body.get("timeout") or TIMEOUT)
-        result = run_opencode(
-            prompt,
-            str(body.get("model") or DEFAULT_MODEL),
-            str(body.get("agent") or "orion-commander"),
-            timeout,
-        )
+        model = str(body.get("model") or DEFAULT_MODEL)
+        profile = str(body.get("agent") or "orion-commander")
+        with _run_lock:
+            result = run_opencode(prompt, model, profile, timeout)
+            if result.get("error") in ("empty", "opencode_fail"):
+                sys.stderr.write(f"[opencode-bridge] retry after {result.get('error')}: {result.get('detail', '')}\n")
+                result = run_opencode(prompt, model, profile, timeout)
+        if result.get("error"):
+            sys.stderr.write(f"[opencode-bridge] run failed: {result.get('error')} {result.get('detail', '')}\n")
         self._send(200 if not result.get("error") else 502, result)
 
 

@@ -12,7 +12,12 @@ import pytest
 def _find_desktop() -> Path | None:
     here = Path(__file__).resolve()
     web_root = here.parents[2]
-    candidates = [Path(os.environ.get("STAMINA_REPO_ROOT", "")), web_root.parent, web_root]
+    candidates = [
+        Path(os.environ.get("STAMINA_REPO_ROOT", "")),
+        web_root.parent,
+        web_root.parent / "Star_Typing",
+        web_root,
+    ]
     for candidate in candidates:
         if candidate and (candidate / "stamina" / "languages" / "plugins" / "de").is_dir():
             return candidate

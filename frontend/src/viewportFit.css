@@ -114,6 +114,16 @@ body {
   will-change: transform;
 }
 
+/* «Отдых» заполняет рабочую область; игры управляют размером своего поля. */
+.stage > .lounge {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  transform: none !important;
+}
+
 /* Иностранные языки: грамматика крутится колесом, панель не сжимается scale. */
 .stage > .languages {
   overflow-x: hidden !important;
@@ -1293,6 +1303,12 @@ body.en-sc-focus .languages {
   flex: 0 0 auto !important;
   min-height: auto !important;
   overflow: visible !important;
+}
+.lounge.lounge-lobby .lounge-grid-scroll {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
 }
 .stage .lounge.lounge-lobby .lounge-card.inst-panel {
   height: auto !important;

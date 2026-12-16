@@ -64,8 +64,8 @@ sqlite3 /tmp/content.sqlite "SELECT COUNT(*) FROM vocab_words;"   # 20479
 Прямого импорта SQLite-SQL в Postgres нет — типы не совпадают. Два пути:
 
 1. **Через ORM (рекомендуется):** указать `DATABASE_URL=postgresql+psycopg://…`,
-   выполнить `python -m app.seed_content` (сид из JSON) — контент ляжет через
-   модели, с правильными типами и индексами.
+   выполнить нужный сид, например `python -m app.seed_content --trainer vim`, — контент ляжет
+   через модели, с правильными типами и индексами.
 2. **Разовая конвертация:** `pgloader content.sqlite postgresql://…` — переносит
    схему и данные. Годится для проверки, не для постоянной работы.
 
