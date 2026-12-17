@@ -10905,3 +10905,13 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
 .en-phrasal-rep-badge { font-family: var(--st-mono, monospace); font-size: 0.78rem; font-weight: 700; padding: 0.1rem 0.35rem; border: 1px solid var(--st-line); color: var(--st-muted); border-radius: 3px; }
 .en-phrasal-rep-badge.is-progress { border-color: var(--st-amber); color: var(--st-amber); }
 .en-phrasal-rep-badge.is-done { border-color: var(--st-green, #4ade80); color: var(--st-green, #4ade80); background: color-mix(in srgb, var(--st-green, #4ade80) 14%, transparent); }
+
+/* Общая нижняя панель микрофона «Фразовых глаголов» (как SpeechCheck на десктопе) */
+.en-phrasal-main { display: flex; flex-direction: column; min-height: 0; }
+.en-phrasal-bottom-mic { flex: 0 0 auto; margin-top: 0.4rem; padding: 0.45rem 0.6rem; border: 1px solid var(--st-line); background: color-mix(in srgb, var(--st-panel) 85%, #0a1520); }
+.en-phrasal-bottom-info { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.3rem; }
+.en-phrasal-bottom-phrase { color: var(--st-cyan); font-weight: 700; }
+.en-phrasal-bottom-target { font-size: 0.88rem; }
+.en-phrasal-card.is-active { border-color: var(--st-cyan); cursor: pointer; }
+.en-phrasal-card.is-active.is-known { border-color: var(--st-green, #4ade80); box-shadow: inset 0 0 0 1px var(--st-cyan); }
+.en-phrasal-card { cursor: pointer; }

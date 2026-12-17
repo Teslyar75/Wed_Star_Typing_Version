@@ -113,14 +113,28 @@ describe("PhrasalVerbsPage", () => {
     expect(en0.className).toContain("is-hidden");
   });
 
-  it("mic checks example.en (never RU) and mounts MicTransmit", async () => {
+  it("shared bottom mic panel is always visible, targets example.en of the active card; card / 🎤 click selects", async () => {
     expect(micTargetText(DATA[0].entries[0])).toBe("Never give up!");
     await act(async () => { root.render(<PhrasalVerbsPage />); await settle(); });
-    const micBtn = host.querySelector('[data-phrasal-mic="give-up"]') as HTMLButtonElement;
-    await act(async () => { micBtn.click(); await settle(); });
-    const scanner = host.querySelector('[data-phrasal-scanner="give-up"]') as HTMLElement;
-    expect(scanner).not.toBeNull();
-    expect(scanner.getAttribute("data-phrasal-expected")).toBe("Never give up!");
+    const panel = host.querySelector("[data-phrasal-bottom-mic]") as HTMLElement;
+    expect(panel).not.toBeNull();
+    expect(panel.getAttribute("data-phrasal-active")).toBe("give-up");
+    expect(panel.getAttribute("data-phrasal-expected")).toBe("Never give up!");
+    expect(host.querySelectorAll("[data-phrasal-scanner]").length).toBe(0);
+    expect((host.querySelector('[data-phrasal-entry="give-up"]') as HTMLElement).className).toContain("is-active");
+
+    await act(async () => { (host.querySelector('[data-phrasal-mic="give-off"]') as HTMLButtonElement).click(); await settle(); });
+    expect(panel.getAttribute("data-phrasal-active")).toBe("give-off");
+    expect(panel.getAttribute("data-phrasal-expected")).toBe("This fire is giving off a lot of smoke!");
+    expect(host.querySelectorAll("[data-phrasal-scanner]").length).toBe(0);
+    expect((host.querySelector('[data-phrasal-entry="give-up"]') as HTMLElement).className).not.toContain("is-active");
+
+    await act(async () => { (host.querySelector('[data-phrasal-entry="give-up"]') as HTMLElement).click(); await settle(); });
+    expect(panel.getAttribute("data-phrasal-active")).toBe("give-up");
+
+    await act(async () => { (host.querySelector('[data-phrasal-verb="look"]') as HTMLButtonElement).click(); await settle(); });
+    expect(panel.getAttribute("data-phrasal-active")).toBe("look-up");
+    expect(panel.getAttribute("data-phrasal-expected")).toBe("I look up new words in an online dictionary.");
   });
 
   it("checkbox «Знаю» marks card with green border, keeps card in list, updates menu counter, persists via API", async () => {
