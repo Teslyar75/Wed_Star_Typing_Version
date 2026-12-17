@@ -23,6 +23,49 @@ export type PhrasalVerb = { verb: string; ru: string; entries: PhrasalEntry[] };
 
 const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
 const KNOWN_STORAGE_KEY = "st_phrasal_known_v1";
+const REPS_STORAGE_KEY = "st_phrasal_reps_v1";
+const REP_TARGET_STORAGE_KEY = "st_phrasal_rep_target_v1";
+export const REP_TARGETS = [5, 10, 15, 20] as const;
+export const REP_THRESHOLD = 80;
+
+export function shouldCountRep(score: number): boolean {
+  return score > REP_THRESHOLD;
+}
+
+function readLocalReps(): Record<string, number> {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return {};
+    const raw = window.localStorage.getItem(REPS_STORAGE_KEY);
+    const obj = raw ? JSON.parse(raw) : {};
+    return obj && typeof obj === "object" ? obj : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalReps(reps: Record<string, number>): void {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return;
+    window.localStorage.setItem(REPS_STORAGE_KEY, JSON.stringify(reps));
+  } catch {}
+}
+
+function readLocalRepTarget(): number {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return 5;
+    const n = Number(window.localStorage.getItem(REP_TARGET_STORAGE_KEY));
+    return (REP_TARGETS as readonly number[]).includes(n) ? n : 5;
+  } catch {
+    return 5;
+  }
+}
+
+function writeLocalRepTarget(target: number): void {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return;
+    window.localStorage.setItem(REP_TARGET_STORAGE_KEY, String(target));
+  } catch {}
+}
 
 function readLocalKnown(): string[] {
   try {
@@ -88,12 +131,14 @@ export default function PhrasalVerbsPage() {
   const [activeMicId, setActiveMicId] = useState<string | null>(null);
   const [scores, setScores] = useState<Record<string, number>>({});
   const [knownIds, setKnownIds] = useState<Set<string>>(() => new Set(readLocalKnown()));
+  const [reps, setReps] = useState<Record<string, number>>(() => readLocalReps());
+  const [repTarget, setRepTarget] = useState<number>(() => readLocalRepTarget());
 
   useEffect(() => {
     let alive = true;
     fetch("/api/english/phrasal-verbs", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((d: { verbs?: PhrasalVerb[]; known_ids?: string[] }) => {
+      .then((d: { verbs?: PhrasalVerb[]; known_ids?: string[]; reps?: Record<string, number>; rep_target?: number }) => {
         if (!alive) return;
         const list = Array.isArray(d.verbs) ? d.verbs : [];
         setVerbs(list);
@@ -102,6 +147,18 @@ export default function PhrasalVerbsPage() {
           const merged = new Set([...readLocalKnown(), ...d.known_ids]);
           setKnownIds(merged);
           writeLocalKnown(merged);
+        }
+        if (d.reps && typeof d.reps === "object") {
+          const mergedReps: Record<string, number> = { ...readLocalReps() };
+          for (const [k, v] of Object.entries(d.reps)) {
+            mergedReps[k] = Math.max(mergedReps[k] ?? 0, Number(v) || 0);
+          }
+          setReps(mergedReps);
+          writeLocalReps(mergedReps);
+        }
+        if (typeof d.rep_target === "number" && (REP_TARGETS as readonly number[]).includes(d.rep_target)) {
+          setRepTarget(d.rep_target);
+          writeLocalRepTarget(d.rep_target);
         }
         setState("ok");
       })
@@ -149,6 +206,32 @@ export default function PhrasalVerbsPage() {
     }).catch(() => undefined);
   };
 
+  const changeRepTarget = (nextTarget: number) => {
+    setRepTarget(nextTarget);
+    writeLocalRepTarget(nextTarget);
+    void fetch("/api/english/phrasal-verbs/rep-target", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ target: nextTarget }),
+    }).catch(() => undefined);
+  };
+
+  const recordRepAttempt = (entryId: string, score: number) => {
+    if (!shouldCountRep(score)) return;
+    setReps((prev) => {
+      const next = { ...prev, [entryId]: (prev[entryId] ?? 0) + 1 };
+      writeLocalReps(next);
+      return next;
+    });
+    void fetch("/api/english/phrasal-verbs/reps", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ entry_id: entryId, score }),
+    }).catch(() => undefined);
+  };
+
   const hideLabel = t("en_phrasal_hide_ru");
   const hideRuText = hideLabel && hideLabel !== "en_phrasal_hide_ru" ? hideLabel : "Скрыть перевод";
   const knownLabel = t("en_phrasal_known");
@@ -187,6 +270,21 @@ export default function PhrasalVerbsPage() {
           />
           <span>{hideRuText}</span>
         </label>
+        <div className="en-phrasal-rep-targets" role="group" aria-label="Повторы">
+          <span className="muted en-phrasal-rep-label">Повторы:</span>
+          {REP_TARGETS.map((n) => (
+            <button
+              key={n}
+              type="button"
+              className={"hud-btn" + (repTarget === n ? " amber" : "")}
+              data-phrasal-rep-target={n}
+              aria-pressed={repTarget === n}
+              onClick={() => changeRepTarget(n)}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
         <div className="en-phrasal-levels">
           {[null, ...LEVELS].map((code) => (
             <button
@@ -253,6 +351,8 @@ export default function PhrasalVerbsPage() {
                 const isMicOpen = activeMicId === e.id;
                 const isKnown = knownIds.has(e.id);
                 const best = scores[e.id];
+                const repCount = reps[e.id] ?? 0;
+                const repDone = repCount >= repTarget;
                 const basePhrase = e.phrase.split(" / ")[0];
                 const targetText = micTargetText(e);
                 const releaseHint = () => setHoldingId((curId) => (curId === e.id ? null : curId));
@@ -274,6 +374,13 @@ export default function PhrasalVerbsPage() {
                         </span>
                       )}
                       <div className="en-phrasal-card-actions">
+                        <span
+                          className={"en-phrasal-rep-badge" + (repDone ? " is-done" : repCount > 0 ? " is-progress" : "")}
+                          data-phrasal-rep={e.id}
+                          title="Качественные повторения (>80%)"
+                        >
+                          {repDone ? "✓ " : ""}{repCount}/{repTarget}
+                        </span>
                         <label className={"en-phrasal-known-cb" + (isKnown ? " is-known" : "")}>
                           <input
                             type="checkbox"
@@ -344,12 +451,13 @@ export default function PhrasalVerbsPage() {
                           expected={targetText}
                           targetWord={basePhrase}
                           mode="sentence"
-                          onResult={(score) =>
+                          onResult={(score) => {
                             setScores((prev) => ({
                               ...prev,
                               [e.id]: Math.max(prev[e.id] ?? 0, score),
-                            }))
-                          }
+                            }));
+                            recordRepAttempt(e.id, score);
+                          }}
                         />
                       </div>
                     )}

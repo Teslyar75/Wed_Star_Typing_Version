@@ -10899,3 +10899,9 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
 .en-phrasal-verb-progress { color: var(--st-green, #4ade80); font-weight: 700; font-size: 0.82rem; }
 .en-verbs-item.is-done { border-left: 2px solid var(--st-green, #4ade80); }
 .en-verbs-item.is-partial { border-left: 2px solid var(--st-amber); }
+
+.en-phrasal-rep-targets { display: inline-flex; align-items: center; gap: 2px; margin-left: 0.4rem; }
+.en-phrasal-rep-label { font-size: 0.8rem; margin-right: 0.2rem; }
+.en-phrasal-rep-badge { font-family: var(--st-mono, monospace); font-size: 0.78rem; font-weight: 700; padding: 0.1rem 0.35rem; border: 1px solid var(--st-line); color: var(--st-muted); border-radius: 3px; }
+.en-phrasal-rep-badge.is-progress { border-color: var(--st-amber); color: var(--st-amber); }
+.en-phrasal-rep-badge.is-done { border-color: var(--st-green, #4ade80); color: var(--st-green, #4ade80); background: color-mix(in srgb, var(--st-green, #4ade80) 14%, transparent); }

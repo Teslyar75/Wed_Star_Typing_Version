@@ -3193,6 +3193,61 @@ def _get_phrasal_known_ids(db: Session, pilot_id: int) -> list[str]:
     return sorted(r.entry_id for r in rows)
 
 
+
+PHRASAL_REP_TARGETS = (5, 10, 15, 20)
+PHRASAL_REP_THRESHOLD = 80
+
+
+class PhrasalRep(Base):
+    __tablename__ = "phrasal_reps"
+    __table_args__ = (
+        UniqueConstraint("pilot_id", "entry_id", name="uq_phrasal_rep_pilot_entry"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    pilot_id: Mapped[int] = mapped_column(Integer, index=True)
+    entry_id: Mapped[str] = mapped_column(String(128), index=True)
+    count: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class PhrasalRepTarget(Base):
+    __tablename__ = "phrasal_rep_target"
+
+    pilot_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    target: Mapped[int] = mapped_column(Integer, default=5)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class PhrasalRepIn(BaseModel):
+    entry_id: str = Field(min_length=1, max_length=128)
+    score: int = Field(ge=0, le=100)
+
+
+class PhrasalRepTargetIn(BaseModel):
+    target: int
+
+
+def _ensure_phrasal_rep_tables(db: Session) -> None:
+    bind = db.get_bind()
+    PhrasalRep.__table__.create(bind=bind, checkfirst=True)
+    PhrasalRepTarget.__table__.create(bind=bind, checkfirst=True)
+
+
+def _get_phrasal_reps(db: Session, pilot_id: int) -> dict[str, int]:
+    _ensure_phrasal_rep_tables(db)
+    rows = db.query(PhrasalRep).filter_by(pilot_id=pilot_id).all()
+    return {r.entry_id: int(r.count or 0) for r in rows}
+
+
+def _get_phrasal_rep_target(db: Session, pilot_id: int) -> int:
+    _ensure_phrasal_rep_tables(db)
+    row = db.query(PhrasalRepTarget).filter_by(pilot_id=pilot_id).first()
+    if row and int(row.target) in PHRASAL_REP_TARGETS:
+        return int(row.target)
+    return 5
+
+
 @router.get("/phrasal-verbs")
 def phrasal_verbs_list(
     verb: str | None = None,
@@ -3206,7 +3261,13 @@ def phrasal_verbs_list(
     if verb:
         rows = [v for v in rows if v.get("verb") == verb.strip().lower()]
     pid = pilot.id if pilot else 0
-    return {"version": 1, "verbs": rows, "known_ids": _get_phrasal_known_ids(db, pid)}
+    return {
+        "version": 1,
+        "verbs": rows,
+        "known_ids": _get_phrasal_known_ids(db, pid),
+        "reps": _get_phrasal_reps(db, pid),
+        "rep_target": _get_phrasal_rep_target(db, pid),
+    }
 
 
 @router.get("/phrasal-verbs/search")
@@ -3269,6 +3330,58 @@ def phrasal_verbs_known_toggle(
         db.delete(existing)
         db.commit()
     return {"entry_id": eid, "known": body.known, "known_ids": _get_phrasal_known_ids(db, pid)}
+
+
+@router.post("/phrasal-verbs/reps")
+def phrasal_verbs_reps_record(
+    body: PhrasalRepIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Засчитать качественное повторение фразового глагола строго при score > 80."""
+    pid = pilot.id if pilot else 0
+    _ensure_phrasal_rep_tables(db)
+    eid = body.entry_id.strip()
+    row = db.query(PhrasalRep).filter_by(pilot_id=pid, entry_id=eid).first()
+    incremented = int(body.score) > PHRASAL_REP_THRESHOLD
+    if incremented:
+        if row is None:
+            row = PhrasalRep(pilot_id=pid, entry_id=eid, count=1)
+            db.add(row)
+        else:
+            row.count = int(row.count or 0) + 1
+            row.updated_at = datetime.utcnow()
+        db.commit()
+    count = int(row.count or 0) if row is not None else 0
+    target = _get_phrasal_rep_target(db, pid)
+    return {
+        "entry_id": eid,
+        "count": count,
+        "incremented": incremented,
+        "target": target,
+        "completed": count >= target,
+    }
+
+
+@router.post("/phrasal-verbs/rep-target")
+def phrasal_verbs_rep_target_set(
+    body: PhrasalRepTargetIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Сохранить целевое число качественных повторений (5 / 10 / 15 / 20)."""
+    if int(body.target) not in PHRASAL_REP_TARGETS:
+        raise HTTPException(status_code=422, detail="target must be one of 5, 10, 15, 20")
+    pid = pilot.id if pilot else 0
+    _ensure_phrasal_rep_tables(db)
+    row = db.query(PhrasalRepTarget).filter_by(pilot_id=pid).first()
+    if row is None:
+        db.add(PhrasalRepTarget(pilot_id=pid, target=int(body.target)))
+    else:
+        row.target = int(body.target)
+        row.updated_at = datetime.utcnow()
+    db.commit()
+    return {"target": int(body.target)}
 
 
 @router.get("/phrasal-verbs/{verb}")

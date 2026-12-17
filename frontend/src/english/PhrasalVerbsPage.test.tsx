@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createRoot, type Root } from "react-dom/client";
 import { act } from "react";
 import "../i18n/setup";
-import PhrasalVerbsPage, { micTargetText, visibleEntries, type PhrasalVerb } from "./PhrasalVerbsPage";
+import PhrasalVerbsPage, { micTargetText, shouldCountRep, visibleEntries, type PhrasalVerb } from "./PhrasalVerbsPage";
 
 const DATA: PhrasalVerb[] = [
   { verb: "give", ru: "давать", entries: [
@@ -40,8 +40,11 @@ describe("PhrasalVerbsPage", () => {
       if (url.includes("/api/english/phrasal-verbs/known")) {
         return new Response(JSON.stringify({ ok: true, known_ids: ["give-up"] }), { status: 200 });
       }
+      if (url.includes("/api/english/phrasal-verbs/rep-target")) {
+        return new Response(JSON.stringify({ target: 10 }), { status: 200 });
+      }
       if (url.includes("/api/english/phrasal-verbs")) {
-        return new Response(JSON.stringify({ version: 1, verbs: DATA, known_ids: [] }), { status: 200 });
+        return new Response(JSON.stringify({ version: 1, verbs: DATA, known_ids: [], reps: { "give-off": 5 }, rep_target: 5 }), { status: 200 });
       }
       return new Response(JSON.stringify({ ok: false }), { status: 200 });
     }) as typeof fetch;
@@ -133,5 +136,25 @@ describe("PhrasalVerbsPage", () => {
     expect(host.querySelectorAll("[data-phrasal-entry]").length).toBe(2);
     expect(host.querySelector('[data-phrasal-verb-progress="give"]')?.textContent).toBe("1/2");
     expect(globalThis.fetch).toHaveBeenCalledWith("/api/english/phrasal-verbs/known", expect.objectContaining({ method: "POST" }));
+  });
+
+  it("quality reps: threshold >80%, target selector 5/10/15/20, completed badge when count >= target", async () => {
+    expect(shouldCountRep(80)).toBe(false);
+    expect(shouldCountRep(81)).toBe(true);
+
+    await act(async () => { root.render(<PhrasalVerbsPage />); await settle(); });
+    const badge0 = host.querySelector('[data-phrasal-rep="give-up"]') as HTMLElement;
+    const badge1 = host.querySelector('[data-phrasal-rep="give-off"]') as HTMLElement;
+    expect(badge0.textContent).toBe("0/5");
+    expect(badge0.className).not.toContain("is-done");
+    expect(badge1.textContent).toBe("✓ 5/5");
+    expect(badge1.className).toContain("is-done");
+
+    const btn10 = host.querySelector('[data-phrasal-rep-target="10"]') as HTMLButtonElement;
+    await act(async () => { btn10.click(); await settle(); });
+    expect(badge0.textContent).toBe("0/10");
+    expect(badge1.textContent).toBe("5/10");
+    expect(badge1.className).not.toContain("is-done");
+    expect(globalThis.fetch).toHaveBeenCalledWith("/api/english/phrasal-verbs/rep-target", expect.objectContaining({ method: "POST" }));
   });
 });
