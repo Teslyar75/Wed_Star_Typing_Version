@@ -182,6 +182,11 @@ export default function PhrasalVerbsPage() {
 
   const items = useMemo(() => visibleEntries(verbs, verb, query, level), [verbs, verb, query, level]);
   const cur = verbs.find((v) => v.verb === verb);
+  /* Общая нижняя панель микрофона (как на десктопе): работает с активной карточкой.
+     По умолчанию активна первая видимая; если выбранная скрыта фильтром — снова первая. */
+  const activeEntry = items.find((e) => e.id === activeMicId) ?? items[0] ?? null;
+  const activeId = activeEntry?.id ?? null;
+  const selectEntry = (id: string) => setActiveMicId(id);
 
   const selectVerb = (v: string) => {
     setVerb(v);
@@ -348,19 +353,21 @@ export default function PhrasalVerbsPage() {
               {items.map((e) => {
                 const isHolding = holdingId === e.id;
                 const revealed = !hideRu || isHolding;
-                const isMicOpen = activeMicId === e.id;
+                const isActive = activeId === e.id;
                 const isKnown = knownIds.has(e.id);
                 const best = scores[e.id];
                 const repCount = reps[e.id] ?? 0;
                 const repDone = repCount >= repTarget;
                 const basePhrase = e.phrase.split(" / ")[0];
-                const targetText = micTargetText(e);
+                
                 const releaseHint = () => setHoldingId((curId) => (curId === e.id ? null : curId));
                 return (
                   <article
                     key={e.id}
-                    className={"en-phrasal-card" + (isMicOpen ? " is-active" : "") + (isKnown ? " is-known" : "")}
+                    className={"en-phrasal-card" + (isActive ? " is-active" : "") + (isKnown ? " is-known" : "")}
                     data-phrasal-entry={e.id}
+                    data-phrasal-active={isActive ? "1" : undefined}
+                    onClick={() => selectEntry(e.id)}
                   >
                     <div className="en-phrasal-card-head">
                       <Phrase e={e} />
@@ -392,11 +399,11 @@ export default function PhrasalVerbsPage() {
                         </label>
                         <button
                           type="button"
-                          className={"hud-btn en-sm-chip" + (isMicOpen ? " on" : "")}
+                          className={"hud-btn en-sm-chip" + (isActive ? " on" : "")}
                           data-phrasal-mic={e.id}
-                          aria-pressed={isMicOpen}
-                          title="Проверить произношение"
-                          onClick={() => setActiveMicId((curId) => (curId === e.id ? null : e.id))}
+                          aria-pressed={isActive}
+                          title="Проверить произношение (нижняя панель)"
+                          onClick={(ev) => { ev.stopPropagation(); selectEntry(e.id); }}
                         >
                           🎤
                         </button>
@@ -445,25 +452,57 @@ export default function PhrasalVerbsPage() {
                       </div>
                     ))}
 
-                    {isMicOpen && (
-                      <div className="en-phrasal-scanner" data-phrasal-scanner={e.id} data-phrasal-expected={targetText}>
-                        <MicTransmit
-                          expected={targetText}
-                          targetWord={basePhrase}
-                          mode="sentence"
-                          onResult={(score) => {
-                            setScores((prev) => ({
-                              ...prev,
-                              [e.id]: Math.max(prev[e.id] ?? 0, score),
-                            }));
-                            recordRepAttempt(e.id, score);
-                          }}
-                        />
-                      </div>
-                    )}
                   </article>
                 );
               })}
+            </div>
+            {/* Единый блок проверки произношения внизу правой панели — как на десктопе (SpeechCheck) */}
+            <div
+              className="en-phrasal-bottom-mic"
+              data-phrasal-bottom-mic
+              data-phrasal-active={activeId ?? ""}
+              data-phrasal-expected={activeEntry ? micTargetText(activeEntry) : ""}
+            >
+              <div className="en-phrasal-bottom-info">
+                <span className="en-phrasal-bottom-mic-icon" aria-hidden>🎤</span>
+                {activeEntry ? (
+                  <>
+                    <span className="en-phrasal-bottom-phrase" data-phrasal-bottom-phrase>{activeEntry.phrase}</span>
+                    <span className="muted en-phrasal-bottom-target" data-phrasal-bottom-target>
+                      Произнесите: {micTargetText(activeEntry)}
+                    </span>
+                    {scores[activeEntry.id] != null && (
+                      <span
+                        className={"en-phrasal-score" + (scores[activeEntry.id] >= 80 ? " ok" : scores[activeEntry.id] >= 60 ? " mid" : " low")}
+                        data-phrasal-bottom-score
+                      >
+                        {scores[activeEntry.id]}%
+                      </span>
+                    )}
+                    <span
+                      className={"en-phrasal-rep-badge" + ((reps[activeEntry.id] ?? 0) >= repTarget ? " is-done" : "")}
+                      data-phrasal-bottom-rep
+                    >
+                      {(reps[activeEntry.id] ?? 0) >= repTarget ? "✓ " : ""}{reps[activeEntry.id] ?? 0}/{repTarget}
+                    </span>
+                  </>
+                ) : (
+                  <span className="muted">Выберите карточку и проверьте произношение.</span>
+                )}
+              </div>
+              {activeEntry && (
+                <MicTransmit
+                  key={activeEntry.id}
+                  expected={micTargetText(activeEntry)}
+                  targetWord={activeEntry.phrase.split(" / ")[0]}
+                  mode="sentence"
+                  onResult={(score) => {
+                    const id = activeEntry.id;
+                    setScores((prev) => ({ ...prev, [id]: Math.max(prev[id] ?? 0, score) }));
+                    recordRepAttempt(id, score);
+                  }}
+                />
+              )}
             </div>
           </section>
         </div>
