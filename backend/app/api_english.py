@@ -3127,12 +3127,15 @@ def verbs_list(
     rows = course.unworked_first(
         rows, lambda v: course.verb_key(str(v.get("lemma") or "")), worked
     )
+    marks_map = _get_verb_marks_map(db, pid)
     items = []
     for verb in rows:
         row = packs.summarize_verb(verb)
+        lm = str(row.get("lemma") or "").strip().lower()
         row["worked"] = course.verb_key(str(row.get("lemma") or "")) in worked
+        row["mark"] = marks_map.get(lm, "")
         items.append(row)
-    return {"total": len(packs.all_verbs()), "items": items}
+    return {"total": len(packs.all_verbs()), "items": items, "marks": marks_map}
 
 
 class VerbScore(Base):
@@ -3163,6 +3166,78 @@ def verbs_scores(
     pid = pilot.id if pilot else 0
     rows = db.query(VerbScore).filter_by(pilot_id=pid).all()
     return {"scores": {r.score_key: int(r.best_score or 0) for r in rows}}
+
+
+VERB_MARKS_ALLOWED = ("", "known", "unknown")
+
+
+class VerbMark(Base):
+    __tablename__ = "verb_marks"
+    __table_args__ = (
+        UniqueConstraint("pilot_id", "lemma", name="uq_verb_mark_pilot_lemma"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    pilot_id: Mapped[int] = mapped_column(Integer, index=True)
+    lemma: Mapped[str] = mapped_column(String(64), index=True)
+    mark: Mapped[str] = mapped_column(String(16), default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class VerbMarkIn(BaseModel):
+    lemma: str = Field(min_length=1, max_length=64)
+    mark: str = Field(default="")
+
+
+def _ensure_verb_marks_table(db: Session) -> None:
+    VerbMark.__table__.create(bind=db.get_bind(), checkfirst=True)
+
+
+def _get_verb_marks_map(db: Session, pilot_id: int) -> dict[str, str]:
+    _ensure_verb_marks_table(db)
+    rows = db.query(VerbMark).filter_by(pilot_id=pilot_id).all()
+    return {r.lemma: r.mark for r in rows if r.mark in ("known", "unknown")}
+
+
+@router.get("/verbs/marks")
+def verbs_marks_list(
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Отметки сортировки глаголов («known» / «unknown»)."""
+    pid = pilot.id if pilot else 0
+    return {"marks": _get_verb_marks_map(db, pid)}
+
+
+@router.post("/verbs/mark")
+def verbs_mark_set(
+    body: VerbMarkIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Пометить глагол как «known» (свайп вправо), «unknown» (свайп влево) или снять отметку («»)."""
+    mark = (body.mark or "").strip().lower()
+    if mark not in VERB_MARKS_ALLOWED:
+        raise HTTPException(status_code=422, detail="mark must be '', 'known', or 'unknown'")
+    lemma = body.lemma.strip().lower()
+    if not lemma:
+        raise HTTPException(status_code=422, detail="lemma required")
+    pid = pilot.id if pilot else 0
+    _ensure_verb_marks_table(db)
+    existing = db.query(VerbMark).filter_by(pilot_id=pid, lemma=lemma).first()
+    if not mark:
+        if existing is not None:
+            db.delete(existing)
+            db.commit()
+    else:
+        if existing is None:
+            db.add(VerbMark(pilot_id=pid, lemma=lemma, mark=mark, updated_at=datetime.utcnow()))
+        else:
+            existing.mark = mark
+            existing.updated_at = datetime.utcnow()
+        db.commit()
+    return {"lemma": lemma, "mark": mark, "marks": _get_verb_marks_map(db, pid)}
+
 
 
 @router.post("/verbs/score")
