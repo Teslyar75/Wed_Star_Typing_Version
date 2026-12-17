@@ -68,7 +68,7 @@ export default function VerbsPage({ onDuck, ttsRate = 1 }: Props) {
 
   const loadList = useCallback(
     async (query: string) => {
-      const r = await fetch("/api/english/verbs?q=" + encodeURIComponent(query) + "&limit=80", {
+      const r = await fetch("/api/english/verbs?q=" + encodeURIComponent(query) + "&limit=400", {
         credentials: "include",
       });
       if (!r.ok) return;

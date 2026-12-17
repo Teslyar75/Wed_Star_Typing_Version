@@ -308,6 +308,41 @@ def all_verbs() -> list[dict]:
     return out
 
 
+# Список вкладки «ГЛАГОЛЫ · 12 ВРЕМЁН» — как на десктопе (stamina/english/verbs.py):
+# все неправильные глаголы пака с переводом (по частотности), затем правильные из REGULAR_TAB.
+REGULAR_TAB: tuple[str, ...] = (
+    "like", "want", "look", "thank", "need", "talk", "love", "work", "wait", "help",
+    "call", "try", "stop", "live", "ask", "stay", "believe", "listen", "play", "remember",
+    "start", "use", "watch", "open", "hope", "guess", "laugh", "phone", "seem", "worry",
+    "change", "walk", "check", "close", "answer", "wish", "order", "save", "pick", "follow",
+    "dance", "hurry", "promise", "return", "continue", "clean", "explain", "finish", "enjoy",
+    "visit", "study", "search", "smile", "cook", "jump", "decide", "create", "prepare",
+    "discuss", "add", "arrive", "depend", "mention", "appear", "remind", "fill", "enter",
+    "include", "correct", "happen", "miss", "care", "turn", "end", "pull", "push", "drop",
+    "carry", "count", "join", "offer", "share", "support", "consider", "allow", "prefer",
+    "manage", "invite", "introduce", "repeat", "receive", "collect", "solve", "describe",
+    "develop", "improve", "compare", "borrow", "earn", "repair", "chat", "reply",
+    "email", "download", "delete", "update", "edit", "print", "load", "connect", "cancel",
+    "confirm", "replace", "remove", "click", "type", "install",
+)
+
+
+def _tab_ready(v: dict) -> bool:
+    return bool(v.get("ru")) and v.get("status", "ok") == "ok"
+
+
+def tab_verbs() -> list[dict]:
+    pool = [v for v in sorted(_pack("irregular"), key=lambda v: v.get("rank") or 10 ** 6) if _tab_ready(v)]
+    seen = {v.get("lemma") for v in pool}
+    by_lemma = {v.get("lemma"): v for v in _pack("frequent_1000")}
+    for lemma in REGULAR_TAB:
+        v = by_lemma.get(lemma)
+        if v is not None and lemma not in seen and _tab_ready(v):
+            pool.append(v)
+            seen.add(lemma)
+    return pool
+
+
 def find_verb(lemma: str) -> dict | None:
     needle = (lemma or "").strip().lower()
     return next((v for v in all_verbs() if v.get("lemma") == needle), None)
@@ -349,10 +384,10 @@ def verb_tenses(verb: dict) -> list[dict]:
 
 
 def search_verbs(query: str, limit: int = 60) -> list[dict]:
-    pool = all_verbs()
     q = (query or "").strip().lower()
     if not q:
-        return pool[:limit]
+        return tab_verbs()[:limit]
+    pool = all_verbs()
     first, second = [], []
     for v in pool:
         forms = [v.get("lemma") or "", *(str(v.get("v2") or "").split("/")), *(str(v.get("v3") or "").split("/"))]

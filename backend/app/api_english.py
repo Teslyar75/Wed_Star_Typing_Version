@@ -3123,7 +3123,7 @@ def verbs_list(
     """Глаголы: непроработанные первыми, отмеченные уходят в конец списка."""
     pid = pilot.id if pilot else 0
     worked = course.worked_keys(db, pid, "en", "verb")
-    rows = packs.search_verbs(q, max(1, min(int(limit), 200)))
+    rows = packs.search_verbs(q, max(1, min(int(limit), 400)))
     rows = course.unworked_first(
         rows, lambda v: course.verb_key(str(v.get("lemma") or "")), worked
     )
