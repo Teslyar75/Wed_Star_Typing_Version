@@ -44,9 +44,9 @@ from app.pilots import Pilot, hash_pin, rank_for, verify_pin
 SESSION_TTL_DAYS = 90
 NICK_RE = re.compile(r"^[0-9A-Za-z._-][0-9A-Za-z._\- ]{1,31}$")
 
-# Пароль: не короче 8, без пробелов по краям. Сложность не требуем намеренно:
+# Пароль: не короче 4, без пробелов по краям. Сложность не требуем намеренно:
 # длинный пароль надёжнее, чем «заглавная+цифра+символ», которую забывают.
-PASSWORD_MIN = 8
+PASSWORD_MIN = 4
 
 
 class AuthError(Exception):

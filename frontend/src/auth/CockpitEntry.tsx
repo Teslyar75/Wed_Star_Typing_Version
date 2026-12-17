@@ -20,6 +20,12 @@ import { generatePinCode, PIN_MAX, sanitizePinInput, validatePinError } from "./
 import "./entry.css";
 import { experiencedLabel, storeVariantFor, variantFor, type UiVariant } from "../shell/uiVariant";
 
+/** Тестовые значения по умолчанию для входа десктопным профилем (позывной + PIN). */
+const DEFAULT_DESK_CALLSIGN = "George Orwell";
+const DEFAULT_DESK_PIN = "1984";
+/** Пароль аккаунта: минимум 4 знака (было 6), максимум задаёт maxLength поля. */
+const ACC_PASS_MIN = 4;
+
 export type RosterCard = {
   id: number;
   callsign: string;
@@ -246,8 +252,9 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
   const [pvMode, setPvMode] = useState<"new" | "merge">("new");
   const [report, setReport] = useState<{ report: Record<string, any>; pilot: any } | null>(null);
   const [dragOver, setDragOver] = useState(false);
-  const [deskCall, setDeskCall] = useState("");
-  const [deskPin, setDeskPin] = useState("");
+  // Тестовый вход: форма переноса/входа десктопным профилем открывается с «George Orwell» / «1984».
+  const [deskCall, setDeskCall] = useState(DEFAULT_DESK_CALLSIGN);
+  const [deskPin, setDeskPin] = useState(DEFAULT_DESK_PIN);
   const [deskConfirm, setDeskConfirm] = useState(false);
   const [showFiles, setShowFiles] = useState(false);
 
@@ -569,8 +576,8 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
 
   /* ---------- аккаунт (/api/v1/auth) ---------- */
   const startAccount = () => {
-    setAccNick("");
-    setAccPass("");
+    setAccNick(DEFAULT_DESK_CALLSIGN);
+    setAccPass(DEFAULT_DESK_PIN);
     setAccName("");
     setShowAccPass(false);
     setAccCopied(false);
@@ -585,7 +592,7 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
       say(te("acc_bad_nick"), "err");
       return;
     }
-    if (accPass.length < 6) {
+    if (accPass.length < ACC_PASS_MIN) {
       say(te("acc_weak_pass"), "err");
       return;
     }
@@ -627,8 +634,8 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
     setPv(null);
     setReport(null);
     setMsg(null);
-    setDeskCall("");
-    setDeskPin("");
+    setDeskCall(DEFAULT_DESK_CALLSIGN);
+    setDeskPin(DEFAULT_DESK_PIN);
     setDeskConfirm(false);
     setShowFiles(false);
     setView("import");

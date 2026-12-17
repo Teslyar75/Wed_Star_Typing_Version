@@ -205,6 +205,17 @@ export default function BridgeScreen() {
       if (debrief || zen) return;
       const target = e.target as HTMLElement | null;
       const inGhost = target?.classList?.contains("ghost-input");
+      /* На экране входа мостик стоит на паузе под ним: пробел/Enter/Esc в полях входа
+         (позывной «George Orwell») принадлежат полю, а не снимают паузу мостика. */
+      if (
+        target &&
+        !inGhost &&
+        (target.tagName === "TEXTAREA" ||
+          target.isContentEditable ||
+          (target.tagName === "INPUT" && !["button", "submit", "checkbox", "radio"].includes((target as HTMLInputElement).type)))
+      ) {
+        return;
+      }
       /* Esc / Del: toggle паузы; если событие уже на ghost-input — там свой onKey */
       if (e.key === "Escape" || e.key === "Delete") {
         if (inGhost) return;

@@ -167,12 +167,12 @@ const RU: Dict = {
   acc_reg: "Регистрация",
   acc_nick: "Ник (позывной)",
   acc_nick_ph: "например, orion7",
-  acc_pass: "Пароль (от 6 знаков)",
+  acc_pass: "Пароль (от 4 знаков)",
   acc_name: "Имя (необязательно)",
   acc_bad_cred: "Неверный ник или пароль",
   acc_nick_taken: "Этот ник уже занят",
   acc_bad_nick: "Ник — от 2 до 32 символов (буквы, цифры, дефис, подчёркивание)",
-  acc_weak_pass: "Пароль — минимум 6 символов",
+  acc_weak_pass: "Пароль — минимум 4 символа",
   keys_account: "Tab поля · Enter войти/создать · Esc назад · F1 справка",
 };
 
@@ -339,12 +339,12 @@ const UK: Dict = {
   acc_reg: "Реєстрація",
   acc_nick: "Нік (позивний)",
   acc_nick_ph: "наприклад, orion7",
-  acc_pass: "Пароль (від 6 символів)",
+  acc_pass: "Пароль (від 4 символів)",
   acc_name: "Ім'я (необов'язково)",
   acc_bad_cred: "Невірний нік або пароль",
   acc_nick_taken: "Цей нік уже зайнятий",
   acc_bad_nick: "Нік — від 2 до 32 символів (літери, цифри, дефіс, підкреслення)",
-  acc_weak_pass: "Пароль — щонайменше 6 символів",
+  acc_weak_pass: "Пароль — щонайменше 4 символи",
   keys_account: "Tab поля · Enter увійти/створити · Esc назад · F1 довідка",
 };
 
@@ -511,12 +511,12 @@ const EN: Dict = {
   acc_reg: "Register",
   acc_nick: "Nickname",
   acc_nick_ph: "e.g. orion7",
-  acc_pass: "Password (6+ chars)",
+  acc_pass: "Password (4+ chars)",
   acc_name: "Display name (optional)",
   acc_bad_cred: "Invalid nickname or password",
   acc_nick_taken: "This nickname is already taken",
   acc_bad_nick: "Nickname: 2–32 chars (letters, digits, hyphen, underscore)",
-  acc_weak_pass: "Password must be at least 6 characters",
+  acc_weak_pass: "Password must be at least 4 characters",
   keys_account: "Tab fields · Enter submit · Esc back · F1 help",
 };
 
@@ -682,12 +682,12 @@ const DE: Dict = {
   acc_reg: "Registrieren",
   acc_nick: "Nickname",
   acc_nick_ph: "z. B. orion7",
-  acc_pass: "Passwort (ab 6 Zeichen)",
+  acc_pass: "Passwort (ab 4 Zeichen)",
   acc_name: "Anzeigename (optional)",
   acc_bad_cred: "Falscher Nickname oder falsches Passwort",
   acc_nick_taken: "Dieser Nickname ist bereits vergeben",
   acc_bad_nick: "Nickname: 2–32 Zeichen (Buchstaben, Ziffern, Bindestrich, Unterstrich)",
-  acc_weak_pass: "Passwort: mindestens 6 Zeichen",
+  acc_weak_pass: "Passwort: mindestens 4 Zeichen",
   keys_account: "Tab Felder · Enter absenden · Esc zurück · F1 Hilfe",
 };
 

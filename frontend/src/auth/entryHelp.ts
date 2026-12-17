@@ -30,7 +30,7 @@ const RU: Record<EntryView | "keys", Sec[]> = {
     { h: "Что переносится", p: ["Английский: карточки повторения (SM-2), «знаю», свои переводы, отсеки и избранное, склад, попытки с микрофоном, опыт.", "Набор: забеги, статистика клавиш, миссии, опыт и звание. Скорочтение, радио, библиотека, Lounge и Шульте.", "Кэши (idle_cache, vocab_lazy_v1, backups, cache, logs) не читаются. Повторный перенос не создаёт дублей."] },
   ],
   honor: [{ h: "Доска почёта", p: ["Пилоты по опыту, лучшей скорости и числу полётов. Esc или H — назад."] }],
-  account: [{ h: "Аккаунт по нику", p: ["Вход или регистрация единого аккаунта (/api/v1/auth) по нику и паролю (от 6 знаков).", "Кнопка «Придумать» генерирует стойкий 12-значный пароль без похожих символов 0/O и 1/l/I."] }],
+  account: [{ h: "Аккаунт по нику", p: ["Вход или регистрация единого аккаунта (/api/v1/auth) по нику и паролю (от 4 знаков).", "Кнопка «Придумать» генерирует стойкий 12-значный пароль без похожих символов 0/O и 1/l/I."] }],
   keys: [
     { h: "Все клавиши экрана", p: ["←→↑↓ — выбор пилота · PgUp/PgDn — страница · Enter — взлёт · цифры — код", "N — новый · I — перенос · G — гость · S / Shift+S — скин · H — доска почёта · Del — списать", "F1 — эта справка · Esc — назад / закрыть"] },
   ],
@@ -59,7 +59,7 @@ const UK: typeof RU = {
     { h: "Що переноситься", p: ["Англійська: картки SM-2, «знаю», свої переклади, відсіки, склад, спроби з мікрофоном, досвід. Набір: забіги, клавіші, місії, досвід. Швидкочитання, радіо, бібліотека, Lounge і Шульте.", "Кеші (idle_cache, vocab_lazy_v1, backups, cache, logs) не читаються. Повторне перенесення не створює дублів."] },
   ],
   honor: [{ h: "Дошка пошани", p: ["Пілоти за досвідом, швидкістю і польотами. Esc або H — назад."] }],
-  account: [{ h: "Акаунт за ніком", p: ["Вхід або реєстрація єдиного акаунта за ніком і паролем (від 6 символів).", "Кнопка «Придумати» створює надійний 12-символьний пароль без схожих 0/O та 1/l/I."] }],
+  account: [{ h: "Акаунт за ніком", p: ["Вхід або реєстрація єдиного акаунта за ніком і паролем (від 4 символів).", "Кнопка «Придумати» створює надійний 12-символьний пароль без схожих 0/O та 1/l/I."] }],
   keys: [{ h: "Усі клавіші", p: ["←→↑↓ вибір · PgUp/PgDn сторінка · Enter зліт · цифри — код", "N новий · I перенос · G гість · S/Shift+S скін · H пошана · Del списати", "F1 довідка · Esc назад"] }],
 };
 
@@ -86,7 +86,7 @@ const EN: typeof RU = {
     { h: "What is carried over", p: ["English: SM-2 cards, known words, own translations, compartments, warehouse, mic attempts, XP. Typing: runs, key stats, missions, XP. Speed reading, radio, library, Lounge and Schulte.", "Caches (idle_cache, vocab_lazy_v1, backups, cache, logs) are skipped. Repeating the transfer never duplicates rows."] },
   ],
   honor: [{ h: "Honor board", p: ["Pilots by XP, best speed and flights. Esc or H — back."] }],
-  account: [{ h: "Account sign-in", p: ["Sign in or register a unified account with a nickname and password (6+ chars).", "Use Generate to create a strong 12-char password without ambiguous 0/O or 1/l/I."] }],
+  account: [{ h: "Account sign-in", p: ["Sign in or register a unified account with a nickname and password (4+ chars).", "Use Generate to create a strong 12-char password without ambiguous 0/O or 1/l/I."] }],
   keys: [{ h: "All keys", p: ["←→↑↓ select · PgUp/PgDn page · Enter take off · digits — code", "N new · I import · G guest · S/Shift+S skin · H honor · Del dismiss", "F1 help · Esc back"] }],
 };
 
@@ -113,7 +113,7 @@ const DE: typeof RU = {
     { h: "Was übernommen wird", p: ["Englisch: SM-2-Karten, bekannte Wörter, eigene Übersetzungen, Fächer, Lager, Mikrofonversuche, XP. Tippen: Läufe, Tastenstatistik, Missionen, XP. Schnelllesen, Radio, Bibliothek, Lounge und Schulte.", "Caches (idle_cache, vocab_lazy_v1, backups, cache, logs) werden übersprungen. Wiederholte Übernahme erzeugt keine Duplikate."] },
   ],
   honor: [{ h: "Ehrentafel", p: ["Piloten nach XP, Tempo und Flügen. Esc oder H — zurück."] }],
-  account: [{ h: "Konto-Anmeldung", p: ["Anmelden oder ein einheitliches Konto mit Nickname und Passwort (ab 6 Zeichen) erstellen.", "„Erzeugen“ erstellt ein starkes 12-Zeichen-Passwort ohne verwechselbare 0/O oder 1/l/I."] }],
+  account: [{ h: "Konto-Anmeldung", p: ["Anmelden oder ein einheitliches Konto mit Nickname und Passwort (ab 4 Zeichen) erstellen.", "„Erzeugen“ erstellt ein starkes 12-Zeichen-Passwort ohne verwechselbare 0/O oder 1/l/I."] }],
   keys: [{ h: "Alle Tasten", p: ["←→↑↓ wählen · Bild↑/↓ Seite · Enter Start · Ziffern — Code", "N neu · I Import · G Gast · S/Shift+S Skin · H Ehre · Entf entlassen", "F1 Hilfe · Esc zurück"] }],
 };
 

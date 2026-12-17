@@ -299,15 +299,57 @@ def login_desktop(body: DesktopLoginIn, response: Response, db: Session = Depend
     return {**PilotOut.model_validate(p).model_dump(), "token": token}
 
 
+def _desktop_fallback(db: Session, cs: str, pin: str) -> Pilot | None:
+    """Если PIN совпадает с десктопным профилем cs — вернуть (создать) веб-пилота.
+
+    Та же проверка, что в /login-desktop. Если десктопные данные недоступны,
+    профиля нет или PIN неверный — None (вызывающий отвечает обычным 401).
+    """
+    from app.desktop_source import load_desktop_package, verify_desktop_pin
+
+    try:
+        pkg = load_desktop_package(cs)
+    except Exception:  # noqa: BLE001 — нет каталога десктопа, профиля и т.п.
+        return None
+    if not verify_desktop_pin(pkg, pin):
+        return None
+    p = db.query(Pilot).filter(Pilot.callsign == cs).first()
+    if p is None:
+        if validate_callsign(cs):
+            return None
+        p = Pilot(
+            callsign=cs,
+            display_name=cs,
+            pin_hash=hash_pin(pin),
+            skin="spaceship",
+            accent=ACCENTS[db.query(Pilot).count() % len(ACCENTS)],
+        )
+        db.add(p)
+        db.commit()
+        db.refresh(p)
+    elif not p.pin_hash:
+        # Веб-профиль без PIN: запоминаем подтверждённый десктопный PIN.
+        p.pin_hash = hash_pin(pin)
+        db.commit()
+    return p
+
+
 @router.post("/login", response_model=AuthOut)
 def login(body: LoginIn, response: Response, db: Session = Depends(get_db)) -> dict:
     wait = _pin_locked(body.callsign)
     if wait > 0:
         raise HTTPException(429, {"code": "pin_locked", "retry_after": int(wait) + 1})
-    p = db.query(Pilot).filter(Pilot.callsign == body.callsign.strip()).first()
+    cs = body.callsign.strip()
+    p = db.query(Pilot).filter(Pilot.callsign == cs).first()
     if p is None or not verify_pin(body.pin, p.pin_hash):
-        n, wait = _pin_fail(body.callsign)
-        raise HTTPException(401, {"code": "bad_pin", "fails": n, "retry_after": int(wait)})
+        # Пилота нет в веб-базе (или PIN не совпал): пробуем десктопный профиль,
+        # как /login-desktop — чтобы мобильный клиент, который зовёт только /login,
+        # мог войти своим десктопным позывным и PIN.
+        desk = _desktop_fallback(db, cs, body.pin) if body.pin else None
+        if desk is None:
+            n, wait = _pin_fail(body.callsign)
+            raise HTTPException(401, {"code": "bad_pin", "fails": n, "retry_after": int(wait)})
+        p = desk
     _pin_ok(body.callsign)
     if body.pin and is_desktop_hash(p.pin_hash):
         # PIN десктопа принят → перехешировать в bcrypt
