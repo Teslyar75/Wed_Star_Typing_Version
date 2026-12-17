@@ -36,6 +36,9 @@ fi
 SRC="$DESKTOP/stamina/english/data"
 mkdir -p "$DEST/sets" "$DEST/verbs"
 cp -a "$SRC/sets/"cefr_*.json "$DEST/sets/"
+if [[ -f "$SRC/phrasal_verbs.json" ]]; then
+  cp -a "$SRC/phrasal_verbs.json" "$DEST/"
+fi
 if [[ -d "$SRC/verbs" ]]; then
   cp -a "$SRC/verbs/"*.json "$DEST/verbs/"
 fi

@@ -308,6 +308,16 @@ def all_verbs() -> list[dict]:
     return out
 
 
+def load_phrasal_verbs() -> list[dict]:
+    """Загрузка фразовых глаголов из phrasal_verbs.json."""
+    path = data_dir() / "phrasal_verbs.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return list(data.get("verbs") or [])
+
+
 def find_verb(lemma: str) -> dict | None:
     needle = (lemma or "").strip().lower()
     return next((v for v in all_verbs() if v.get("lemma") == needle), None)

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Добавлено
+- **Фразовые глаголы (EN):** вкладка по стандарту Star Typing — слева ☰ список 20 базовых глаголов, справа карточки связок (частицы подсвечены, CEFR, значение, примеры EN/RU, 🔊), поиск по всем 152 связкам, фильтр уровня, ⛶ «Экран» как у грамматики. Данные — общая база десктопа `stamina/english/data/phrasal_verbs.json` (копия в `backend/app/data/english/` через `scripts/sync-english-data.sh`), 34 связки с карточек easy_english_academmy. API: `GET /api/english/phrasal-verbs[?verb=give]`, `/phrasal-verbs/{verb}`, `/phrasal-verbs/search?q=` — их же читает мобильный клиент.
+
 ## 0.4.0 - 30.11.2026 - Advanced Grammar in Use C1/C2
 
 ### Добавлено
