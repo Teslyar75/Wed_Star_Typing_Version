@@ -10872,3 +10872,14 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
   .en-phrasal-levels { margin-left: 0; }
 }
 
+
+.en-phrasal-hide-ru { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; color: var(--st-text); cursor: pointer; user-select: none; margin-left: 0.4rem; }
+.en-phrasal-card.is-active { border-color: var(--st-cyan); }
+.en-phrasal-card-actions { display: inline-flex; align-items: center; gap: 0.25rem; margin-left: auto; }
+.en-phrasal-card-head .en-phrasal-card-actions .en-sm-chip { margin-left: 0; }
+.en-phrasal-hint-box { margin: 0.35rem 0 0.2rem; padding: 0.3rem 0.5rem; border: 1px solid var(--st-amber); background: color-mix(in srgb, var(--st-amber) 10%, transparent); color: var(--st-amber); font-size: 0.88rem; }
+.en-phrasal-scanner { margin-top: 0.45rem; padding-top: 0.45rem; border-top: 1px solid var(--st-line); }
+.en-phrasal-score { font-family: var(--st-mono, monospace); font-weight: 700; font-size: 0.82rem; }
+.en-phrasal-score.ok { color: var(--st-green, #4ade80); }
+.en-phrasal-score.mid { color: var(--st-amber); }
+.en-phrasal-score.low { color: var(--st-red, #f87171); }
