@@ -11,7 +11,8 @@ export type EnPage =
   | "grammar"
   | "lists"
   | "log"
-  | "settings";
+  | "settings"
+  | "phrasal-verbs";
 
 export type EnWord = {
   id: number;

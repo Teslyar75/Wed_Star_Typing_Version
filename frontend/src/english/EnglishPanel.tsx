@@ -14,6 +14,7 @@ import GrammarPage from "./GrammarPage";
 import ListsPage from "./ListsPage";
 import LogPage from "./LogPage";
 import MissionsPage from "./MissionsPage";
+import PhrasalVerbsPage from "./PhrasalVerbsPage";
 import ReviewPage from "./ReviewPage";
 import SettingsPage from "./SettingsPage";
 import SetsHubPage from "./SetsHubPage";
@@ -32,6 +33,7 @@ const EN_LABEL: Record<EnPage, string> = {
   lists: "en_lists",
   log: "en_log",
   settings: "en_settings",
+  "phrasal-verbs": "en_phrasal_tab",
 };
 
 const PAGES: { id: EnPage; labelKey: string }[] = [
@@ -42,6 +44,7 @@ const PAGES: { id: EnPage; labelKey: string }[] = [
   { id: "review", labelKey: EN_LABEL.review },
   { id: "warehouse", labelKey: EN_LABEL.warehouse },
   { id: "book", labelKey: EN_LABEL.book },
+  { id: "phrasal-verbs", labelKey: EN_LABEL["phrasal-verbs"] },
   { id: "lists", labelKey: EN_LABEL.lists },
   { id: "log", labelKey: EN_LABEL.log },
   { id: "settings", labelKey: EN_LABEL.settings },
@@ -61,6 +64,7 @@ export const EN_SURFACE: Record<EnPage, string> = {
   lists: ".en-lists",
   log: ".en-log",
   settings: ".en-settings",
+  "phrasal-verbs": ".en-phrasal-verbs",
 };
 
 export type MissionLaunch = {
@@ -537,6 +541,8 @@ export default function EnglishPanel() {
       )}
 
       {page === "settings" && <SettingsPage onChange={setSettings} />}
+
+      {page === "phrasal-verbs" && <PhrasalVerbsPage />}
     </div>
   );
 }

@@ -3165,6 +3165,67 @@ def verbs_scores(
     return {"scores": {r.score_key: int(r.best_score or 0) for r in rows}}
 
 
+@router.get("/phrasal-verbs")
+def phrasal_verbs_list(
+    verb: str | None = None,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Общая база фразовых глаголов (копия десктопного phrasal_verbs.json); ?verb=give — один глагол."""
+    from .english_packs import load_phrasal_verbs
+
+    rows = load_phrasal_verbs()
+    if verb:
+        rows = [v for v in rows if v.get("verb") == verb.strip().lower()]
+    return {"version": 1, "verbs": rows}
+
+
+@router.get("/phrasal-verbs/search")
+def phrasal_verbs_search(
+    q: str,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Поиск по фразовым глаголам по фразе, частицам, значению или примерам."""
+    from .english_packs import load_phrasal_verbs
+
+    verbs = load_phrasal_verbs()
+    ql = (q or "").strip().lower()
+    if not ql:
+        return {"results": []}
+    matched = []
+    for v in verbs:
+        for entry in v.get("entries", []):
+            phrase = (entry.get("phrase") or "").lower()
+            particles = [p.lower() for p in (entry.get("particles") or [])]
+            meaning = (entry.get("meaning_ru") or "").lower()
+            examples = " ".join(e.get("en", "") or "" for e in (entry.get("examples") or [])).lower()
+            examples_ru = " ".join(e.get("ru", "") or "" for e in (entry.get("examples") or [])).lower()
+            if (
+                ql in phrase
+                or any(ql in p for p in particles)
+                or ql in meaning
+                or ql in examples
+                or ql in examples_ru
+            ):
+                matched.append(entry)
+    return {"results": matched}
+
+
+@router.get("/phrasal-verbs/{verb}")
+def phrasal_verbs_by_verb(
+    verb: str,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Фразовые глаголы для конкретного базового глагола."""
+    from .english_packs import load_phrasal_verbs
+
+    rows = load_phrasal_verbs()
+    rows = [v for v in rows if v.get("verb") == verb.lower()]
+    return {"verbs": rows}
+
+
 @router.post("/verbs/score")
 def verbs_save_score(
     body: VerbScoreIn,

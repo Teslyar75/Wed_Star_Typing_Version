@@ -10846,3 +10846,29 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
   max-height: 100%;
   overflow: auto;
 }
+
+/* ── Фразовые глаголы: ☰ список базовых глаголов слева, карточки справа, ⛶ — как у грамматики ── */
+.en-phrasal-verbs { display: flex; flex-direction: column; gap: 0.4rem; min-height: 0; flex: 1; }
+.en-phrasal-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.en-phrasal-title { margin: 0; color: var(--st-amber); }
+.en-phrasal-current { color: var(--st-cyan); font-weight: 600; }
+.en-phrasal-levels { display: flex; gap: 2px; margin-left: auto; }
+.en-phrasal-search { width: 100%; }
+.en-phrasal-verbs.is-menu-closed .en-phrasal-sidebar { display: none; }
+.en-phrasal-verbs.is-menu-closed .en-phrasal-grid { grid-template-columns: minmax(0, 1fr); }
+.en-phrasal-cards { overflow: auto; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.en-phrasal-card { border: 1px solid var(--st-line); padding: 0.4rem 0.55rem; background: color-mix(in srgb, var(--st-panel) 80%, #0a1520); }
+.en-phrasal-card-head { display: flex; align-items: center; gap: 0.5rem; }
+.en-phrasal-phrase { color: var(--st-cyan); font-weight: 700; font-size: 1.05rem; }
+.en-phrasal-particle { color: var(--st-amber); }
+.en-phrasal-badge { border: 1px solid var(--st-amber); color: var(--st-amber); font-size: 0.7rem; padding: 0 0.3rem; }
+.en-phrasal-card-head .en-sm-chip { margin-left: auto; }
+.en-phrasal-meaning { margin: 0.2rem 0; }
+.en-phrasal-example { display: flex; justify-content: space-between; gap: 0.5rem; align-items: flex-start; padding-top: 0.2rem; }
+.en-phrasal-verbs.is-focus { position: fixed; inset: 0; z-index: 1200; padding: 10px 14px 14px; background: var(--st-bg, #050b14); }
+.en-phrasal-verbs.is-focus .en-phrasal-screen-btn { position: fixed; top: 10px; right: 16px; z-index: 1300; }
+@media (max-width: 720px) {
+  .en-phrasal-grid { grid-template-columns: 1fr; }
+  .en-phrasal-levels { margin-left: 0; }
+}
+
