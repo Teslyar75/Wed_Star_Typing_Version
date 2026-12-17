@@ -10883,3 +10883,19 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
 .en-phrasal-score.ok { color: var(--st-green, #4ade80); }
 .en-phrasal-score.mid { color: var(--st-amber); }
 .en-phrasal-score.low { color: var(--st-red, #f87171); }
+
+/* Фразовые глаголы — фиксированная высота карточек, удержание 💡 и чекбокс «Знаю» */
+.en-phrasal-card { min-height: 148px; transition: border-color 0.15s ease; }
+.en-phrasal-card.is-known { border: 2px solid var(--st-green, #4ade80); }
+.en-phrasal-slot { min-height: 1.5rem; transition: opacity 0.12s ease; }
+.en-phrasal-en.en-phrasal-slot { min-height: 2.3rem; margin-top: 0.2rem; }
+.en-phrasal-slot.is-hidden { visibility: hidden; opacity: 0; pointer-events: none; user-select: none; }
+.en-phrasal-slot.is-hinting { color: var(--st-amber); }
+.en-phrasal-ui-ex { color: var(--st-text); font-size: 0.95rem; }
+.en-phrasal-example-body { flex: 1; min-width: 0; }
+.en-phrasal-hint-btn { touch-action: none; user-select: none; -webkit-user-select: none; }
+.en-phrasal-known-cb { display: inline-flex; align-items: center; gap: 0.28rem; font-size: 0.8rem; color: var(--st-muted); cursor: pointer; user-select: none; padding: 0 0.35rem; }
+.en-phrasal-known-cb.is-known { color: var(--st-green, #4ade80); font-weight: 700; }
+.en-phrasal-verb-progress { color: var(--st-green, #4ade80); font-weight: 700; font-size: 0.82rem; }
+.en-verbs-item.is-done { border-left: 2px solid var(--st-green, #4ade80); }
+.en-verbs-item.is-partial { border-left: 2px solid var(--st-amber); }

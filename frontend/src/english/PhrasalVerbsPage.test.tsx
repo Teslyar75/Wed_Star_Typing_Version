@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createRoot, type Root } from "react-dom/client";
 import { act } from "react";
 import "../i18n/setup";
-import PhrasalVerbsPage, { visibleEntries, type PhrasalVerb } from "./PhrasalVerbsPage";
+import PhrasalVerbsPage, { micTargetText, visibleEntries, type PhrasalVerb } from "./PhrasalVerbsPage";
 
 const DATA: PhrasalVerb[] = [
   { verb: "give", ru: "давать", entries: [
@@ -34,10 +34,14 @@ describe("PhrasalVerbsPage", () => {
   let host: HTMLDivElement;
   let root: Root;
   beforeEach(() => {
+    try { window.localStorage.clear(); } catch {}
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
+      if (url.includes("/api/english/phrasal-verbs/known")) {
+        return new Response(JSON.stringify({ ok: true, known_ids: ["give-up"] }), { status: 200 });
+      }
       if (url.includes("/api/english/phrasal-verbs")) {
-        return new Response(JSON.stringify({ version: 1, verbs: DATA }), { status: 200 });
+        return new Response(JSON.stringify({ version: 1, verbs: DATA, known_ids: [] }), { status: 200 });
       }
       return new Response(JSON.stringify({ ok: false }), { status: 200 });
     }) as typeof fetch;
@@ -64,46 +68,70 @@ describe("PhrasalVerbsPage", () => {
     expect(page.className).toContain("is-focus");
   });
 
-  it("hides Russian translation by default and toggles via checkbox", async () => {
+  it("default state shows EN phrase + RU example, hides RU meaning and EN example; checkbox reveals all", async () => {
     await act(async () => { root.render(<PhrasalVerbsPage />); await settle(); });
     const cb = host.querySelector("[data-phrasal-hide-ru]") as HTMLInputElement;
     expect(cb.checked).toBe(true);
-    expect(host.querySelector('[data-phrasal-ru="give-up"]')).toBeNull();
-    expect(host.querySelector('[data-phrasal-ex-ru="give-up"]')).toBeNull();
+    const ruMeaning = host.querySelector('[data-phrasal-ru="give-up"]') as HTMLElement;
+    const exRu = host.querySelector('[data-phrasal-ex-ru="give-up"]') as HTMLElement;
+    const exEn = host.querySelector('[data-phrasal-ex-en="give-up"]') as HTMLElement;
+    expect(ruMeaning.className).toContain("is-hidden");
+    expect(exRu.textContent).toBe("Никогда не сдавайся!");
+    expect(exEn.className).toContain("is-hidden");
 
     await act(async () => { cb.click(); });
     expect(cb.checked).toBe(false);
-    expect(host.querySelector('[data-phrasal-ru="give-up"]')?.textContent).toBe("Сдаваться");
-    expect(host.querySelector('[data-phrasal-ex-ru="give-up"]')?.textContent).toBe("Никогда не сдавайся!");
+    expect(ruMeaning.className).not.toContain("is-hidden");
+    expect(exEn.className).not.toContain("is-hidden");
 
     await act(async () => { cb.click(); });
     expect(cb.checked).toBe(true);
-    expect(host.querySelector('[data-phrasal-ru="give-up"]')).toBeNull();
+    expect(ruMeaning.className).toContain("is-hidden");
+    expect(exEn.className).toContain("is-hidden");
   });
 
-  it("temporarily peeks English hint and Russian translation without changing checkbox", async () => {
+  it("press-and-hold 💡 reveals RU meaning and EN example, release hides without changing checkbox", async () => {
     await act(async () => { root.render(<PhrasalVerbsPage />); await settle(); });
     const cb = host.querySelector("[data-phrasal-hide-ru]") as HTMLInputElement;
-    expect(cb.checked).toBe(true);
-
     const hintBtn = host.querySelector('[data-phrasal-hint="give-up"]') as HTMLButtonElement;
-    await act(async () => { hintBtn.click(); });
-    expect(cb.checked).toBe(true);
-    expect(host.querySelector('[data-phrasal-hint-box="give-up"]')?.textContent).toContain("give up");
-    expect(host.querySelector('[data-phrasal-ru="give-up"]')?.textContent).toBe("Сдаваться");
-    expect(host.querySelector('[data-phrasal-ru="give-off"]')).toBeNull();
+    const ru0 = host.querySelector('[data-phrasal-ru="give-up"]') as HTMLElement;
+    const en0 = host.querySelector('[data-phrasal-ex-en="give-up"]') as HTMLElement;
+    const ru1 = host.querySelector('[data-phrasal-ru="give-off"]') as HTMLElement;
 
-    await act(async () => { hintBtn.click(); });
+    await act(async () => { hintBtn.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
     expect(cb.checked).toBe(true);
-    expect(host.querySelector('[data-phrasal-hint-box="give-up"]')).toBeNull();
-    expect(host.querySelector('[data-phrasal-ru="give-up"]')).toBeNull();
+    expect(ru0.className).not.toContain("is-hidden");
+    expect(en0.className).not.toContain("is-hidden");
+    expect(ru1.className).toContain("is-hidden");
+
+    await act(async () => { hintBtn.dispatchEvent(new Event("pointerup", { bubbles: true })); });
+    expect(cb.checked).toBe(true);
+    expect(ru0.className).toContain("is-hidden");
+    expect(en0.className).toContain("is-hidden");
   });
 
-  it("opens MicTransmit pronunciation scanner on card mic button click", async () => {
+  it("mic checks example.en (never RU) and mounts MicTransmit", async () => {
+    expect(micTargetText(DATA[0].entries[0])).toBe("Never give up!");
     await act(async () => { root.render(<PhrasalVerbsPage />); await settle(); });
-    expect(host.querySelector('[data-phrasal-scanner="give-up"]')).toBeNull();
     const micBtn = host.querySelector('[data-phrasal-mic="give-up"]') as HTMLButtonElement;
     await act(async () => { micBtn.click(); await settle(); });
-    expect(host.querySelector('[data-phrasal-scanner="give-up"]')).not.toBeNull();
+    const scanner = host.querySelector('[data-phrasal-scanner="give-up"]') as HTMLElement;
+    expect(scanner).not.toBeNull();
+    expect(scanner.getAttribute("data-phrasal-expected")).toBe("Never give up!");
+  });
+
+  it("checkbox «Знаю» marks card with green border, keeps card in list, updates menu counter, persists via API", async () => {
+    await act(async () => { root.render(<PhrasalVerbsPage />); await settle(); });
+    const knownCb = host.querySelector('[data-phrasal-known="give-up"]') as HTMLInputElement;
+    const card = host.querySelector('[data-phrasal-entry="give-up"]') as HTMLElement;
+    expect(knownCb.checked).toBe(false);
+    expect(card.className).not.toContain("is-known");
+
+    await act(async () => { knownCb.click(); await settle(); });
+    expect(knownCb.checked).toBe(true);
+    expect(card.className).toContain("is-known");
+    expect(host.querySelectorAll("[data-phrasal-entry]").length).toBe(2);
+    expect(host.querySelector('[data-phrasal-verb-progress="give"]')?.textContent).toBe("1/2");
+    expect(globalThis.fetch).toHaveBeenCalledWith("/api/english/phrasal-verbs/known", expect.objectContaining({ method: "POST" }));
   });
 });

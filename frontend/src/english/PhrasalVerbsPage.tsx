@@ -1,7 +1,9 @@
 /* Фразовые глаголы: слева ☰ список 20 базовых глаголов, справа карточки связок.
    Данные — общая база (десктоп stamina/english/data/phrasal_verbs.json) через
    GET /api/english/phrasal-verbs. ⛶ — «Экран», как у GrammarPage.
-   На карточках — сканер произношения (MicTransmit), подсказка 💡 и чекбокс «Скрыть перевод». */
+   Карточка с фиксированной высотой: сверху EN фраза + резервная строка перевода,
+   снизу RU/UI пример + резервная строка EN оригинала. Удержание 💡 открывает скрытые строки
+   без скачка высоты. 🎤 проверяет example.en через MicTransmit. Чекбокс «Знаю» + зелёная рамка. */
 import { useEffect, useMemo, useState } from "react";
 import { t } from "../i18n";
 import MicTransmit from "./MicTransmit";
@@ -20,6 +22,27 @@ export type PhrasalEntry = {
 export type PhrasalVerb = { verb: string; ru: string; entries: PhrasalEntry[] };
 
 const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
+const KNOWN_STORAGE_KEY = "st_phrasal_known_v1";
+
+function readLocalKnown(): string[] {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return [];
+    const raw = window.localStorage.getItem(KNOWN_STORAGE_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalKnown(ids: Set<string>): void {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return;
+    window.localStorage.setItem(KNOWN_STORAGE_KEY, JSON.stringify(Array.from(ids).sort()));
+  } catch {
+    // ignore storage quota/availability errors
+  }
+}
 
 /** Поиск — по всем глаголам; без поиска — связки выбранного; плюс фильтр уровня. */
 export function visibleEntries(verbs: PhrasalVerb[], verb: string | null, query: string, level: string | null): PhrasalEntry[] {
@@ -35,6 +58,10 @@ export function visibleEntries(verbs: PhrasalVerb[], verb: string | null, query:
     items = verbs.find((v) => v.verb === verb)?.entries ?? verbs.flatMap((v) => v.entries);
   }
   return level ? items.filter((e) => e.level === level) : items;
+}
+
+export function micTargetText(e: PhrasalEntry): string {
+  return e.examples[0]?.en || e.phrase.split(" / ")[0];
 }
 
 function Phrase({ e }: { e: PhrasalEntry }) {
@@ -57,19 +84,25 @@ export default function PhrasalVerbsPage() {
   const [menuOpen, setMenuOpen] = useState(() => typeof window === "undefined" || window.innerWidth > 720);
   const [focusMode, setFocusMode] = useState(false);
   const [hideRu, setHideRu] = useState(true);
-  const [peekedIds, setPeekedIds] = useState<Set<string>>(() => new Set());
+  const [holdingId, setHoldingId] = useState<string | null>(null);
   const [activeMicId, setActiveMicId] = useState<string | null>(null);
   const [scores, setScores] = useState<Record<string, number>>({});
+  const [knownIds, setKnownIds] = useState<Set<string>>(() => new Set(readLocalKnown()));
 
   useEffect(() => {
     let alive = true;
     fetch("/api/english/phrasal-verbs", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((d: { verbs?: PhrasalVerb[] }) => {
+      .then((d: { verbs?: PhrasalVerb[]; known_ids?: string[] }) => {
         if (!alive) return;
         const list = Array.isArray(d.verbs) ? d.verbs : [];
         setVerbs(list);
         setVerb(list[0]?.verb ?? null);
+        if (Array.isArray(d.known_ids)) {
+          const merged = new Set([...readLocalKnown(), ...d.known_ids]);
+          setKnownIds(merged);
+          writeLocalKnown(merged);
+        }
         setState("ok");
       })
       .catch(() => alive && setState("error"));
@@ -93,24 +126,33 @@ export default function PhrasalVerbsPage() {
   const items = useMemo(() => visibleEntries(verbs, verb, query, level), [verbs, verb, query, level]);
   const cur = verbs.find((v) => v.verb === verb);
 
-  const togglePeek = (id: string) => {
-    setPeekedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
   const selectVerb = (v: string) => {
     setVerb(v);
     setQuery("");
-    setPeekedIds(new Set());
+    setHoldingId(null);
     setActiveMicId(null);
+  };
+
+  const toggleKnown = (entryId: string, nextKnown: boolean) => {
+    setKnownIds((prev) => {
+      const next = new Set(prev);
+      if (nextKnown) next.add(entryId);
+      else next.delete(entryId);
+      writeLocalKnown(next);
+      return next;
+    });
+    void fetch("/api/english/phrasal-verbs/known", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ entry_id: entryId, known: nextKnown }),
+    }).catch(() => undefined);
   };
 
   const hideLabel = t("en_phrasal_hide_ru");
   const hideRuText = hideLabel && hideLabel !== "en_phrasal_hide_ru" ? hideLabel : "Скрыть перевод";
+  const knownLabel = t("en_phrasal_known");
+  const knownText = knownLabel && knownLabel !== "en_phrasal_known" ? knownLabel : "Знаю";
 
   return (
     <div className={"en-phrasal-verbs" + (focusMode ? " is-focus" : "") + (menuOpen ? "" : " is-menu-closed")} data-testid="phrasal-page">
@@ -173,18 +215,29 @@ export default function PhrasalVerbsPage() {
           <aside className="en-verbs-list en-phrasal-sidebar">
             <p className="muted">{t("en_phrasal_base")} ({verbs.length})</p>
             <div className="en-verbs-scroll">
-              {verbs.map((v) => (
-                <button
-                  key={v.verb}
-                  type="button"
-                  className={"en-verbs-item" + (v.verb === verb ? " on" : "")}
-                  data-phrasal-verb={v.verb}
-                  onClick={() => selectVerb(v.verb)}
-                >
-                  <span>{v.verb === verb ? "› " : ""}{v.verb} · <span className="muted">{v.ru}</span></span>
-                  <span className="muted">{v.entries.length}</span>
-                </button>
-              ))}
+              {verbs.map((v) => {
+                const knownCount = v.entries.filter((en) => knownIds.has(en.id)).length;
+                const totalCount = v.entries.length;
+                const allDone = totalCount > 0 && knownCount >= totalCount;
+                return (
+                  <button
+                    key={v.verb}
+                    type="button"
+                    className={"en-verbs-item" + (v.verb === verb ? " on" : "") + (allDone ? " is-done" : knownCount > 0 ? " is-partial" : "")}
+                    data-phrasal-verb={v.verb}
+                    onClick={() => selectVerb(v.verb)}
+                  >
+                    <span>
+                      {v.verb === verb ? "› " : ""}
+                      {allDone ? "✓ " : knownCount > 0 ? "• " : ""}
+                      {v.verb} · <span className="muted">{v.ru}</span>
+                    </span>
+                    <span className={knownCount > 0 ? "en-phrasal-verb-progress" : "muted"} data-phrasal-verb-progress={v.verb}>
+                      {knownCount > 0 ? knownCount + "/" + totalCount : totalCount}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </aside>
           <section className="en-verbs-main en-phrasal-main">
@@ -195,14 +248,20 @@ export default function PhrasalVerbsPage() {
             <div className="en-phrasal-cards">
               {items.length === 0 && <p className="muted">{t("en_phrasal_empty")}</p>}
               {items.map((e) => {
-                const isPeeked = peekedIds.has(e.id);
-                const showRu = !hideRu || isPeeked;
+                const isHolding = holdingId === e.id;
+                const revealed = !hideRu || isHolding;
                 const isMicOpen = activeMicId === e.id;
+                const isKnown = knownIds.has(e.id);
                 const best = scores[e.id];
                 const basePhrase = e.phrase.split(" / ")[0];
-                const targetText = e.examples[0]?.en || basePhrase;
+                const targetText = micTargetText(e);
+                const releaseHint = () => setHoldingId((curId) => (curId === e.id ? null : curId));
                 return (
-                  <article key={e.id} className={"en-phrasal-card" + (isMicOpen ? " is-active" : "")} data-phrasal-entry={e.id}>
+                  <article
+                    key={e.id}
+                    className={"en-phrasal-card" + (isMicOpen ? " is-active" : "") + (isKnown ? " is-known" : "")}
+                    data-phrasal-entry={e.id}
+                  >
                     <div className="en-phrasal-card-head">
                       <Phrase e={e} />
                       <span className="en-phrasal-badge">{e.level}</span>
@@ -215,6 +274,15 @@ export default function PhrasalVerbsPage() {
                         </span>
                       )}
                       <div className="en-phrasal-card-actions">
+                        <label className={"en-phrasal-known-cb" + (isKnown ? " is-known" : "")}>
+                          <input
+                            type="checkbox"
+                            data-phrasal-known={e.id}
+                            checked={isKnown}
+                            onChange={(ev) => toggleKnown(e.id, ev.target.checked)}
+                          />
+                          <span>{knownText}</span>
+                        </label>
                         <button
                           type="button"
                           className={"hud-btn en-sm-chip" + (isMicOpen ? " on" : "")}
@@ -227,35 +295,51 @@ export default function PhrasalVerbsPage() {
                         </button>
                         <button
                           type="button"
-                          className={"hud-btn en-sm-chip" + (isPeeked ? " amber" : "")}
+                          className={"hud-btn en-sm-chip en-phrasal-hint-btn" + (isHolding ? " amber" : "")}
                           data-phrasal-hint={e.id}
-                          aria-pressed={isPeeked}
-                          title="Подсказка"
-                          onClick={() => togglePeek(e.id)}
+                          aria-pressed={isHolding}
+                          title="Удерживать для подсказки"
+                          onPointerDown={() => setHoldingId(e.id)}
+                          onPointerUp={releaseHint}
+                          onPointerLeave={releaseHint}
+                          onPointerCancel={releaseHint}
+                          onKeyDown={(ev) => { if (ev.key === " " || ev.key === "Enter") { ev.preventDefault(); setHoldingId(e.id); } }}
+                          onKeyUp={(ev) => { if (ev.key === " " || ev.key === "Enter") { ev.preventDefault(); releaseHint(); } }}
                         >
                           💡
                         </button>
                         <SpeakButton text={basePhrase} lang="en-US" className="en-sm-chip" label="🔊" />
                       </div>
                     </div>
-                    {isPeeked && (
-                      <div className="en-phrasal-hint-box" data-phrasal-hint-box={e.id}>
-                        <strong>💡 {e.phrase}</strong>
-                        {e.examples[0]?.en ? <span> · {e.examples[0].en}</span> : null}
-                      </div>
-                    )}
-                    {showRu && <p className="en-phrasal-meaning" data-phrasal-ru={e.id}>{e.meaning_ru}</p>}
+
+                    {/* Зарезервированная строка под фразовым глаголом: перевод */}
+                    <p
+                      className={"en-phrasal-meaning en-phrasal-slot" + (revealed ? "" : " is-hidden") + (isHolding ? " is-hinting" : "")}
+                      data-phrasal-ru={e.id}
+                      aria-hidden={!revealed}
+                    >
+                      {e.meaning_ru}
+                    </p>
+
+                    {/* Нижняя часть: пример на языке интерфейса + резервная строка EN оригинала */}
                     {e.examples.map((x) => (
                       <div key={x.en} className="en-phrasal-example">
-                        <div>
-                          <div className="en-phrasal-en">{x.en}</div>
-                          {showRu && x.ru && <div className="muted" data-phrasal-ex-ru={e.id}>{x.ru}</div>}
+                        <div className="en-phrasal-example-body">
+                          <div className="en-phrasal-ui-ex" data-phrasal-ex-ru={e.id}>{x.ru}</div>
+                          <div
+                            className={"en-phrasal-en en-phrasal-slot" + (revealed ? "" : " is-hidden") + (isHolding ? " is-hinting" : "")}
+                            data-phrasal-ex-en={e.id}
+                            aria-hidden={!revealed}
+                          >
+                            {x.en}
+                          </div>
                         </div>
                         <SpeakButton text={x.en} lang="en-US" className="en-sm-chip" label="🔊" />
                       </div>
                     ))}
+
                     {isMicOpen && (
-                      <div className="en-phrasal-scanner" data-phrasal-scanner={e.id}>
+                      <div className="en-phrasal-scanner" data-phrasal-scanner={e.id} data-phrasal-expected={targetText}>
                         <MicTransmit
                           expected={targetText}
                           targetWord={basePhrase}

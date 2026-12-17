@@ -3165,6 +3165,34 @@ def verbs_scores(
     return {"scores": {r.score_key: int(r.best_score or 0) for r in rows}}
 
 
+
+class PhrasalKnown(Base):
+    __tablename__ = "phrasal_known"
+    __table_args__ = (
+        UniqueConstraint("pilot_id", "entry_id", name="uq_phrasal_known_pilot_entry"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    pilot_id: Mapped[int] = mapped_column(Integer, index=True)
+    entry_id: Mapped[str] = mapped_column(String(128), index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class PhrasalKnownIn(BaseModel):
+    entry_id: str = Field(min_length=1, max_length=128)
+    known: bool
+
+
+def _ensure_phrasal_known_table(db: Session) -> None:
+    PhrasalKnown.__table__.create(bind=db.get_bind(), checkfirst=True)
+
+
+def _get_phrasal_known_ids(db: Session, pilot_id: int) -> list[str]:
+    _ensure_phrasal_known_table(db)
+    rows = db.query(PhrasalKnown).filter_by(pilot_id=pilot_id).all()
+    return sorted(r.entry_id for r in rows)
+
+
 @router.get("/phrasal-verbs")
 def phrasal_verbs_list(
     verb: str | None = None,
@@ -3177,7 +3205,8 @@ def phrasal_verbs_list(
     rows = load_phrasal_verbs()
     if verb:
         rows = [v for v in rows if v.get("verb") == verb.strip().lower()]
-    return {"version": 1, "verbs": rows}
+    pid = pilot.id if pilot else 0
+    return {"version": 1, "verbs": rows, "known_ids": _get_phrasal_known_ids(db, pid)}
 
 
 @router.get("/phrasal-verbs/search")
@@ -3210,6 +3239,36 @@ def phrasal_verbs_search(
             ):
                 matched.append(entry)
     return {"results": matched}
+
+
+@router.get("/phrasal-verbs/known")
+def phrasal_verbs_known_list(
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Список id фразовых глаголов с отметкой «Знаю»."""
+    pid = pilot.id if pilot else 0
+    return {"known_ids": _get_phrasal_known_ids(db, pid)}
+
+
+@router.post("/phrasal-verbs/known")
+def phrasal_verbs_known_toggle(
+    body: PhrasalKnownIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Сохранить или снять отметку «Знаю» для фразового глагола."""
+    pid = pilot.id if pilot else 0
+    _ensure_phrasal_known_table(db)
+    eid = body.entry_id.strip()
+    existing = db.query(PhrasalKnown).filter_by(pilot_id=pid, entry_id=eid).first()
+    if body.known and existing is None:
+        db.add(PhrasalKnown(pilot_id=pid, entry_id=eid))
+        db.commit()
+    elif (not body.known) and existing is not None:
+        db.delete(existing)
+        db.commit()
+    return {"entry_id": eid, "known": body.known, "known_ids": _get_phrasal_known_ids(db, pid)}
 
 
 @router.get("/phrasal-verbs/{verb}")
