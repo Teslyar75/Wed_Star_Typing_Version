@@ -100,6 +100,7 @@ export default function EnglishOverview({
   const [hub, setHub] = useState<{
     cefr: { total: number; known: number; ready: boolean };
     verbs: { total: number; known: number; ready: boolean };
+    word_formation?: { total: number; known: number; ready: boolean };
   } | null>(null);
   const goal = prog.daily_goal ?? 30;
   const xpToday = prog.xp_today ?? 0;
@@ -191,6 +192,11 @@ export default function EnglishOverview({
               <div className="ens-top"><span className="ens-code">S-VRB</span><span className="ens-sub">{t("en_sets_verbs")}</span></div>
               <div className="ens-name">{t("en_group_verbs")}</div>
               <div className="ens-meta muted">{hub?.verbs?.ready ? t("en_know").replace("{0}", String(hub.verbs?.known ?? 0)).replace("{1}", String(hub.verbs?.total ?? 0)) : t("en_cefr_preparing")}</div>
+            </button>
+            <button type="button" className="en-sector tone-ready" onClick={() => onOpenSet("word_formation")}>
+              <div className="ens-top"><span className="ens-code">S-WF</span><span className="ens-sub">{t("en_word_formation") === "en_word_formation" ? "Word formation" : t("en_word_formation")}</span></div>
+              <div className="ens-name">{t("en_group_word_formation") === "en_group_word_formation" ? "Word formation" : t("en_group_word_formation")}</div>
+              <div className="ens-meta muted">{hub?.word_formation?.ready ? t("en_know").replace("{0}", String(hub.word_formation?.known ?? 0)).replace("{1}", String(hub.word_formation?.total ?? 0)) : t("en_cefr_preparing")}</div>
             </button>
             <button type="button" className="en-sector tone-idle" onClick={() => onOpenSet("book")}>
               <div className="ens-top"><span className="ens-code">S-BOOK</span><span className="ens-sub">{t("en_sets_book")}</span></div>
