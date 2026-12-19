@@ -2710,6 +2710,134 @@ def _known_slugs(db: Session, pid: int | None, slugs: list[str]) -> set[str]:
     return out
 
 
+def _wf_entry_id(entry: dict) -> str:
+    return str(entry.get("id") or f"{entry.get('category','wf')}__{entry.get('base','')}__{entry.get('derived','')}")
+
+
+@router.get("/word-formation")
+def word_formation_index(
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    data = packs.load_word_formation()
+    entries = packs.word_formation_entries()
+    pid = pilot.id if pilot else 0
+    settings = _settings(db, pid)
+    wf_reps = (settings.get("wf_reps") or {}) if isinstance(settings.get("wf_reps"), dict) else {}
+    wf_known = set(settings.get("wf_known") or []) if isinstance(settings.get("wf_known"), list) else set()
+    wf_target = int(settings.get("wf_rep_target") or 5)
+    if wf_target not in (5, 10, 15, 20):
+        wf_target = 5
+    items = []
+    for e in entries:
+        eid = _wf_entry_id(e)
+        reps = int(wf_reps.get(eid) or 0)
+        items.append({
+            **e,
+            "id": eid,
+            "reps": reps,
+            "rep_target": wf_target,
+            "known": eid in wf_known,
+        })
+    return {
+        "version": data.get("version", 1),
+        "title": data.get("title", "Word formation"),
+        "lang": data.get("lang", "en"),
+        "categories": data.get("categories") or [],
+        "entries": items,
+        "rep_target": wf_target,
+    }
+
+
+class WordFormationKnownIn(BaseModel):
+    entry_id: str
+    known: bool = True
+
+
+class WordFormationRepIn(BaseModel):
+    entry_id: str
+    score: int = 0
+
+
+class WordFormationTargetIn(BaseModel):
+    target: int = 5
+
+
+@router.post("/word-formation/known")
+def word_formation_known(
+    body: WordFormationKnownIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    pid = pilot.id if pilot else 0
+    data = _settings(db, pid)
+    known = set(data.get("wf_known") or []) if isinstance(data.get("wf_known"), list) else set()
+    eid = str(body.entry_id)
+    if body.known:
+        known.add(eid)
+    else:
+        known.discard(eid)
+    data["wf_known"] = sorted(known)
+    row = db.query(EnglishSettings).filter_by(pilot_id=pid).first()
+    if row is None:
+        row = EnglishSettings(pilot_id=pid, data=json.dumps(data, ensure_ascii=False))
+        db.add(row)
+    else:
+        row.data = json.dumps(data, ensure_ascii=False)
+    db.commit()
+    return {"ok": True, "entry_id": eid, "known": body.known}
+
+
+@router.post("/word-formation/rep")
+def word_formation_rep(
+    body: WordFormationRepIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    pid = pilot.id if pilot else 0
+    data = _settings(db, pid)
+    reps = dict(data.get("wf_reps") or {}) if isinstance(data.get("wf_reps"), dict) else {}
+    target = int(data.get("wf_rep_target") or 5)
+    if target not in (5, 10, 15, 20):
+        target = 5
+    eid = str(body.entry_id)
+    score = max(0, min(100, int(body.score)))
+    counted = score > 80
+    if counted:
+        reps[eid] = int(reps.get(eid) or 0) + 1
+    data["wf_reps"] = reps
+    row = db.query(EnglishSettings).filter_by(pilot_id=pid).first()
+    if row is None:
+        row = EnglishSettings(pilot_id=pid, data=json.dumps(data, ensure_ascii=False))
+        db.add(row)
+    else:
+        row.data = json.dumps(data, ensure_ascii=False)
+    db.commit()
+    return {"ok": True, "entry_id": eid, "counted": counted, "reps": int(reps.get(eid) or 0), "target": target}
+
+
+@router.post("/word-formation/target")
+def word_formation_target(
+    body: WordFormationTargetIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    pid = pilot.id if pilot else 0
+    data = _settings(db, pid)
+    target = int(body.target)
+    if target not in (5, 10, 15, 20):
+        raise HTTPException(400, "target must be one of 5,10,15,20")
+    data["wf_rep_target"] = target
+    row = db.query(EnglishSettings).filter_by(pilot_id=pid).first()
+    if row is None:
+        row = EnglishSettings(pilot_id=pid, data=json.dumps(data, ensure_ascii=False))
+        db.add(row)
+    else:
+        row.data = json.dumps(data, ensure_ascii=False)
+    db.commit()
+    return {"ok": True, "target": target}
+
+
 @router.get("/hub-stats")
 def hub_stats(db: Session = Depends(get_db), pilot: Pilot | None = Depends(get_optional_pilot)) -> dict:
     pid = pilot.id if pilot else None
@@ -2719,10 +2847,15 @@ def hub_stats(db: Session = Depends(get_db), pilot: Pilot | None = Depends(get_o
     verbs = packs.all_verbs()
     v_slugs = [v.get("lemma") for v in verbs if v.get("lemma")]
     v_known = _known_slugs(db, pid, v_slugs)
+    wf_entries = packs.word_formation_entries()
+    wf_ids = {_wf_entry_id(e) for e in wf_entries}
+    settings = _settings(db, pid or 0)
+    wf_known = [x for x in (settings.get("wf_known") or []) if x in wf_ids] if isinstance(settings.get("wf_known"), list) else []
     return {
         "cefr": {"total": cefr_total, "known": cefr_known, "levels": level_rows, "ready": True},
         "verbs": {"total": len(verbs), "known": len(v_known), "ready": bool(verbs)},
         "book": {"ready": True},
+        "word_formation": {"total": len(wf_entries), "known": len(wf_known), "ready": bool(wf_entries)},
     }
 
 

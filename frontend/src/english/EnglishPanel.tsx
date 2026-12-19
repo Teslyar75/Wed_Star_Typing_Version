@@ -131,7 +131,7 @@ export default function EnglishPanel() {
   const [bookSegments, setBookSegments] = useState(0);
   const [settings, setSettings] = useState<EnSettings | null>(null);
   const [missionSet, setMissionSet] = useState("top-1000");
-  const [hubTab, setHubTab] = useState<"std" | "cefr" | "verbs" | "book">("std");
+  const [hubTab, setHubTab] = useState<"std" | "cefr" | "verbs" | "word_formation" | "book">("std");
   const setDuck = useRadio((s) => s.setDuck);
   const duckOnType = useRadio((s) => s.duckOnType);
   const seedBusy = useRef(false);
@@ -335,8 +335,8 @@ export default function EnglishPanel() {
 
   const openSets = (setId: string) => {
     // Плитки обзора CEFR / Глаголы / Из книги открывают свою вкладку хаба, а не частотную карту.
-    if (setId === "cefr" || setId === "verbs" || setId === "book") {
-      setHubTab(setId);
+    if (setId === "cefr" || setId === "verbs" || setId === "word_formation" || setId === "book") {
+      setHubTab(setId as "cefr" | "verbs" | "word_formation" | "book");
     } else {
       setHubTab("std");
       setMissionSet(setId);
