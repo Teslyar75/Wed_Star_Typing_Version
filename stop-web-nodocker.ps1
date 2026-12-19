@@ -1,4 +1,4 @@
-﻿# Star Typing Web — остановить локальные uvicorn/Vite и освободить порты 8000/5173.
+﻿# Star Typing Web — остановить локальные uvicorn/Vite и освободить порты 8000/5174.
 # Запуск: stop-web-nodocker.cmd. Для проверки без остановки: -WhatIf.
 
 param([switch]$WhatIf)
@@ -6,7 +6,7 @@ param([switch]$WhatIf)
 $ErrorActionPreference = "Continue"
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 
-$ports = @(8000, 5173)
+$ports = @(8000, 5174)
 Write-Host "=== Star Typing Web — остановка ===" -ForegroundColor Cyan
 
 function Stop-PortOwner([int]$Port) {
@@ -65,4 +65,4 @@ if ($busy.Count -gt 0) {
     exit 1
 }
 
-Write-Host "Готово: порты 8000 и 5173 свободны." -ForegroundColor Green
+Write-Host "Готово: порты 8000 и 5174 свободны." -ForegroundColor Green

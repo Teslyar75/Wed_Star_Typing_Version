@@ -3,9 +3,8 @@ import { t } from "../i18n";
 import FromBookPage from "./FromBookPage";
 import SetsScannerSplit from "./SetsScannerSplit";
 import VerbsPage from "./VerbsPage";
-import WordFormationPage from "./WordFormationPage";
 
-type HubTab = "std" | "cefr" | "verbs" | "word_formation" | "book";
+type HubTab = "std" | "cefr" | "verbs" | "book";
 
 type Props = {
   initialTab?: HubTab;
@@ -27,7 +26,6 @@ const TABS: { id: HubTab; label: string; hint: string }[] = [
   { id: "std", label: "en_sets_std", hint: "en_sets_std_hint" },
   { id: "cefr", label: "en_sets_cefr", hint: "en_sets_cefr_hint" },
   { id: "verbs", label: "en_sets_verbs", hint: "en_sets_verbs_hint" },
-  { id: "word_formation", label: "en_word_formation", hint: "en_word_formation_hint" },
   { id: "book", label: "en_sets_book", hint: "en_sets_book_hint" },
 ];
 
@@ -81,7 +79,6 @@ export default function SetsHubPage({
         />
       ) : null}
       {tab === "verbs" ? <VerbsPage onDuck={onDuck} ttsRate={ttsRate} /> : null}
-      {tab === "word_formation" ? <WordFormationPage onDuck={onDuck} ttsRate={ttsRate} /> : null}
       {tab === "book" ? <FromBookPage onPractice={onPracticeBook} /> : null}
     </section>
   );

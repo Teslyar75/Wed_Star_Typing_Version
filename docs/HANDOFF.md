@@ -1,19 +1,63 @@
-﻿# HANDOFF — зеркало отсека «Иностранные языки»
-Ветка: `agent/orion/web-foreign-languages`. PR (draft, не сливать): https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/47
-Обновлено: 2026-12-03 ~22:17 (Europe/Kiev).
+﻿# HANDOFF — Star Typing Web
+
+Обновлено: 2026-12-19 ~10:30 (Europe/Kiev).
+Репозиторий: `D:\Star Typing Web`, ветка `master`.
+Последний коммит в истории: `4108c50` (merge PR #61, словообразование). Поверх него — локальные правки паритета (см. ниже), **не запушены**.
 
 ## Правила
-- Десктоп — эталон содержания; в вебе вход в любой язык, включая EN, — только через «Иностранные языки». Отдельного отсека английского нет.
-- База живёт локально у Сергея и пушится только в My_Stamina. В веб-репо базу не пушить. Этап 2 адаптера не начинать.
-- Один зелёный шаг = commit + push. PR #47 не мержить.
 
-## Статус
-| Шаг | Статус |
-|---|---|
-| S0, SA, FIX SA | готово (f6d74ae, f53957f, 37d0767) |
-| S1 равный путь EN=DE/FR/ES/IT | готово, tsc и vitest зелёные (этот коммит) |
-| S2–S11 | не начаты |
-| Этап 2 адаптера | ждать хостинг |
+- Десктоп (`D:\Star_Typing`) — эталон интерфейса, порядка вкладок и функционала; веб и мобильный — тонкие клиенты общей базы через API.
+- Ничего не пушить, не публиковать и не деплоить без явного решения Сергея. Коммиты только локальные.
+- Не перезаписывать чужие незакоммиченные изменения и не откатывать существующие правки.
+- Старые worktree `D:\tmp\web-phrasal`, `D:\tmp\web-verbs-12` не трогать.
+
+## Сделано 19.12
+
+- `frontend/src/english/WordFormationPage.tsx` и CSS-блок `/* Word formation */` в `frontend/src/index.css` переписаны под десктопный `stamina/english/pages_word_formation.py`:
+  - верхний тулбар: `☰ Категории`, заголовок «Словообразование», текущая категория, «Повторы: 5 10 15 20», чекбокс «Скрыть перевод»;
+  - строка поиска и уровней `Все A1…C2`;
+  - сайдбар 260 px: «Категории» (Аффиксация, Конверсия, Словосложение, Семейства слов) и «Подтип:» со счётчиками (Все, Префиксы 45, Суффиксы 153 и т.д.);
+  - шапка «Категория — подтип» / «Поиск: q», «Показано: X из Y», строка правила;
+  - карточки формул как на десктопе, уровень и IPA, кнопки 🎤, «Знаю», счётчик `reps/target`, удержание «👁» для временного показа перевода, `▶` через `SpeakButton`; скрытие перевода и `example_en` при `hideRu`, `example_ru` остаётся видимым;
+  - нижняя панель произношения `MicTransmit` (слово, «Произнесите: …», лучший балл, бейдж повторов), POST `/known`, `/rep`, `/target`;
+  - кнопка «Показать ещё (N)» вместо `SHOW MORE`.
+- Верхние вкладки English приведены к десктопному порядку: Обзор, Наборы, Миссии, Проверка систем, Склад карточек, Из книги, Фразовые глаголы, Словообразование, Грамматика, Отсеки, Журнал, Настройки.
+  - `word-formation` добавлен в `EnPage` (`frontend/src/english/types.ts`), `PAGES`/`EN_SURFACE` (`EnglishPanel.tsx`), `EN_PAGES` (`frontend/src/shell/routes.ts`);
+  - убран из под-вкладок `SetsHubPage.tsx` (там остались `std, cefr, verbs, book`);
+  - `openSets("word_formation")`, `go("word_formation")` и `?en=word_formation` ведут на отдельную вкладку «Словообразование».
+- `backend/app/api_language_learning.py`: `EN_ONLY_SECTIONS` расширен до `("warehouse", "verbs", "phrasal", "word_formation", "books")` — API `/api/languages` отдаёт английскому разделы `phrasal` и `word_formation`.
+- Веб-интерфейс переведён с 5173 на **5174** (5173 занят Expo web мобильного):
+  - `start-web-nodocker.ps1` / `stop-web-nodocker.ps1` — порт 5174;
+  - `backend/app/main.py` — CORS для `http://localhost:5174` и `http://127.0.0.1:5174`;
+  - `D:\Star_Typing_Launchers\start-web.ps1` вызывает `D:\Star Typing Web\start-web-nodocker.ps1`;
+  - ярлык `Star Typing Web - Запуск.lnk` указывает на `D:\Star_Typing_Launchers\start-web.cmd` → `start-web.ps1`.
+
+## Проверки
+
+- `npx tsc --noEmit` — exit 0.
+- `npx vitest run src/english src/shell/zones.test.ts --reporter=dot` — **15 файлов, 46 тестов passed**.
+- `npm run build` — зелёный.
+- Playwright (Edge headless) на `http://127.0.0.1:5174` с cookie пилота:
+  - после вкладки «Языки» порядок вкладок совпадает с десктопом;
+  - «Словообразование» открывается отдельной вкладкой, 30 карточек из 198 в «Аффиксации — Все подтипы»;
+  - переключение категорий (Конверсия — 30 из 30), подтипов (Префиксы — 30 из 45), уровней (B2 в Конверсии — 0 из 0), чекбокса «Скрыть перевод» (класс `is-hidden` снимается/ставится), кнопки `☰ Категории` (сайдбар скрывается) работает; ошибок консоли нет.
+- API на 8000 перезапущен после правки `api_language_learning.py`:
+  - `/api/health` — 200;
+  - `/api/languages` — у `en` разделы `['words', 'cefr', 'frequency', 'reading', 'warehouse', 'verbs', 'phrasal', 'word_formation', 'books', 'grammar']`;
+  - `/api/english/hub-stats` — `word_formation: {total: 334, known: 0, ready: true}`;
+  - `http://127.0.0.1:5174/` и `http://localhost:5173/` — 200.
+- Backend-тесты (до перезапуска API): `pytest tests/test_english_phrasal.py tests/test_language_learning.py tests/test_content_source.py -q` — 49 passed, 4 failed + 4 errors, все в `tests/test_content_source.py` (не связаны с правками: `test_local_source_implements_protocol`, `test_languages`, `test_manifest_has_required_fields[http_mock]`, `test_language_by_code[http_mock]` и локальные варианты).
+
+## Запуск и порты
+
+- API: `uvicorn app.main:app` из `D:\Star Typing Web\backend` на **127.0.0.1:8000** (общий для веба и Expo web; запускается скриптами `D:\Star_Typing_Launchers\start-mobile.ps1` или `start-web-nodocker.ps1`).
+- Веб-интерфейс: Vite на **127.0.0.1:5174**, запуск — `D:\Star_Typing_Launchers\start-web.ps1` (или ярлык «Star Typing Web - Запуск»).
+- Мобильный Expo web: **http://localhost:5173**, запуск — `D:\Star_Typing_Launchers\start-mobile.ps1`.
+- Остановка: `stop-web.ps1` освобождает 8000 и 5174; `stop-mobile.ps1` — 8000 и 5173. Оба скрипта могут погасить общий API.
 
 ## Остаток
-Папка `frontend/src/english/` и `backend/app/api_english.py` ещё в репо, но отсек больше не монтируется в App. Старые вызовы `setTab("english")` перенаправляются в зону languages с фокусом EN. Следующая зачистка — убрать мёртвый код отсека, когда Сергей разрешит.
+
+- Проверить вживую голосовой ввод в нижней панели словообразования с реальным микрофоном (в Playwright проверена разметка/логика, не запись).
+- Просмотреть вёрстку на узких экранах (`<= 1100px`, `<= 720px`): сайдбар уходит наверх, кнопка `☰ Категории` скрывает его.
+- При необходимости — ручная сверка мелких деталей с десктопом на реальном экране.
+- Пуш/PR — только после решения Сергея.

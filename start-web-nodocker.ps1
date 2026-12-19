@@ -8,7 +8,7 @@ $Repo     = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Backend  = Join-Path $Repo "backend"
 $Frontend = Join-Path $Repo "frontend"
 $ApiUrl   = "http://127.0.0.1:8000/api/health"
-$SiteUrl  = "http://127.0.0.1:5173/"
+$SiteUrl  = "http://127.0.0.1:5174/"
 
 # The web API can read the desktop pilot directory in read-only mode (profile
 # import by name + PIN). The SQLite database remains backend/star_typing_web.db.
@@ -87,8 +87,8 @@ function Start-Ui {
         Write-Host "Нет frontend\node_modules — выполняю npm install..." -ForegroundColor Yellow
         & npm.cmd install --prefix $Frontend
     }
-    Write-Host "Запускаю интерфейс на 127.0.0.1:5173..." -ForegroundColor Green
-    Start-Process -FilePath "npm.cmd" -ArgumentList @("run", "dev", "--", "--host", "127.0.0.1") -WorkingDirectory $Frontend -WindowStyle Normal
+    Write-Host "Запускаю интерфейс на 127.0.0.1:5174..." -ForegroundColor Green
+    Start-Process -FilePath "npm.cmd" -ArgumentList @("run", "dev", "--", "--host", "127.0.0.1", "--port", "5174", "--strictPort") -WorkingDirectory $Frontend -WindowStyle Normal
 }
 
 Start-Llm

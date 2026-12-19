@@ -45,7 +45,7 @@ export function slugPath(segs: { slug: string }[]): string {
   return segs.map((s) => s.slug).join("/");
 }
 
-/** Известные deep-slug страниц (для доков и валидации). */
+/** Известные deep-slug страниц (для доков и валидации). Порядок — как у верхних вкладок English на десктопе. */
 export const EN_PAGES = [
   "overview",
   "sets",
@@ -53,6 +53,8 @@ export const EN_PAGES = [
   "review",
   "warehouse",
   "book",
+  "phrasal-verbs",
+  "word-formation",
   "grammar",
   "lists",
   "log",

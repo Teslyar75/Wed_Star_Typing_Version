@@ -50,6 +50,8 @@ describe("S1 zone contract", () => {
       "review",
       "warehouse",
       "book",
+      "phrasal-verbs",
+      "word-formation",
       "grammar",
       "lists",
       "log",

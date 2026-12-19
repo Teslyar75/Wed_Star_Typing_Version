@@ -17,6 +17,7 @@ import PhrasalVerbsPage from "./PhrasalVerbsPage";
 import ReviewPage from "./ReviewPage";
 import SettingsPage from "./SettingsPage";
 import SetsHubPage from "./SetsHubPage";
+import WordFormationPage from "./WordFormationPage";
 import WarehousePage from "./WarehousePage";
 import type { EnPage, EnProgress, EnSettings } from "./types";
 
@@ -32,8 +33,10 @@ const EN_LABEL: Record<EnPage, string> = {
   log: "en_log",
   settings: "en_settings",
   "phrasal-verbs": "en_phrasal_tab",
+  "word-formation": "en_word_formation",
 };
 
+/** Порядок верхних вкладок — как на десктопе (stamina/english/screen.py: subpages_for("en")). */
 const PAGES: { id: EnPage; labelKey: string }[] = [
   { id: "overview", labelKey: EN_LABEL.overview },
   { id: "sets", labelKey: EN_LABEL.sets },
@@ -42,10 +45,11 @@ const PAGES: { id: EnPage; labelKey: string }[] = [
   { id: "warehouse", labelKey: EN_LABEL.warehouse },
   { id: "book", labelKey: EN_LABEL.book },
   { id: "phrasal-verbs", labelKey: EN_LABEL["phrasal-verbs"] },
+  { id: "word-formation", labelKey: EN_LABEL["word-formation"] },
+  { id: "grammar", labelKey: EN_LABEL.grammar },
   { id: "lists", labelKey: EN_LABEL.lists },
   { id: "log", labelKey: EN_LABEL.log },
   { id: "settings", labelKey: EN_LABEL.settings },
-  { id: "grammar", labelKey: EN_LABEL.grammar },
 ];
 
 /** Корневые селекторы активной EN-поверхности — скрытая подстраница не должна оставаться в DOM. */
@@ -61,6 +65,7 @@ export const EN_SURFACE: Record<EnPage, string> = {
   log: ".en-log",
   settings: ".en-settings",
   "phrasal-verbs": ".en-phrasal-verbs",
+  "word-formation": ".en-wf",
 };
 
 export type MissionLaunch = {
@@ -117,7 +122,10 @@ export default function EnglishPanel() {
   const sentenceId = useReadingPos((s) => s.sentenceId);
   const [page, setPage] = useState<EnPage>(() => {
     const en = new URLSearchParams(window.location.search).get("en");
-    return en === "sets" || en === "scanner" ? "sets" : "overview";
+    if (en === "sets" || en === "scanner") return "sets";
+    if (en === "word_formation") return "word-formation";
+    if (en && PAGES.some((p) => p.id === en)) return en as EnPage;
+    return "overview";
   });
   const [scanQ, setScanQ] = useState(() => readLastScan());
   /** последнее слово в зоне сканера — вкладка «Сканер» всегда открывает его */
@@ -135,7 +143,7 @@ export default function EnglishPanel() {
   const [bookSegments, setBookSegments] = useState(0);
   const [settings, setSettings] = useState<EnSettings | null>(null);
   const [missionSet, setMissionSet] = useState("top-1000");
-  const [hubTab, setHubTab] = useState<"std" | "cefr" | "verbs" | "word_formation" | "book">("std");
+  const [hubTab, setHubTab] = useState<"std" | "cefr" | "verbs" | "book">("std");
   const setDuck = useRadio((s) => s.setDuck);
   const duckOnType = useRadio((s) => s.duckOnType);
   const seedBusy = useRef(false);
@@ -331,6 +339,10 @@ export default function EnglishPanel() {
         openScanner(lastScanWord(), page === "sets" ? scanBack : page);
         return;
       }
+      if (id === "word_formation") {
+        go("word-formation");
+        return;
+      }
       if (id && PAGES.some((p) => p.id === id)) go(id as EnPage);
     });
     return () => registerGoHandler(null);
@@ -338,9 +350,14 @@ export default function EnglishPanel() {
   }, [page, scanSeed, scanQ, scanBack]);
 
   const openSets = (setId: string) => {
+    // «Словообразование» на десктопе — отдельная верхняя вкладка, а не под-вкладка «Наборов».
+    if (setId === "word_formation") {
+      setPage("word-formation");
+      return;
+    }
     // Плитки обзора CEFR / Глаголы / Из книги открывают свою вкладку хаба, а не частотную карту.
-    if (setId === "cefr" || setId === "verbs" || setId === "word_formation" || setId === "book") {
-      setHubTab(setId as "cefr" | "verbs" | "word_formation" | "book");
+    if (setId === "cefr" || setId === "verbs" || setId === "book") {
+      setHubTab(setId as "cefr" | "verbs" | "book");
     } else {
       setHubTab("std");
       setMissionSet(setId);
@@ -522,6 +539,8 @@ export default function EnglishPanel() {
       {page === "settings" && <SettingsPage onChange={setSettings} />}
 
       {page === "phrasal-verbs" && <PhrasalVerbsPage />}
+
+      {page === "word-formation" && <WordFormationPage onDuck={onDuck} ttsRate={settings?.tts_rate ?? 1} />}
     </div>
   );
 }
