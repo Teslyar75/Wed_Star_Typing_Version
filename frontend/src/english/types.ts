@@ -3,7 +3,6 @@
 export type EnPage =
   | "overview"
   | "sets"
-  | "scanner"
   | "practice"
   | "review"
   | "warehouse"

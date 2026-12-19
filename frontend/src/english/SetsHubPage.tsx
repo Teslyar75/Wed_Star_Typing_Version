@@ -9,15 +9,14 @@ type HubTab = "std" | "cefr" | "verbs" | "book";
 type Props = {
   initialTab?: HubTab;
   currentSet?: string;
-  onOpenScanner: (word: string) => void;
-  onStartMission: (setId: string) => void;
-  onLearnCards: (setId: string) => void;
   onSetChange?: (setId: string) => void;
   onDuck?: (on: boolean) => void;
   ttsRate?: number;
   onPracticeBook: () => void;
   onWordMission?: (mode: "random" | "speaking" | "reading" | "questions", word: string) => void;
   initialWord?: string;
+  /** слово выбрано извне — не заменять его первым словом набора */
+  pinWord?: boolean;
   onBack?: () => void;
   /** Класс поверхности: наборы — en-starmaps, сканер — en-scanner. */
   rootClass?: string;
@@ -33,15 +32,13 @@ const TABS: { id: HubTab; label: string; hint: string }[] = [
 export default function SetsHubPage({
   initialTab = "std",
   currentSet,
-  onOpenScanner,
-  onStartMission,
-  onLearnCards,
   onSetChange,
   onDuck,
   ttsRate = 1,
   onPracticeBook,
   onWordMission,
   initialWord = "",
+  pinWord = false,
   onBack,
   rootClass = "",
 }: Props) {
@@ -60,6 +57,7 @@ export default function SetsHubPage({
         <SetsScannerSplit
           currentSet={currentSet}
           initialWord={initialWord}
+          pinWord={pinWord}
           onSetChange={onSetChange}
           onDuck={onDuck}
           ttsRate={ttsRate}
@@ -72,6 +70,7 @@ export default function SetsHubPage({
           source="cefr"
           currentSet={currentSet?.startsWith("cefr-") ? currentSet : "cefr-a1"}
           initialWord={initialWord}
+          pinWord={pinWord}
           onSetChange={onSetChange}
           onDuck={onDuck}
           ttsRate={ttsRate}

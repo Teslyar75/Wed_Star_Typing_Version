@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import os
+import tempfile
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import NullPool
 
 from app.content_source import (
     ContentSource,
@@ -16,13 +21,40 @@ from app.content_source import (
     _LocalStaminaSource,
     get_content_source,
 )
-from app.db import Base, engine, init_db
+from app.db import Base, get_db
 from app.main import app
 
-# Setup test database
-Base.metadata.drop_all(bind=engine)
-init_db()
-client = TestClient(app)
+_TEST_DB_DIR = tempfile.TemporaryDirectory(prefix="star-typing-content-source-")
+_TEST_ENGINE = create_engine(
+    f"sqlite:///{(Path(_TEST_DB_DIR.name) / 'content-source.db').as_posix()}",
+    connect_args={"check_same_thread": False},
+    poolclass=NullPool,
+)
+_TEST_SESSION = sessionmaker(bind=_TEST_ENGINE, autoflush=False, autocommit=False)
+Base.metadata.create_all(bind=_TEST_ENGINE)
+
+
+def _test_db():
+    db = _TEST_SESSION()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+@pytest.fixture()
+def client():
+    previous = app.dependency_overrides.get(get_db)
+    app.dependency_overrides[get_db] = _test_db
+    test_client = TestClient(app)
+    try:
+        yield test_client
+    finally:
+        test_client.close()
+        if previous is None:
+            app.dependency_overrides.pop(get_db, None)
+        else:
+            app.dependency_overrides[get_db] = previous
 
 
 def _find_desktop() -> str | None:
@@ -47,7 +79,19 @@ needs_desktop = pytest.mark.skipif(DESKTOP is None, reason="desktop catalog not 
 
 
 class TestContentSourceProtocol:
-    """Test that both implementations satisfy the ContentSource protocol."""
+    """Test that configured content adapters satisfy the ContentSource protocol."""
+
+    def test_source_can_be_selected_in_application_settings(self, monkeypatch):
+        from app import content_source
+
+        monkeypatch.delenv("CONTENT_SOURCE", raising=False)
+        monkeypatch.setattr(content_source.settings, "content_source", "db")
+        content_source.reset_content_source_module()
+        try:
+            source = content_source.get_content_source()
+            assert type(source).__name__ == "_DbContentSource"
+        finally:
+            content_source.reset_content_source_module()
 
     def test_local_source_implements_protocol(self, monkeypatch):
         """LocalStaminaSource should implement all ContentSource methods."""
@@ -349,7 +393,7 @@ class TestContractCompatibility:
 class TestApiEndpointsUseContentSource:
     """Test that API endpoints work with the new content source."""
 
-    def test_profile_endpoint(self):
+    def test_profile_endpoint(self, client):
         os.environ["STAMINA_REPO_ROOT"] = DESKTOP
         os.environ["CONTENT_SOURCE"] = "local"
         import importlib
@@ -365,7 +409,7 @@ class TestApiEndpointsUseContentSource:
         assert "counts" in data
         assert "sections" in data
 
-    def test_sets_endpoint(self):
+    def test_sets_endpoint(self, client):
         os.environ["STAMINA_REPO_ROOT"] = DESKTOP
         os.environ["CONTENT_SOURCE"] = "local"
         import importlib
@@ -379,7 +423,7 @@ class TestApiEndpointsUseContentSource:
         assert isinstance(data, list)
         assert len(data) > 0
 
-    def test_cefr_levels_endpoint(self):
+    def test_cefr_levels_endpoint(self, client):
         os.environ["STAMINA_REPO_ROOT"] = DESKTOP
         os.environ["CONTENT_SOURCE"] = "local"
         import importlib
@@ -393,7 +437,7 @@ class TestApiEndpointsUseContentSource:
         assert "levels" in data
         assert len(data["levels"]) > 0
 
-    def test_word_lookup_endpoint(self):
+    def test_word_lookup_endpoint(self, client):
         os.environ["STAMINA_REPO_ROOT"] = DESKTOP
         os.environ["CONTENT_SOURCE"] = "local"
         import importlib
@@ -407,7 +451,7 @@ class TestApiEndpointsUseContentSource:
         assert "slug" in data
         assert "word" in data
 
-    def test_word_of_day_endpoint(self):
+    def test_word_of_day_endpoint(self, client):
         os.environ["STAMINA_REPO_ROOT"] = DESKTOP
         os.environ["CONTENT_SOURCE"] = "local"
         import importlib

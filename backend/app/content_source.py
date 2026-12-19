@@ -1,11 +1,12 @@
 """Content source adapter for language learning data.
 
-This module provides a protocol for content sources and two implementations:
+This module provides a protocol for content sources and their implementations:
 - LocalStaminaSource: wraps the local stamina package import (current behavior)
 - HttpContentSource: HTTP client to a remote content API with ETag caching
 
 The CONTENT_SOURCE environment variable controls which source is used:
 - "local" (default): uses LocalStaminaSource
+- "db": reads shared content tables from the application database
 - "http": uses HttpContentSource with CONTENT_API_URL and CONTENT_API_TOKEN
 """
 from __future__ import annotations
@@ -595,32 +596,62 @@ class _HttpContentSource(ContentSource):
 # --- Factory -----------------------------------------------------------------
 
 
+_CONTENT_SOURCE: ContentSource | None = None
+_CONTENT_SOURCE_KEY: tuple[str, str | None, str | None] | None = None
+_CONTENT_SOURCE_LOCK = threading.RLock()
+
+
+def _content_source_key() -> tuple[str, str | None, str | None]:
+    source_type = os.environ.get("CONTENT_SOURCE", settings.content_source).lower()
+    return (source_type, os.environ.get("CONTENT_API_URL"), os.environ.get("CONTENT_API_TOKEN"))
+
+
 def get_content_source() -> ContentSource:
     """Factory function to get the configured content source.
 
-    Reads CONTENT_SOURCE environment variable (default: "local").
+    Reads CONTENT_SOURCE from the environment or application settings (default: "local").
     For "http", requires CONTENT_API_URL and CONTENT_API_TOKEN.
-    """
-    source_type = os.environ.get("CONTENT_SOURCE", "local").lower()
-    if source_type == "db":
-        from app.content_db_source import _DbContentSource
 
-        return _DbContentSource()
-    if source_type == "http":
-        base_url = os.environ.get("CONTENT_API_URL")
-        token = os.environ.get("CONTENT_API_TOKEN")
-        if not base_url:
-            raise RuntimeError("CONTENT_API_URL must be set when CONTENT_SOURCE=http")
-        return _HttpContentSource(base_url, token)
-    return _LocalStaminaSource()
+    The instance is cached for the process lifetime so expensive vocab loads
+    (local stamina JSON/registry) are reused across requests.
+    """
+    global _CONTENT_SOURCE, _CONTENT_SOURCE_KEY
+    key = _content_source_key()
+    if _CONTENT_SOURCE is not None and _CONTENT_SOURCE_KEY == key:
+        return _CONTENT_SOURCE
+    with _CONTENT_SOURCE_LOCK:
+        key = _content_source_key()
+        if _CONTENT_SOURCE is not None and _CONTENT_SOURCE_KEY == key:
+            return _CONTENT_SOURCE
+
+        source_type = key[0]
+        if source_type == "db":
+            from app.content_db_source import _DbContentSource
+
+            source: ContentSource = _DbContentSource()
+        elif source_type == "http":
+            base_url = key[1]
+            token = key[2]
+            if not base_url:
+                raise RuntimeError("CONTENT_API_URL must be set when CONTENT_SOURCE=http")
+            source = _HttpContentSource(base_url, token)
+        else:
+            source = _LocalStaminaSource()
+
+        _CONTENT_SOURCE = source
+        _CONTENT_SOURCE_KEY = key
+        return _CONTENT_SOURCE
 
 
 def reset_content_source_module() -> None:
     """Reset any module-level state in content_source.
-    
+
     This is useful for tests that modify environment variables and reload the module.
     """
-    pass
+    global _CONTENT_SOURCE, _CONTENT_SOURCE_KEY
+    with _CONTENT_SOURCE_LOCK:
+        _CONTENT_SOURCE = None
+        _CONTENT_SOURCE_KEY = None
 
 
 # --- Backward-compatible vocab accessor --------------------------------------

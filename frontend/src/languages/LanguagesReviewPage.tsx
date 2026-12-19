@@ -1,18 +1,10 @@
 /** Страница повторения (review) для иностранных языков с SM2 scheduler. */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { t } from "../i18n";
-import type { LangCode,
-  LanguageProfile,
-  LanguageProgress,
-  LanguageSettings,
- } from "./types";
-import {
-  fetchLanguageReview,
-  fetchLanguageLookup,
-  fetchLanguageWord,
-  postLanguageKnown,
-  postLanguageReview,
-} from "./api";
+import type { LangCode, LanguageProfile, LanguageProgress } from "./types";
+import { fetchLanguageReview, postLanguageReview } from "./api";
+import { speakText } from "../english/speak";
+import { speechRecognitionCtor, type LangRecognition } from "./speech";
 
 type Props = {
   lang: LangCode;
@@ -21,18 +13,6 @@ type Props = {
   settings: LanguageProgress["settings"] | null;
   onDuck: (on: boolean) => void;
   onBack: () => void;
-};
-
-type SM2Card = {
-  slug: string;
-  word: string;
-  pos: string;
-  rank: number;
-  ease_factor: number;
-  interval: number;
-  repetitions: number;
-  due_date: string;
-  last_review: string | null;
 };
 
 type QualitySlot = {
@@ -68,8 +48,6 @@ const GRADES = [
   { id: 5, label: "Easy", description: "Легко, через 7 дней", color: "success" },
 ];
 
-const INTERVALS = [0, 1, 3, 7]; // days for each grade
-
 export default function LanguagesReviewPage({
   lang,
   onBack,
@@ -78,7 +56,6 @@ export default function LanguagesReviewPage({
   const [currentCardIndex, setCurrentCardIndex] = useState(0);
   const [currentSentenceIndex, setCurrentSentenceIndex] = useState(0);
   const [showTranslation, setShowTranslation] = useState(false);
-  const [speaking, setSpeaking] = useState(false);
   const [grade, setGrade] = useState<number>(4); // default Good (SM-2 quality 4 = Good)
   const [qualitySlots, setQualitySlots] = useState<QualitySlot[]>(
     QUALITY_GROUPS.map((g) => ({ ...g, passed: false }))
@@ -91,31 +68,26 @@ export default function LanguagesReviewPage({
   }>({ n_sents: 0, goal: 20, slots: {}, self: 0 });
   const [loading, setLoading] = useState(false);
   const [hint, setHint] = useState<string>("");
-  const inputRef = useRef<HTMLInputElement>(null);
-  const sentenceRef = useRef<HTMLDivElement>(null);
-  const speakingRef = useRef<boolean>(false);
-  const recognitionRef = useRef<any>(null);
 
   // Initialize Speech Recognition
   useEffect(() => {
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const SpeechRecognition = speechRecognitionCtor();
     if (!SpeechRecognition) {
       setHint(t("mic_not_supported"));
       return;
     }
-    const recognition = new SpeechRecognition();
+    const recognition: LangRecognition = new SpeechRecognition();
     recognition.lang = { de: "de-DE", fr: "fr-FR", es: "es-ES", it: "it-IT", en: "en-US" }[lang];
     recognition.interimResults = false;
     recognition.maxAlternatives = 3;
     recognition.continuous = false;
-    recognitionRef.current = recognition;
 
-    recognition.onresult = (event: any) => {
+    recognition.onresult = (event) => {
       const transcript = event.results[0][0].transcript.trim();
       setHint(`Распознано: "${transcript}"`);
     };
 
-    recognition.onerror = (event: any) => {
+    recognition.onerror = (event) => {
       setHint(`Ошибка микрофона: ${event.error}`);
     };
 
@@ -155,7 +127,6 @@ export default function LanguagesReviewPage({
   // Load sentences for current card
   useEffect(() => {
     if (cards.length === 0 || currentCardIndex >= cards.length) return;
-    const card = cards[currentCardIndex];
     setCurrentSentenceIndex(0);
     setShowTranslation(false);
     setGrade(4); // reset to Good (SM-2 quality 4 = Good)
@@ -166,20 +137,18 @@ export default function LanguagesReviewPage({
   const currentCard = cards[currentCardIndex] || null;
   const currentSentence = currentCard?.sentences[currentSentenceIndex] || null;
 
-  // Speak text
-  const speakText = useCallback(async (text: string, slow = false) => {
-    if (!text || speakingRef.current) return;
-    speakingRef.current = true;
-    try {
-      await fetch(`/api/tts?text=${encodeURIComponent(text)}&lang=${lang}`, {
-        credentials: "include",
-      });
-    } catch (e) {
-      setHint(t("tts_error"));
-    } finally {
-      speakingRef.current = false;
-    }
-  }, [lang]);
+  // Speak text — общий озвучиватель (как в сканере и чтении); «медленно» = 0.7
+  const speak = useCallback(
+    (text: string, slow = false) => {
+      if (!text) return;
+      try {
+        speakText(text, lang, slow ? 0.7 : 1);
+      } catch {
+        setHint(t("tts_error"));
+      }
+    },
+    [lang],
+  );
 
   // Record grade: порт десктопного _grade_review — SM-2 интервал + попытка в журнал.
   const recordGrade = useCallback(
@@ -204,17 +173,6 @@ export default function LanguagesReviewPage({
     },
     [cards, currentCardIndex, lang],
   );
-
-  // Advance to next card or sentence
-  const advance = useCallback(() => {
-    if (currentCardIndex + 1 < cards.length) {
-      setCurrentCardIndex((c) => c + 1);
-      setCurrentSentenceIndex(0);
-    } else {
-      // End of queue
-      setHint(t("review_complete"));
-    }
-  }, [cards.length, currentCardIndex]);
 
   // Keyboard navigation
   useEffect(() => {
@@ -298,7 +256,7 @@ export default function LanguagesReviewPage({
           <button
             type="button"
             className="hud-btn small"
-            onClick={() => setCurrentCardIndex((i) => Math.min(currentCardIndex + 1, cards.length - 1))}
+            onClick={() => setCurrentCardIndex(Math.min(currentCardIndex + 1, cards.length - 1))}
             disabled={currentCardIndex + 1 >= cards.length}
             aria-label={t("next_card")}
           >
@@ -347,8 +305,7 @@ export default function LanguagesReviewPage({
           <button
             type="button"
             className="hud-btn"
-            onClick={() => speakText(currentSentence?.en || "", false)}
-            disabled={speakingRef.current}
+            onClick={() => speak(currentSentence?.en || "", false)}
             aria-label={t("speak_sentence")}
           >
             🔊 {t("sentence")}
@@ -356,8 +313,7 @@ export default function LanguagesReviewPage({
           <button
             type="button"
             className="hud-btn"
-            onClick={() => speakText(currentSentence?.en || "", true)}
-            disabled={speakingRef.current}
+            onClick={() => speak(currentSentence?.en || "", true)}
             aria-label={t("speak_slow")}
           >
             🐢 {t("slowly")}
@@ -389,7 +345,7 @@ export default function LanguagesReviewPage({
           <button
             type="button"
             className="hud-btn"
-            onClick={() => setCurrentSentenceIndex((i) => Math.max(currentSentenceIndex - 1, 0))}
+            onClick={() => setCurrentSentenceIndex(Math.max(currentSentenceIndex - 1, 0))}
             disabled={currentSentenceIndex === 0}
           >
             ◀ {t("sentence")}
@@ -398,7 +354,7 @@ export default function LanguagesReviewPage({
           <button
             type="button"
             className="hud-btn"
-            onClick={() => setCurrentSentenceIndex((i) => Math.min(currentSentenceIndex + 1, (currentCard?.sentences?.length || 1) - 1))}
+            onClick={() => setCurrentSentenceIndex(Math.min(currentSentenceIndex + 1, (currentCard?.sentences?.length || 1) - 1))}
             disabled={currentSentenceIndex >= (currentCard?.sentences?.length || 1) - 1}
           >
             {t("sentence")} ▶
@@ -415,7 +371,7 @@ export default function LanguagesReviewPage({
           <button
             type="button"
             className="hud-btn"
-            onClick={() => setCurrentCardIndex((i) => Math.max(currentCardIndex - 1, 0))}
+            onClick={() => setCurrentCardIndex(Math.max(currentCardIndex - 1, 0))}
             disabled={currentCardIndex === 0}
           >
             ◀ {t("card")}
@@ -423,7 +379,7 @@ export default function LanguagesReviewPage({
           <button
             type="button"
             className="hud-btn"
-            onClick={() => setCurrentCardIndex((i) => Math.min(currentCardIndex + 1, cards.length - 1))}
+            onClick={() => setCurrentCardIndex(Math.min(currentCardIndex + 1, cards.length - 1))}
             disabled={currentCardIndex + 1 >= cards.length}
           >
             {t("card")} ▶

@@ -67,6 +67,10 @@ describe("тренажёр VIM", () => {
     expect(container.textContent).toContain("Урок 1: Базовые движения");
     expect(container.textContent).toContain("NORMAL");
     expect(container.textContent).toContain("Дойди до цели");
+    expect(container.querySelector(".vim-play-area")).not.toBeNull();
+    expect(container.querySelector(".vim-lesson-panel")?.textContent).toContain("Клавиши урока");
+    expect(container.querySelector(".vim-keyboard")).not.toBeNull();
+    expect(container.querySelector('[data-testid="vim-esc-isolation"]')).not.toBeNull();
   });
 
   it("засчитывает урок, когда задание выполнено", () => {
@@ -136,5 +140,25 @@ describe("тренажёр VIM", () => {
     press("l");
     const pos = container.querySelector(".vim-pos");
     expect(pos?.textContent?.replace(/\s+/g, " ").trim()).toBe("@ 2,1");
+  });
+
+  it("ставит урок на паузу без сброса сетки и открывает справку клавишей F1", () => {
+    mount();
+    const pause = container.querySelector<HTMLButtonElement>('[data-testid="game-pause"]')!;
+    const position = container.querySelector(".vim-pos")?.textContent;
+
+    act(() => pause.click());
+    press("l");
+    expect(container.querySelector(".vim-pos")?.textContent).toBe(position);
+    expect(container.querySelector(".vim-paused-overlay")?.textContent).toContain("ПАУЗА");
+
+    act(() => pause.click());
+    press("l");
+    expect(container.querySelector(".vim-pos")?.textContent).not.toBe(position);
+
+    press("F1");
+    expect(container.querySelector('[data-testid="game-help-dialog"]')).not.toBeNull();
+    press("Escape");
+    expect(container.querySelector('[data-testid="game-help-dialog"]')).toBeNull();
   });
 });

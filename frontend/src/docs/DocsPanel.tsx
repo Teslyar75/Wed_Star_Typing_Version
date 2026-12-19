@@ -107,7 +107,7 @@ export default function DocsPanel() {
     setRev(doc.rev);
     openId.current = doc.id;
     draft.current = { title: doc.title, body: doc.body, rev: doc.rev, dirty };
-    undo.current.reset({ title: doc.title, body: doc.body });
+    undo.current.reset();
     setSaveUi(dirty ? "dirty" : "saved");
     setEditMode("source");
   };

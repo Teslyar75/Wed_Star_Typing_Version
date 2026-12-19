@@ -1,6 +1,9 @@
 /** Интерактивный терминальный тренажёр (Linux, Docker, PowerShell) с миссиями, песочницей и учебником F2. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { t } from "../i18n";
 import { tt, type TerminalKind } from "./terminalI18n";
+import GameHelpOverlay from "./GameHelpOverlay";
+import useFullscreenControl from "./useFullscreenControl";
 import "./terminal.css";
 
 type Mission = {
@@ -62,14 +65,17 @@ type Props = {
   kind: TerminalKind;
   onLobby: () => void;
   onScore?: (score: number) => void;
+  record?: number;
 };
 
-export default function TerminalTrainer({ kind, onLobby, onScore }: Props) {
+export default function TerminalTrainer({ kind, onLobby, onScore, record = 0 }: Props) {
   const [state, setState] = useState<StatePayload | null>(null);
   const [refData, setRefData] = useState<RefPayload | null>(null);
   const [mode, setMode] = useState<"missions" | "sandbox">("missions");
+  const [paused, setPaused] = useState(false);
   const [missionIdx, setMissionIdx] = useState(0);
   const [refOpen, setRefOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [refTopicId, setRefTopicId] = useState<string>("");
   const [refQuery, setRefQuery] = useState("");
   const [cmd, setCmd] = useState("");
@@ -77,9 +83,11 @@ export default function TerminalTrainer({ kind, onLobby, onScore }: Props) {
   const [log, setLog] = useState<LogEntry[]>([]);
   const [history, setHistory] = useState<string[]>([]);
   const [histIdx, setHistIdx] = useState<number>(-1);
+  const [backspaceErase, setBackspaceErase] = useState(true);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const outRef = useRef<HTMLDivElement>(null);
+  const fullscreen = useFullscreenControl();
 
   const loadState = useCallback(async () => {
     try {
@@ -127,8 +135,6 @@ export default function TerminalTrainer({ kind, onLobby, onScore }: Props) {
   }, [log]);
 
   const currentMission = state?.missions[missionIdx] ?? null;
-  const doneSet = useMemo(() => new Set(state?.completed_ids ?? []), [state?.completed_ids]);
-
   const insertCommand = useCallback((text: string) => {
     setCmd(text);
     setTimeout(() => inputRef.current?.focus(), 0);
@@ -137,7 +143,7 @@ export default function TerminalTrainer({ kind, onLobby, onScore }: Props) {
   const runCommand = useCallback(
     async (raw: string) => {
       const clean = raw.trim();
-      if (!clean || busy) return;
+      if (!clean || busy || paused) return;
       if (clean === "clear" || clean === "cls") {
         setLog([{ kind: "info", text: tt("cleared") }]);
         setCmd("");
@@ -199,10 +205,11 @@ export default function TerminalTrainer({ kind, onLobby, onScore }: Props) {
         setTimeout(() => inputRef.current?.focus(), 0);
       }
     },
-    [busy, currentMission?.id, kind, mode, onScore, state?.prompt],
+    [busy, currentMission?.id, kind, mode, onScore, paused, state?.prompt],
   );
 
   const handleReset = async () => {
+    if (busy) return;
     setBusy(true);
     try {
       const res = await fetch(`/api/lounge/terminal/${kind}/reset`, {
@@ -214,7 +221,13 @@ export default function TerminalTrainer({ kind, onLobby, onScore }: Props) {
       if (res.ok) {
         const data = (await res.json()) as StatePayload;
         setState(data);
-        setLog((prev) => [...prev, { kind: "info", text: tt("reset_done") }]);
+        const firstOpen = data.missions.findIndex((mission) => !mission.done);
+        setMissionIdx(firstOpen >= 0 ? firstOpen : 0);
+        setPaused(false);
+        setCmd("");
+        setHistory([]);
+        setHistIdx(-1);
+        setLog([{ kind: "info", text: tt("reset_done") }]);
       }
     } finally {
       setBusy(false);
@@ -244,16 +257,21 @@ export default function TerminalTrainer({ kind, onLobby, onScore }: Props) {
         e.preventDefault();
         e.stopPropagation();
         setRefOpen((v) => !v);
+      } else if (e.key === "F1") {
+        e.preventDefault();
+        e.stopPropagation();
+        setHelpOpen((v) => !v);
       } else if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
-        if (refOpen) setRefOpen(false);
+        if (helpOpen) setHelpOpen(false);
+        else if (refOpen) setRefOpen(false);
         else onLobby();
       }
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [onLobby, refOpen]);
+  }, [helpOpen, onLobby, refOpen]);
 
   const filteredRef = useMemo(() => {
     if (!refData) return [];
@@ -276,117 +294,114 @@ export default function TerminalTrainer({ kind, onLobby, onScore }: Props) {
     [refData, refTopicId],
   );
 
-  const nextUndoneIdx = useMemo(() => {
-    if (!state) return -1;
-    const after = state.missions.findIndex((m, idx) => idx > missionIdx && !m.done);
-    if (after >= 0) return after;
-    return state.missions.findIndex((m) => !m.done);
-  }, [missionIdx, state]);
+  const missionTitle = mode === "missions" && currentMission
+    ? currentMission.title
+    : state?.title ?? tt(`${kind}_title`);
+  const welcomeText = tt(`${kind}_welcome`);
 
   return (
-    <div className="term-wrap" data-testid={`terminal-${kind}`}>
-      <header className="inst-panel term-head">
-        <div className="term-head-left">
-          <span className={`term-badge kind-${kind}`}>{tt(`${kind}_title`)}</span>
-          <span className="term-stat">
-            {tt("missions_done", state?.completed_ids.length ?? 0, state?.missions.length ?? 0)}
-          </span>
-          <span className="term-stat">
-            <strong>{tt("xp_lbl", state?.score ?? 0)}</strong>
-          </span>
-          {kind === "docker" && state?.containers_count !== undefined ? (
-            <span className="term-stat">Docker: {state.containers_count}</span>
-          ) : null}
-        </div>
-        <div className="term-head-actions">
-          <button
-            type="button"
-            className={`hud-btn ${mode === "missions" ? "amber" : ""}`}
-            onClick={() => setMode("missions")}
-          >
-            {tt("mode_missions")}
-          </button>
-          <button
-            type="button"
-            className={`hud-btn ${mode === "sandbox" ? "amber" : ""}`}
-            onClick={() => setMode("sandbox")}
-          >
-            {tt("mode_sandbox")}
-          </button>
-          <button
-            type="button"
-            className={`hud-btn ${refOpen ? "amber" : ""}`}
-            onClick={() => setRefOpen((v) => !v)}
-          >
-            📖 {tt("ref_btn")} (F2)
-          </button>
-          <button type="button" className="hud-btn" onClick={() => void handleReset()} disabled={busy}>
-            ↻ {tt("reset_btn")}
-          </button>
-          <button type="button" className="hud-btn" onClick={onLobby}>
-            {tt("lobby_btn")}
-          </button>
+    <div className="term-wrap" data-testid={`terminal-${kind}`} ref={fullscreen.ref}>
+      <header className="term-page-head">
+        <h2 className="term-page-title">{missionTitle}</h2>
+        <div className="term-page-scores">
+          <span>{tt("record_lbl")} {record}</span>
+          <strong>{tt("score_lbl")} {state?.score ?? 0}</strong>
         </div>
       </header>
 
+      <div className="term-control-row">
+        <div className="term-head-actions">
+          <button
+            type="button"
+            className="hud-btn"
+            onClick={() => setPaused((value) => !value)}
+            disabled={busy}
+            aria-pressed={paused}
+            data-testid="terminal-pause"
+          >
+            {paused ? t("lounge_continue") : t("lounge_pause")}
+          </button>
+          <button
+            type="button"
+            className="hud-btn amber"
+            onClick={() => void handleReset()}
+            disabled={busy}
+            data-testid="terminal-restart"
+          >
+            {t("lounge_again")}
+          </button>
+          <button type="button" className="hud-btn" onClick={onLobby} data-testid="terminal-lobby">
+            {t("lounge_back_lobby")}
+          </button>
+          <button
+            type="button"
+            className="hud-btn"
+            onClick={() => setHelpOpen((open) => !open)}
+            aria-label={t("lounge_help_title")}
+            aria-expanded={helpOpen}
+            data-testid="terminal-help"
+          >
+            ?
+          </button>
+          <button
+            type="button"
+            className="hud-btn"
+            onClick={() => void fullscreen.toggle()}
+            aria-label={fullscreen.active ? t("lounge_exit_fullscreen") : t("lounge_fullscreen")}
+            aria-pressed={fullscreen.active}
+            data-testid="terminal-zen"
+          >
+            ⛶
+          </button>
+          <label className="term-checkbox">
+            <input
+              type="checkbox"
+              checked={backspaceErase}
+              onChange={(event) => setBackspaceErase(event.target.checked)}
+            />
+            ⌫ Backspace — стирать
+          </label>
+        </div>
+      </div>
+
+      <div className="term-tools-row">
+        <button
+          type="button"
+          className={`hud-btn${refOpen ? " amber" : ""}`}
+          onClick={() => setRefOpen((v) => !v)}
+          data-testid="terminal-reference"
+        >
+          📖 {tt("ref_btn")} F2
+        </button>
+        <label className="term-checkbox">
+          <input
+            type="checkbox"
+            checked={mode === "sandbox"}
+            onChange={(event) => setMode(event.target.checked ? "sandbox" : "missions")}
+            data-testid="terminal-sandbox"
+          />
+          {tt("sandbox_checkbox")}
+        </label>
+        <p className="muted term-key-help">{tt("terminal_key_help")}</p>
+      </div>
+
       <div className={`term-main ${refOpen ? "with-ref" : ""}`}>
         <div className="term-left">
-          {mode === "missions" && currentMission ? (
-            <section className="inst-panel term-mission-card">
-              <div className="term-mission-pills" role="tablist">
-                {state?.missions.map((m, idx) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={idx === missionIdx}
-                    className={`term-pill ${m.done ? "done" : ""} ${idx === missionIdx ? "active" : ""}`}
-                    onClick={() => setMissionIdx(idx)}
-                    title={m.title}
-                  >
-                    {idx + 1}
-                    {m.done ? "✓" : ""}
-                  </button>
-                ))}
-              </div>
-              <h3 className="term-mission-title">
-                {currentMission.title} {doneSet.has(currentMission.id) ? "✓" : ""}
-              </h3>
-              <p className="term-mission-sub">{currentMission.subtitle}</p>
-              <p className="term-mission-desc">{currentMission.desc}</p>
-              <p className="term-mission-hint">{currentMission.hint}</p>
-              <div className="term-mission-actions">
-                {currentMission.expected[0] ? (
-                  <button
-                    type="button"
-                    className="hud-btn"
-                    onClick={() => insertCommand(currentMission.expected[0]!)}
-                  >
-                    💡 {tt("insert_hint")}
-                  </button>
-                ) : null}
-                {doneSet.has(currentMission.id) && nextUndoneIdx >= 0 ? (
-                  <button
-                    type="button"
-                    className="hud-btn amber"
-                    onClick={() => setMissionIdx(nextUndoneIdx)}
-                  >
-                    {tt("next_mission")}
-                  </button>
-                ) : null}
-                {state && state.completed_ids.length === state.missions.length && state.missions.length > 0 ? (
-                  <span className="term-entry-ok">{tt("all_done")}</span>
-                ) : null}
-              </div>
-            </section>
-          ) : (
-            <section className="inst-panel term-mission-card">
-              <p className="term-mission-desc">{tt("sandbox_banner")}</p>
-            </section>
-          )}
-
           <div className="term-console" onClick={() => inputRef.current?.focus()}>
             <div className="term-output" ref={outRef} data-testid="term-output">
+              <div className="term-welcome">
+                {mode === "missions" && currentMission ? (
+                  <>
+                    <strong className="term-welcome-title">=== {currentMission.title} ===</strong>
+                    <p>{currentMission.desc}</p>
+                    <p className="term-welcome-task">&gt; {currentMission.hint}</p>
+                  </>
+                ) : (
+                  <p className="term-welcome-task">{tt("sandbox_banner")}</p>
+                )}
+                <p className="term-welcome-brand">{welcomeText}</p>
+                <p className="term-entry-info">{tt(`${kind}_welcome_help`)}</p>
+              </div>
               {log.map((entry, idx) => {
                 if (entry.kind === "cmd") {
                   return (
@@ -430,7 +445,7 @@ export default function TerminalTrainer({ kind, onLobby, onScore }: Props) {
                 type="text"
                 className="term-input"
                 value={cmd}
-                disabled={busy}
+                disabled={busy || paused}
                 autoFocus
                 autoComplete="off"
                 spellCheck={false}
@@ -438,7 +453,9 @@ export default function TerminalTrainer({ kind, onLobby, onScore }: Props) {
                 aria-label="terminal command"
                 onChange={(e) => setCmd(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Tab") {
+                  if (e.key === "Backspace" && !backspaceErase) {
+                    e.preventDefault();
+                  } else if (e.key === "Tab") {
                     e.preventDefault();
                     handleAutocomplete();
                   } else if (e.key === "ArrowUp") {
@@ -465,6 +482,30 @@ export default function TerminalTrainer({ kind, onLobby, onScore }: Props) {
                 }}
               />
             </form>
+            <div className="term-status">
+              <span>
+                {mode === "sandbox"
+                  ? tt("mode_sandbox")
+                  : tt("mission_progress", missionIdx + 1, state?.missions.length ?? 0)}
+              </span>
+              <strong>{tt("xp_lbl", state?.score ?? 0)}</strong>
+              <div className="term-progress" aria-label={tt("missions_done", state?.completed_ids.length ?? 0, state?.missions.length ?? 0)}>
+                {state?.missions.map((mission, idx) => (
+                  <button
+                    key={mission.id}
+                    type="button"
+                    className={`term-progress-dot${mission.done ? " done" : ""}${idx === missionIdx ? " current" : ""}`}
+                    onClick={() => {
+                      setMode("missions");
+                      setMissionIdx(idx);
+                    }}
+                    title={mission.title}
+                    aria-label={`${mission.title}${mission.done ? " ✓" : ""}`}
+                    aria-current={idx === missionIdx ? "step" : undefined}
+                  />
+                ))}
+              </div>
+            </div>
           </div>
         </div>
 
@@ -536,6 +577,23 @@ export default function TerminalTrainer({ kind, onLobby, onScore }: Props) {
       </div>
 
       <p className="muted term-foot">{tt("keys_foot")}</p>
+      {fullscreen.failed && (
+        <p className="game-shell-error" role="status">{t("lounge_fullscreen_failed")}</p>
+      )}
+      <GameHelpOverlay
+        open={helpOpen}
+        title={state?.title ?? tt(`${kind}_title`)}
+        onClose={() => setHelpOpen(false)}
+      >
+        {currentMission ? (
+          <>
+            <p>{currentMission.desc}</p>
+            <p>{currentMission.hint}</p>
+          </>
+        ) : (
+          <p>{tt("sandbox_banner")}</p>
+        )}
+      </GameHelpOverlay>
     </div>
   );
 }
