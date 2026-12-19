@@ -2553,6 +2553,126 @@ def _known_slugs(db: Session, pid: int | None, slugs: list[str]) -> set[str]:
     return out
 
 
+def _wf_entry_id(entry: dict) -> str:
+    return str(entry.get("id") or f"{entry.get('category','wf')}__{entry.get('base','')}__{entry.get('derived','')}")
+
+
+@router.get("/word-formation")
+def word_formation_index(
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    data = packs.load_word_formation()
+    entries = packs.word_formation_entries()
+    pid = pilot.id if pilot else 0
+    settings = _settings(db, pid)
+    wf_reps = (settings.get("wf_reps") or {}) if isinstance(settings.get("wf_reps"), dict) else {}
+    wf_known = set(settings.get("wf_known") or []) if isinstance(settings.get("wf_known"), list) else set()
+    wf_target = int(settings.get("wf_rep_target") or 5)
+    if wf_target not in (5, 10, 15, 20):
+        wf_target = 5
+    items = []
+    for e in entries:
+        eid = _wf_entry_id(e)
+        reps = int(wf_reps.get(eid) or 0)
+        items.append({
+            **e,
+            "id": eid,
+            "reps": reps,
+            "rep_target": wf_target,
+            "known": eid in wf_known,
+        })
+    return {
+        "version": data.get("version", 1),
+        "title": data.get("title", "Word formation"),
+        "lang": data.get("lang", "en"),
+        "categories": data.get("categories") or [],
+        "entries": items,
+        "rep_target": wf_target,
+    }
+
+
+class WordFormationKnownIn(BaseModel):
+    entry_id: str
+    known: bool = True
+
+
+class WordFormationRepIn(BaseModel):
+    entry_id: str
+    score: int = 0
+
+
+class WordFormationTargetIn(BaseModel):
+    target: int = 5
+
+
+def _wf_save(db: Session, pid: int, data: dict) -> None:
+    row = db.query(EnglishSettings).filter_by(pilot_id=pid).first()
+    if row is None:
+        row = EnglishSettings(pilot_id=pid, data=json.dumps(data, ensure_ascii=False))
+        db.add(row)
+    else:
+        row.data = json.dumps(data, ensure_ascii=False)
+    db.commit()
+
+
+@router.post("/word-formation/known")
+def word_formation_known(
+    body: WordFormationKnownIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    pid = pilot.id if pilot else 0
+    data = _settings(db, pid)
+    known = set(data.get("wf_known") or []) if isinstance(data.get("wf_known"), list) else set()
+    eid = str(body.entry_id)
+    if body.known:
+        known.add(eid)
+    else:
+        known.discard(eid)
+    data["wf_known"] = sorted(known)
+    _wf_save(db, pid, data)
+    return {"ok": True, "entry_id": eid, "known": body.known}
+
+
+@router.post("/word-formation/rep")
+def word_formation_rep(
+    body: WordFormationRepIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    pid = pilot.id if pilot else 0
+    data = _settings(db, pid)
+    reps = dict(data.get("wf_reps") or {}) if isinstance(data.get("wf_reps"), dict) else {}
+    target = int(data.get("wf_rep_target") or 5)
+    if target not in (5, 10, 15, 20):
+        target = 5
+    eid = str(body.entry_id)
+    score = max(0, min(100, int(body.score)))
+    counted = score > 80
+    if counted:
+        reps[eid] = int(reps.get(eid) or 0) + 1
+    data["wf_reps"] = reps
+    _wf_save(db, pid, data)
+    return {"ok": True, "entry_id": eid, "counted": counted, "reps": int(reps.get(eid) or 0), "target": target}
+
+
+@router.post("/word-formation/target")
+def word_formation_target(
+    body: WordFormationTargetIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    pid = pilot.id if pilot else 0
+    data = _settings(db, pid)
+    target = int(body.target)
+    if target not in (5, 10, 15, 20):
+        raise HTTPException(400, "target must be one of 5,10,15,20")
+    data["wf_rep_target"] = target
+    _wf_save(db, pid, data)
+    return {"ok": True, "target": target}
+
+
 @router.get("/hub-stats")
 def hub_stats(db: Session = Depends(get_db), pilot: Pilot | None = Depends(get_optional_pilot)) -> dict:
     pid = pilot.id if pilot else None
@@ -2562,10 +2682,15 @@ def hub_stats(db: Session = Depends(get_db), pilot: Pilot | None = Depends(get_o
     verbs = packs.all_verbs()
     v_slugs = [v.get("lemma") for v in verbs if v.get("lemma")]
     v_known = _known_slugs(db, pid, v_slugs)
+    wf_entries = packs.word_formation_entries()
+    wf_ids = {_wf_entry_id(e) for e in wf_entries}
+    settings = _settings(db, pid or 0)
+    wf_known = [x for x in (settings.get("wf_known") or []) if x in wf_ids] if isinstance(settings.get("wf_known"), list) else []
     return {
         "cefr": {"total": cefr_total, "known": cefr_known, "levels": level_rows, "ready": True},
         "verbs": {"total": len(verbs), "known": len(v_known), "ready": bool(verbs)},
         "book": {"ready": True},
+        "word_formation": {"total": len(wf_entries), "known": len(wf_known), "ready": bool(wf_entries)},
     }
 
 
@@ -3463,3 +3588,237 @@ def practice_task_events(
             for r in rows
         ],
     }
+
+
+# ---------- Phrasal verbs (restored from master) ----------
+
+class PhrasalKnown(Base):
+    __tablename__ = "phrasal_known"
+    __table_args__ = (
+        UniqueConstraint("pilot_id", "entry_id", name="uq_phrasal_known_pilot_entry"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    pilot_id: Mapped[int] = mapped_column(Integer, index=True)
+    entry_id: Mapped[str] = mapped_column(String(128), index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class PhrasalKnownIn(BaseModel):
+    entry_id: str = Field(min_length=1, max_length=128)
+    known: bool
+
+
+def _ensure_phrasal_known_table(db: Session) -> None:
+    PhrasalKnown.__table__.create(bind=db.get_bind(), checkfirst=True)
+
+
+def _get_phrasal_known_ids(db: Session, pilot_id: int) -> list[str]:
+    _ensure_phrasal_known_table(db)
+    rows = db.query(PhrasalKnown).filter_by(pilot_id=pilot_id).all()
+    return sorted(r.entry_id for r in rows)
+
+
+
+PHRASAL_REP_TARGETS = (5, 10, 15, 20)
+PHRASAL_REP_THRESHOLD = 80
+
+
+class PhrasalRep(Base):
+    __tablename__ = "phrasal_reps"
+    __table_args__ = (
+        UniqueConstraint("pilot_id", "entry_id", name="uq_phrasal_rep_pilot_entry"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    pilot_id: Mapped[int] = mapped_column(Integer, index=True)
+    entry_id: Mapped[str] = mapped_column(String(128), index=True)
+    count: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class PhrasalRepTarget(Base):
+    __tablename__ = "phrasal_rep_target"
+
+    pilot_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    target: Mapped[int] = mapped_column(Integer, default=5)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class PhrasalRepIn(BaseModel):
+    entry_id: str = Field(min_length=1, max_length=128)
+    score: int = Field(ge=0, le=100)
+
+
+class PhrasalRepTargetIn(BaseModel):
+    target: int
+
+
+def _ensure_phrasal_rep_tables(db: Session) -> None:
+    bind = db.get_bind()
+    PhrasalRep.__table__.create(bind=bind, checkfirst=True)
+    PhrasalRepTarget.__table__.create(bind=bind, checkfirst=True)
+
+
+def _get_phrasal_reps(db: Session, pilot_id: int) -> dict[str, int]:
+    _ensure_phrasal_rep_tables(db)
+    rows = db.query(PhrasalRep).filter_by(pilot_id=pilot_id).all()
+    return {r.entry_id: int(r.count or 0) for r in rows}
+
+
+def _get_phrasal_rep_target(db: Session, pilot_id: int) -> int:
+    _ensure_phrasal_rep_tables(db)
+    row = db.query(PhrasalRepTarget).filter_by(pilot_id=pilot_id).first()
+    if row and int(row.target) in PHRASAL_REP_TARGETS:
+        return int(row.target)
+    return 5
+
+
+@router.get("/phrasal-verbs")
+def phrasal_verbs_list(
+    verb: str | None = None,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Общая база фразовых глаголов (копия десктопного phrasal_verbs.json); ?verb=give — один глагол."""
+    from .english_packs import load_phrasal_verbs
+
+    rows = load_phrasal_verbs()
+    if verb:
+        rows = [v for v in rows if v.get("verb") == verb.strip().lower()]
+    pid = pilot.id if pilot else 0
+    return {
+        "version": 1,
+        "verbs": rows,
+        "known_ids": _get_phrasal_known_ids(db, pid),
+        "reps": _get_phrasal_reps(db, pid),
+        "rep_target": _get_phrasal_rep_target(db, pid),
+    }
+
+
+@router.get("/phrasal-verbs/search")
+def phrasal_verbs_search(
+    q: str,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Поиск по фразовым глаголам по фразе, частицам, значению или примерам."""
+    from .english_packs import load_phrasal_verbs
+
+    verbs = load_phrasal_verbs()
+    ql = (q or "").strip().lower()
+    if not ql:
+        return {"results": []}
+    matched = []
+    for v in verbs:
+        for entry in v.get("entries", []):
+            phrase = (entry.get("phrase") or "").lower()
+            particles = [p.lower() for p in (entry.get("particles") or [])]
+            meaning = (entry.get("meaning_ru") or "").lower()
+            examples = " ".join(e.get("en", "") or "" for e in (entry.get("examples") or [])).lower()
+            examples_ru = " ".join(e.get("ru", "") or "" for e in (entry.get("examples") or [])).lower()
+            if (
+                ql in phrase
+                or any(ql in p for p in particles)
+                or ql in meaning
+                or ql in examples
+                or ql in examples_ru
+            ):
+                matched.append(entry)
+    return {"results": matched}
+
+
+@router.get("/phrasal-verbs/known")
+def phrasal_verbs_known_list(
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Список id фразовых глаголов с отметкой «Знаю»."""
+    pid = pilot.id if pilot else 0
+    return {"known_ids": _get_phrasal_known_ids(db, pid)}
+
+
+@router.post("/phrasal-verbs/known")
+def phrasal_verbs_known_toggle(
+    body: PhrasalKnownIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Сохранить или снять отметку «Знаю» для фразового глагола."""
+    pid = pilot.id if pilot else 0
+    _ensure_phrasal_known_table(db)
+    eid = body.entry_id.strip()
+    existing = db.query(PhrasalKnown).filter_by(pilot_id=pid, entry_id=eid).first()
+    if body.known and existing is None:
+        db.add(PhrasalKnown(pilot_id=pid, entry_id=eid))
+        db.commit()
+    elif (not body.known) and existing is not None:
+        db.delete(existing)
+        db.commit()
+    return {"entry_id": eid, "known": body.known, "known_ids": _get_phrasal_known_ids(db, pid)}
+
+
+@router.post("/phrasal-verbs/reps")
+def phrasal_verbs_reps_record(
+    body: PhrasalRepIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Засчитать качественное повторение фразового глагола строго при score > 80."""
+    pid = pilot.id if pilot else 0
+    _ensure_phrasal_rep_tables(db)
+    eid = body.entry_id.strip()
+    row = db.query(PhrasalRep).filter_by(pilot_id=pid, entry_id=eid).first()
+    incremented = int(body.score) > PHRASAL_REP_THRESHOLD
+    if incremented:
+        if row is None:
+            row = PhrasalRep(pilot_id=pid, entry_id=eid, count=1)
+            db.add(row)
+        else:
+            row.count = int(row.count or 0) + 1
+            row.updated_at = datetime.utcnow()
+        db.commit()
+    count = int(row.count or 0) if row is not None else 0
+    target = _get_phrasal_rep_target(db, pid)
+    return {
+        "entry_id": eid,
+        "count": count,
+        "incremented": incremented,
+        "target": target,
+        "completed": count >= target,
+    }
+
+
+@router.post("/phrasal-verbs/rep-target")
+def phrasal_verbs_rep_target_set(
+    body: PhrasalRepTargetIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Сохранить целевое число качественных повторений (5 / 10 / 15 / 20)."""
+    if int(body.target) not in PHRASAL_REP_TARGETS:
+        raise HTTPException(status_code=422, detail="target must be one of 5, 10, 15, 20")
+    pid = pilot.id if pilot else 0
+    _ensure_phrasal_rep_tables(db)
+    row = db.query(PhrasalRepTarget).filter_by(pilot_id=pid).first()
+    if row is None:
+        db.add(PhrasalRepTarget(pilot_id=pid, target=int(body.target)))
+    else:
+        row.target = int(body.target)
+        row.updated_at = datetime.utcnow()
+    db.commit()
+    return {"target": int(body.target)}
+
+
+@router.get("/phrasal-verbs/{verb}")
+def phrasal_verbs_by_verb(
+    verb: str,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Фразовые глаголы для конкретного базового глагола."""
+    from .english_packs import load_phrasal_verbs
+
+    rows = load_phrasal_verbs()
+    rows = [v for v in rows if v.get("verb") == verb.lower()]
+    return {"verbs": rows}

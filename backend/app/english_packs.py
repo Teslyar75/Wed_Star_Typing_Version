@@ -367,6 +367,39 @@ def search_verbs(query: str, limit: int = 60) -> list[dict]:
     return (first + second)[:limit]
 
 
+def load_phrasal_verbs() -> list[dict]:
+    """Loading phrasal verbs from phrasal_verbs.json."""
+    path = data_dir() / "phrasal_verbs.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return list(data.get("verbs") or [])
+
+
+# ---------- Word formation ----------
+
+@lru_cache(maxsize=2)
+def _load_word_formation_cached(stamp: tuple) -> dict:
+    del stamp
+    path = data_dir() / "word_formation.json"
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"version": 0, "title": "", "lang": "en", "categories": [], "entries": []}
+
+
+def load_word_formation() -> dict:
+    path = data_dir() / "word_formation.json"
+    return _load_word_formation_cached(_stamp(path))
+
+
+def word_formation_entries() -> list[dict]:
+    data = load_word_formation()
+    entries = data.get("entries") or []
+    return list(entries) if isinstance(entries, list) else []
+
+
 def summarize_verb(v: dict) -> dict:
     return {
         "lemma": v.get("lemma"),
