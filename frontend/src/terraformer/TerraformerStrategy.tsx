@@ -1,5 +1,8 @@
 /** Изометрическая стратегия Терраформера на HTML5 Canvas 60 FPS. */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { t } from "../i18n";
+import GameHelpOverlay from "../lounge/GameHelpOverlay";
+import useFullscreenControl from "../lounge/useFullscreenControl";
 import {
   BUILDINGS,
   buildOnTile,
@@ -55,9 +58,13 @@ const TERRAIN_SIDE_R: Record<Terrain, string> = {
 export function TerraformerStrategy({
   robotId,
   onBackToBay,
+  backLabel,
+  embedded = false,
 }: {
   robotId: string;
   onBackToBay: () => void;
+  backLabel?: string;
+  embedded?: boolean;
 }) {
   const robot = robotById(robotId);
   const [state, setState] = useState<StrategyState>(() => loadStrategy() ?? createPlanet(undefined, robot.sight));
@@ -66,7 +73,9 @@ export function TerraformerStrategy({
   const [buildMode, setBuildMode] = useState<BuildingKind | null>(null);
   const [showQuests, setShowQuests] = useState(true);
   const [paused, setPaused] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [statusMsg, setStatusMsg] = useState("ЛКМ — выбрать клетку/стройка · ПКМ — приказ отряду · Space — бурить");
+  const fullscreen = useFullscreenControl();
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const camRef = useRef({ x: 0, y: 0, zoom: 1.0 });
@@ -119,6 +128,18 @@ export function TerraformerStrategy({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === "F1") {
+        e.preventDefault();
+        setHelpOpen((open) => !open);
+        return;
+      }
+      if (helpOpen) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          setHelpOpen(false);
+        }
+        return;
+      }
       const step = 36 / camRef.current.zoom;
       if (e.code === "KeyW" || e.key === "ArrowUp") {
         camRef.current.y += step;
@@ -179,7 +200,7 @@ export function TerraformerStrategy({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [buildMode, centerOnUnit, robot.work, selectedUnitId, state]);
+  }, [buildMode, centerOnUnit, helpOpen, robot.work, selectedUnitId, state]);
 
   // Преобразование координат экрана -> тайл карты
   const pickTile = (clientX: number, clientY: number): { x: number; y: number } | null => {
@@ -460,7 +481,7 @@ export function TerraformerStrategy({
   };
 
   return (
-    <div className="tf-shell" data-nav-lock="1">
+    <div className={`tf-shell${embedded ? " tf-lounge-game" : ""}`} data-nav-lock="1" ref={fullscreen.ref}>
       <div className="card tf-strat-hud">
         <div className="tf-res-row">
           <span>Робот: <strong>{robot.name}</strong></span>
@@ -476,18 +497,41 @@ export function TerraformerStrategy({
           <button type="button" className="btn" onClick={() => setPaused((p) => !p)}>
             {paused ? "▶ Продолжить" : "⏸ Пауза"}
           </button>
-          <button type="button" className="btn" onClick={() => centerOnUnit(state, selectedUnitId)}>
-            ⌖ Отряд (X)
-          </button>
           <button type="button" className="btn" onClick={handleResetPlanet}>
             ↻ Новая планета
           </button>
           <button type="button" className="btn primary" onClick={onBackToBay}>
-            ← Ангар
+            {backLabel ?? "← Ангар"}
+          </button>
+          <button
+            type="button"
+            className="hud-btn"
+            onClick={() => setHelpOpen((open) => !open)}
+            aria-label={t("lounge_help_title")}
+            aria-expanded={helpOpen}
+            data-testid="terraformer-help"
+          >
+            ?
+          </button>
+          <button
+            type="button"
+            className="hud-btn"
+            onClick={() => void fullscreen.toggle()}
+            aria-label={fullscreen.active ? t("lounge_exit_fullscreen") : t("lounge_fullscreen")}
+            aria-pressed={fullscreen.active}
+            data-testid="terraformer-zen"
+          >
+            ⛶
+          </button>
+          <button type="button" className="btn" onClick={() => centerOnUnit(state, selectedUnitId)}>
+            ⌖ Отряд (X)
           </button>
         </div>
       </div>
 
+      {fullscreen.failed && (
+        <p className="game-shell-error" role="status">{t("lounge_fullscreen_failed")}</p>
+      )}
       {state.worm.warning && <div className="tf-worm-alert">{state.worm.warning}</div>}
 
       <div className="tf-strat-body">
@@ -585,6 +629,13 @@ export function TerraformerStrategy({
           </div>
         </aside>
       </div>
+      <GameHelpOverlay
+        open={helpOpen}
+        title={t("terraformer_trainer")}
+        onClose={() => setHelpOpen(false)}
+      >
+        <p>{statusMsg}</p>
+      </GameHelpOverlay>
     </div>
   );
 }

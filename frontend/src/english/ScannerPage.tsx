@@ -15,6 +15,9 @@ type Props = {
   backPage?: EnPage;
   currentSet?: string;
   onBack?: () => void;
+  /** Режим фокуса живёт снаружи: смена слова в списке не должна его сбрасывать. */
+  initialFocus?: boolean;
+  onFocusChange?: (on: boolean) => void;
   onNeighborWord?: (word: string) => void;
   onStartMission?: (mode: "random" | "speaking" | "reading" | "questions", word: string) => void;
 };
@@ -65,6 +68,8 @@ export default function ScannerPage({
   ttsRate = 1,
   currentSet = "top-1000",
   onBack,
+  initialFocus = false,
+  onFocusChange,
   onNeighborWord,
   onStartMission,
 }: Props) {
@@ -78,7 +83,7 @@ export default function ScannerPage({
   const [showTr, setShowTr] = useState(false);
   const [hint, setHint] = useState(false);
   const [ptab, setPtab] = useState<"ipa" | "syl" | "guide" | "notes">("ipa");
-  const [focus, setFocus] = useState(false);
+  const [focus, setFocus] = useState(initialFocus);
   const [booting, setBooting] = useState(!!initialQuery);
   const [wordScale, setWordScale] = useState(1);
   const [matchState, setMatchState] = useState<MatchInfo | null>(null);
@@ -234,6 +239,12 @@ export default function ScannerPage({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+  }, [focus]);
+
+  const focusCb = useRef(onFocusChange);
+  focusCb.current = onFocusChange;
+  useEffect(() => {
+    focusCb.current?.(focus);
   }, [focus]);
 
   // Toggle body class for focus mode CSS

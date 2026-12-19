@@ -5,7 +5,6 @@ export type LangCode = "de" | "en" | "fr" | "es" | "it";
 export type LangPage =
   | "overview"
   | "sets"
-  | "scanner"
   | "practice"
   | "reading"
   | "review"
@@ -141,7 +140,7 @@ export interface LanguageCefrWordsResponse {
   blocks?: number;
 }
 
-export interface LanguageLookupResponse extends LanguageWord {}
+export type LanguageLookupResponse = LanguageWord;
 
 export interface LanguageKnownIn {
   slug: string;

@@ -104,7 +104,7 @@ export function mdToHtml(title: string, body: string): string {
     while (
       i < lines.length &&
       lines[i].trim() &&
-      !/^(#{1,6}\s|[>*+\-]|\d+\.)/.test(lines[i]) &&
+      !/^(#{1,6}\s|[>*+-]|\d+\.)/.test(lines[i]) &&
       !/^\|.+\|$/.test(lines[i].trim())
     ) {
       para.push(lines[i]);

@@ -224,7 +224,8 @@ export default function RadioPanel() {
       if (tagName === "INPUT" || tagName === "TEXTAREA" || tagName === "SELECT") return;
       if (e.key === " ") {
         e.preventDefault();
-        playing ? pause() : resume();
+        if (playing) pause();
+        else resume();
       }
       if (e.key === "ArrowLeft") {
         e.preventDefault();

@@ -114,6 +114,16 @@ body {
   will-change: transform;
 }
 
+/* «Отдых» заполняет рабочую область; игры управляют размером своего поля. */
+.stage > .lounge {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  transform: none !important;
+}
+
 /* Иностранные языки: грамматика крутится колесом, панель не сжимается scale. */
 .stage > .languages {
   overflow-x: hidden !important;
@@ -1181,6 +1191,26 @@ body.en-wh-focus .languages > .hud-btn[data-lang-nav="grid"] {
   display: flex !important;
   flex-direction: column !important;
 }
+/* Режим фокуса сканера (O): прячет шапку и вкладки, но список слов набора остаётся на экране. */
+body.en-sc-focus .en-sets-split {
+  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr) !important;
+}
+body.en-sc-focus .en-sets-split-side {
+  display: flex !important;
+  width: auto !important;
+  max-width: none !important;
+}
+body.en-sc-focus .en-sets-split-list {
+  display: flex !important;
+}
+/* Иностранные языки: в фокусе прячем ряд вкладок (как en-nav-row у английского), список слов остаётся. */
+body.en-sc-focus .languages > .lang-nav-row {
+  display: none !important;
+}
+body.en-sc-focus .languages {
+  height: 100%;
+  min-height: 0;
+}
 
 /* Грамматика всех языков: карточки не схлопываются, у колонок виден ползунок.
    .stage * ставит scrollbar-width:none — для списка уроков и текста урока
@@ -1273,6 +1303,12 @@ body.en-wh-focus .languages > .hud-btn[data-lang-nav="grid"] {
   flex: 0 0 auto !important;
   min-height: auto !important;
   overflow: visible !important;
+}
+.lounge.lounge-lobby .lounge-grid-scroll {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
 }
 .stage .lounge.lounge-lobby .lounge-card.inst-panel {
   height: auto !important;
