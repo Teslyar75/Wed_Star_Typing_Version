@@ -173,7 +173,7 @@ def _engine_or_none(code: str):
 #: Разделы, которые есть только у английского: он живёт отдельным пакетом
 #: `stamina/english` со своими API (склад, глаголы, книга). Это возможности
 #: отсека, а не наполнение склада: пустой склад — всё равно раздел.
-EN_ONLY_SECTIONS = ("warehouse", "verbs", "books")
+EN_ONLY_SECTIONS = ("warehouse", "verbs", "phrasal", "word_formation", "books")
 
 
 def _english_content_present() -> bool:

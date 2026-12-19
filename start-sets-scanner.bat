@@ -5,6 +5,7 @@ cd /d "%~dp0"
 set "DOCKER_EXE=%ProgramFiles%\Docker\Docker\Docker Desktop.exe"
 set "STAMINA_REPO_HOST=D:\Star_Typing"
 set "STAMINA_REPO_ROOT=/stamina-src"
+set "MODELS_DIR=D:/Star_Typing/models"
 
 docker info >nul 2>&1
 if not errorlevel 1 goto docker_ok

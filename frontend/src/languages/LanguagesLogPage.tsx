@@ -18,8 +18,6 @@ export default function LanguagesLogPage({
   onBack,
 }: Props) {
   const attempts = progress.attempts || [];
-  const wrong = attempts.filter((a) => !a.correct);
-  const wrongSlugs = Array.from(new Set(wrong.map((a) => a.slug).filter(Boolean)));
 
   return (
     <div className="lang-log" data-testid="lang-log">

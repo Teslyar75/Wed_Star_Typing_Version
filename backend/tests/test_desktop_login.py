@@ -21,7 +21,11 @@ client = TestClient(app)
 def _desktop_root() -> Path | None:
     here = Path(__file__).resolve()
     web_root = here.parents[2]
-    for candidate in (Path(os.environ.get("STAMINA_REPO_ROOT", "")), web_root.parent):
+    for candidate in (
+        Path(os.environ.get("STAMINA_REPO_ROOT", "")),
+        web_root.parent,
+        web_root.parent / "Star_Typing",
+    ):
         if candidate and (candidate / "stamina" / "languages" / "core").is_dir():
             return candidate
     return None

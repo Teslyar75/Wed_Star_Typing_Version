@@ -25,6 +25,7 @@ function measureAndFit(stage: HTMLElement) {
 
   /* Страницы с собственной прокруткой — не сжимать transform'ом (иначе при XXL всё «перекрывается»). */
   if (
+    panel.classList.contains("lounge") ||
     panel.classList.contains("zone-settings") ||
     panel.classList.contains("bridge-settings") ||
     panel.classList.contains("settings-hub") ||

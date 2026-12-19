@@ -20,7 +20,7 @@ def client(tmp_path, monkeypatch):
     Base.metadata.create_all(bind=engine)
     Session = sessionmaker(bind=engine)
     monkeypatch.setattr(db_source, "SessionLocal", Session)
-    monkeypatch.setenv("CONTENT_SOURCE", "db")
+    monkeypatch.setenv("CONTENT_SOURCE", "local")
 
     with Session() as db:
         db.add(ContentVersion(version="2026.12.6", active=1))
@@ -75,3 +75,18 @@ def test_references_carry_theory(client):
 
 def test_unknown_trainer_is_404(client):
     assert client.get("/api/lounge/trainers/chess/lessons").status_code == 404
+
+
+def test_unseeded_trainer_content_is_reported(tmp_path, monkeypatch):
+    engine = create_engine(f"sqlite:///{(tmp_path / 'empty.db').as_posix()}")
+    Base.metadata.create_all(bind=engine)
+    Session = sessionmaker(bind=engine)
+    monkeypatch.setattr(db_source, "SessionLocal", Session)
+    monkeypatch.setenv("CONTENT_SOURCE", "local")
+
+    from app.main import app
+
+    response = TestClient(app).get("/api/lounge/trainers/vim/lessons")
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "vim trainer content is not seeded in the shared database"

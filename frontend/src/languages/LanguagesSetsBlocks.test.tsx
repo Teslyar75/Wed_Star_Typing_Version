@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initI18n } from "../i18n/setup";
 import LanguagesSetsPage from "./LanguagesSetsPage";
-import type { LanguageProgress, LanguageProfile } from "./types";
+import type { LanguageProfile } from "./types";
 
 const PROFILE = {
   code: "de",
@@ -15,14 +15,6 @@ const PROFILE = {
   counts: { vocab: 18222, examples: 0, levels: 6, lessons: 0, drills: 0, tables: 0 },
   glosses: { ru: 0, en: 0 },
 } as unknown as LanguageProfile;
-
-const PROGRESS = {
-  xp: { total: 0, by_day: {}, best_streak: 0, awarded: {} },
-  cards: {},
-  words: {},
-  settings: { daily_goal: 30, session_len: 10 },
-  attempts: [],
-} as unknown as LanguageProgress;
 
 let container: HTMLDivElement;
 let root: Root;
@@ -81,9 +73,6 @@ async function mountAndOpenA1() {
       <LanguagesSetsPage
         lang={"de" as never}
         profile={PROFILE}
-        progress={PROGRESS}
-        settings={PROGRESS.settings}
-        onOpenScanner={() => undefined}
         onStartMission={() => undefined}
         onLearnCards={() => undefined}
         onDuck={() => undefined}
@@ -128,8 +117,8 @@ describe("блоки набора", () => {
     await act(async () => {
       await Promise.resolve();
     });
-    // Блок 2 начинается со слова 50; страница = 50 / 24 = 2 (нулевая — 0).
-    expect(calls.some((url) => url.includes("/cefr/A1") && url.includes("page=2"))).toBe(true);
+    // Блок = 50 слов целиком: page_size=50, блок 2 → page=1 (границы блоков точные, без нахлёста).
+    expect(calls.some((url) => url.includes("/cefr/A1") && url.includes("page=1") && url.includes("page_size=50"))).toBe(true);
     expect(container.textContent).toContain("блок 2 из 7");
   });
 });

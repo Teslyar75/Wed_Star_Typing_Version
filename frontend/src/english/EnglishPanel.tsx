@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import { useRadio } from "../radio/radioStore";
 import { useReadingPos } from "../reading/positionStore";
-import { EN_PAGES } from "../shell/routes";
 import { registerGoHandler, setDeepRoute, setZoneScreens } from "../shell/routeStore";
 import { isAbortError } from "../shell/requestEpoch";
 import EnglishOverview from "./EnglishOverview";
@@ -18,13 +17,13 @@ import PhrasalVerbsPage from "./PhrasalVerbsPage";
 import ReviewPage from "./ReviewPage";
 import SettingsPage from "./SettingsPage";
 import SetsHubPage from "./SetsHubPage";
+import WordFormationPage from "./WordFormationPage";
 import WarehousePage from "./WarehousePage";
 import type { EnPage, EnProgress, EnSettings } from "./types";
 
 const EN_LABEL: Record<EnPage, string> = {
   overview: "en_overview",
   sets: "en_sets_hub",
-  scanner: "en_scanner",
   practice: "en_missions",
   review: "en_systems_check",
   warehouse: "en_warehouse",
@@ -34,28 +33,29 @@ const EN_LABEL: Record<EnPage, string> = {
   log: "en_log",
   settings: "en_settings",
   "phrasal-verbs": "en_phrasal_tab",
+  "word-formation": "en_word_formation",
 };
 
+/** Порядок верхних вкладок — как на десктопе (stamina/english/screen.py: subpages_for("en")). */
 const PAGES: { id: EnPage; labelKey: string }[] = [
   { id: "overview", labelKey: EN_LABEL.overview },
   { id: "sets", labelKey: EN_LABEL.sets },
-  { id: "scanner", labelKey: EN_LABEL.scanner },
   { id: "practice", labelKey: EN_LABEL.practice },
   { id: "review", labelKey: EN_LABEL.review },
   { id: "warehouse", labelKey: EN_LABEL.warehouse },
   { id: "book", labelKey: EN_LABEL.book },
   { id: "phrasal-verbs", labelKey: EN_LABEL["phrasal-verbs"] },
+  { id: "word-formation", labelKey: EN_LABEL["word-formation"] },
+  { id: "grammar", labelKey: EN_LABEL.grammar },
   { id: "lists", labelKey: EN_LABEL.lists },
   { id: "log", labelKey: EN_LABEL.log },
   { id: "settings", labelKey: EN_LABEL.settings },
-  { id: "grammar", labelKey: EN_LABEL.grammar },
 ];
 
 /** Корневые селекторы активной EN-поверхности — скрытая подстраница не должна оставаться в DOM. */
 export const EN_SURFACE: Record<EnPage, string> = {
   overview: ".en-overview-grid",
   sets: ".en-starmaps",
-  scanner: ".en-scanner",
   practice: ".en-missions, .en-mission-flight, .en-mission-debrief",
   review: ".en-review",
   warehouse: ".en-warehouse",
@@ -65,6 +65,7 @@ export const EN_SURFACE: Record<EnPage, string> = {
   log: ".en-log",
   settings: ".en-settings",
   "phrasal-verbs": ".en-phrasal-verbs",
+  "word-formation": ".en-wf",
 };
 
 export type MissionLaunch = {
@@ -121,12 +122,17 @@ export default function EnglishPanel() {
   const sentenceId = useReadingPos((s) => s.sentenceId);
   const [page, setPage] = useState<EnPage>(() => {
     const en = new URLSearchParams(window.location.search).get("en");
-    return en === "sets" || en === "scanner" ? "sets" : "overview";
+    if (en === "sets" || en === "scanner") return "sets";
+    if (en === "word_formation") return "word-formation";
+    if (en && PAGES.some((p) => p.id === en)) return en as EnPage;
+    return "overview";
   });
   const [scanQ, setScanQ] = useState(() => readLastScan());
   /** последнее слово в зоне сканера — вкладка «Сканер» всегда открывает его */
   const [scanSeed, setScanSeed] = useState(() => readLastScan());
   const [scanBack, setScanBack] = useState<EnPage>("sets");
+  /** слово пришло извне (сканер из другой вкладки/поиск) — держим его выбранным, а не первое из набора */
+  const [scanPin, setScanPin] = useState(false);
   const [missionLaunch, setMissionLaunch] = useState<MissionLaunch>({});
   const [missionKey, setMissionKey] = useState(0);
   const [prog, setProg] = useState<EnProgress>(STUB_PROG);
@@ -302,39 +308,56 @@ export default function EnglishPanel() {
     writeLastScan(w);
   };
 
+  /** Сканер больше не отдельная вкладка: слово открывается на едином экране «Наборы» (список слева, сканер справа). */
   const openScanner = (word: string, back?: EnPage) => {
     const w = word.trim();
-    setScanBack(back ?? (page === "scanner" ? scanBack : page));
+    setScanBack(back ?? (page === "sets" ? scanBack : page));
     if (w) rememberScan(w);
-    setPage("scanner");
+    setScanPin(!!w);
+    setHubTab("std");
+    setPage("sets");
     void reloadMeta();
   };
 
-  /** вкладка «Сканер» = тот же экран, что из карты: последнее слово (или пустой seed → WOD внутри) */
+  const lastScanWord = () => scanSeed.trim() || scanQ.trim() || readLastScan();
+
   const go = (name: EnPage) => {
-    if (name === "scanner") {
-      const last = scanSeed.trim() || scanQ.trim() || readLastScan();
-      openScanner(last, page === "scanner" ? scanBack : page);
-      return;
+    if (name === "sets") {
+      setHubTab("std");
+      setScanBack("sets");
+      setScanPin(false);
     }
-    if (name === "sets") setHubTab("std");
     setPage(name);
     void reloadMeta();
   };
 
   useEffect(() => {
     registerGoHandler((slugs) => {
-      const id = slugs[0] as EnPage | undefined;
-      if (id && PAGES.some((p) => p.id === id)) go(id);
+      const id = slugs[0];
+      // старая ссылка «scanner» → единый экран «Наборы» с последним словом
+      if (id === "scanner") {
+        openScanner(lastScanWord(), page === "sets" ? scanBack : page);
+        return;
+      }
+      if (id === "word_formation") {
+        go("word-formation");
+        return;
+      }
+      if (id && PAGES.some((p) => p.id === id)) go(id as EnPage);
     });
     return () => registerGoHandler(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- регистрация на mount/смену go
   }, [page, scanSeed, scanQ, scanBack]);
 
   const openSets = (setId: string) => {
+    // «Словообразование» на десктопе — отдельная верхняя вкладка, а не под-вкладка «Наборов».
+    if (setId === "word_formation") {
+      setPage("word-formation");
+      return;
+    }
     // Плитки обзора CEFR / Глаголы / Из книги открывают свою вкладку хаба, а не частотную карту.
     if (setId === "cefr" || setId === "verbs" || setId === "book") {
-      setHubTab(setId);
+      setHubTab(setId as "cefr" | "verbs" | "book");
     } else {
       setHubTab("std");
       setMissionSet(setId);
@@ -363,7 +386,7 @@ export default function EnglishPanel() {
 
   const runScan = () => {
     const q = scanQ.trim() || scanSeed.trim() || readLastScan();
-    openScanner(q, page === "scanner" ? scanBack : page);
+    openScanner(q, page === "sets" ? scanBack : page);
   };
 
   const navLabel = (id: EnPage, base: string) => {
@@ -445,40 +468,13 @@ export default function EnglishPanel() {
           rootClass="en-starmaps"
           initialTab={hubTab}
           currentSet={missionSet}
-          onOpenScanner={(w) => openScanner(w, "sets")}
-          onStartMission={(id) => startMission({ mode: "random", source: "set", setId: id })}
-          onLearnCards={(id) => {
-            setMissionSet(id);
-            startReview();
-          }}
           onSetChange={setMissionSet}
           onDuck={onDuck}
           ttsRate={settings?.tts_rate ?? 1}
           onPracticeBook={() => startMission({ mode: "speaking", source: "book", autoStart: true })}
           initialWord={scanSeed}
-          onWordMission={(mode, word) =>
-            startMission({ mode, source: "set", setId: missionSet, single: word, autoStart: true })
-          }
-        />
-      )}
-
-      {page === "scanner" && (
-        <SetsHubPage
-          rootClass="en-scanner"
-          initialTab="std"
-          currentSet={missionSet}
-          onOpenScanner={(w) => openScanner(w, "sets")}
-          onStartMission={(id) => startMission({ mode: "random", source: "set", setId: id })}
-          onLearnCards={(id) => {
-            setMissionSet(id);
-            startReview();
-          }}
-          onSetChange={setMissionSet}
-          onDuck={onDuck}
-          ttsRate={settings?.tts_rate ?? 1}
-          onPracticeBook={() => startMission({ mode: "speaking", source: "book", autoStart: true })}
-          initialWord={scanSeed}
-          onBack={() => go(scanBack || "sets")}
+          pinWord={scanPin}
+          onBack={scanBack !== "sets" ? () => go(scanBack) : undefined}
           onWordMission={(mode, word) =>
             startMission({ mode, source: "set", setId: missionSet, single: word, autoStart: true })
           }
@@ -514,7 +510,7 @@ export default function EnglishPanel() {
           onDuck={onDuck}
           ttsRate={settings?.tts_rate ?? 1}
           defaultGoal={settings?.warehouse_passes ?? 2}
-          onOpenScanner={() => go("scanner")}
+          onOpenScanner={() => openScanner(lastScanWord(), "warehouse")}
         />
       )}
 
@@ -543,6 +539,8 @@ export default function EnglishPanel() {
       {page === "settings" && <SettingsPage onChange={setSettings} />}
 
       {page === "phrasal-verbs" && <PhrasalVerbsPage />}
+
+      {page === "word-formation" && <WordFormationPage onDuck={onDuck} ttsRate={settings?.tts_rate ?? 1} />}
     </div>
   );
 }
