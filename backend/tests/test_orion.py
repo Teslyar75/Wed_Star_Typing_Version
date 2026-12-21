@@ -156,7 +156,7 @@ def test_default_orion_passenger() -> None:
 def test_default_orion_model() -> None:
     c, _ = _pilot()
     orion = next(a for a in c.get("/api/orion/agents").json()["items"] if a["agent_id"] == "orion")
-    assert orion["model"] == "opencode/deepseek-v4.1-flash-free"
+    assert orion["model"] == "freellmapi/gemini-3.5-flash-lite"
     assert orion["kind"] == "opencode"
 
 
@@ -173,7 +173,7 @@ def test_opencode_bridge_chat(monkeypatch) -> None:
     monkeypatch.setattr("app.api_orion.call_opencode", fake)
     r = c.post("/api/orion/chat", json={"text": "привет, кто ты?"}).json()
     assert r["reply"] == "ответ deepseek с борта"
-    assert seen["model"] == "opencode/deepseek-v4.1-flash-free"
+    assert seen["model"] == "freellmapi/gemini-3.5-flash-lite"
     assert seen["profile"] == "orion-commander"
     assert "привет" in seen["prompt"]
 

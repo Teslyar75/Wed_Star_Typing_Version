@@ -1,5 +1,5 @@
 /** Корневая панель «ИНОСТРАННЫЕ ЯЗЫКИ» — селектор языков + под-страницы. */
-import { useEffect, useRef, useState, lazy, Suspense } from "react";
+import { useEffect, useState, lazy, Suspense } from "react";
 import { t } from "../i18n";
 import { useRadio } from "../radio/radioStore";
 import { setDeepRoute, setZoneScreens } from "../shell/routeStore";
@@ -16,7 +16,6 @@ import LanguagesListsPage from "./LanguagesListsPage";
 import LanguagesLogPage from "./LanguagesLogPage";
 import LanguagesSettingsPage from "./LanguagesSettingsPage";
 import LanguagesGrammarPage from "./LanguagesGrammarPage";
-import LanguagesScannerPage from "./LanguagesScannerPage";
 const EnglishPanel = lazy(() => import("../english/EnglishPanel"));
 import type { LangCode, LangPage, LanguagePlugin, LanguageProfile, LanguageProgress } from "./types";
 import { fetchLanguages, fetchLanguageProfile, fetchLanguageProgress, withEnglishCard } from "./api";
@@ -26,7 +25,6 @@ import { fetchLanguages, fetchLanguageProfile, fetchLanguageProgress, withEnglis
 const LANG_LABEL: Record<LangPage, string> = {
   overview: "en_overview",
   sets: "en_sets_hub",
-  scanner: "en_scanner",
   practice: "en_missions",
   reading: "en_reading",
   review: "en_systems_check",
@@ -46,7 +44,6 @@ const PAGES: { id: LangPage; labelKey: string }[] = LANGUAGES_PAGES.map((id) => 
 export const LANG_SURFACE: Record<LangPage, string> = {
   overview: ".lang-overview",
   sets: ".lang-sets",
-  scanner: ".lang-scanner",
   practice: ".lang-practice",
   reading: ".lang-reading",
   review: ".lang-review",
@@ -131,10 +128,11 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
   const [scanQ, setScanQ] = useState("");
   const [scanSeed, setScanSeed] = useState("");
   const [scanBack, setScanBack] = useState<LangPage>("sets");
+  /** слово пришло извне (поиск в шапке, Лог, Склад…) — держим его выбранным, а не первое из набора */
+  const [scanPin, setScanPin] = useState(false);
   const [prog, setProg] = useState<LanguageProgress>(STUB_PROG);
   const [settings, setSettings] = useState<LanguageProgress["settings"] | null>(null);
-  const [_whCount, _setWhCount] = useState(0);
-  const [_seedHint, _setSeedHint] = useState("");
+  const [whCount, setWhCount] = useState(0);
   const [missionLaunch, setMissionLaunch] = useState<{
     mode?: "random" | "speaking" | "reading" | "questions";
     source?: string;
@@ -147,7 +145,6 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
   const [missionKey, setMissionKey] = useState(0);
   const setDuck = useRadio((s) => s.setDuck);
   const duckOnType = useRadio((s) => s.duckOnType);
-  const _seedBusy = useRef(false);
 
   const onDuck = (on: boolean) => {
     if (duckOnType) setDuck(on);
@@ -175,7 +172,9 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
     setLangProfile(null);
     setProg(STUB_PROG);
     setSettings(null);
-    _setWhCount(0);
+    setWhCount(0);
+    setScanBack("sets");
+    setScanPin(false);
     if (!currentLang) return;
     const saved = readLastScan(currentLang);
     setScanQ(saved);
@@ -220,19 +219,25 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
     writeLastScan(currentLang, w);
   };
 
+  /** Сканер больше не отдельная вкладка: слово открывается на едином экране «Наборы» (список слева, сканер справа). */
   const openScanner = (word: string, back?: LangPage) => {
-    const w = word.trim();
-    setScanBack(back ?? (page === "scanner" ? scanBack : page));
+    const w = word.trim() || (currentLang ? readLastScan(currentLang) : "");
+    setScanBack(back ?? (page === "sets" ? scanBack : page));
     if (w) rememberScan(w);
-    setPage("scanner");
+    setScanPin(!!w);
+    setPage("sets");
   };
 
   const go = (name: LangPage) => {
+    if (name === "sets") {
+      setScanBack("sets");
+      setScanPin(false);
+    }
     setPage(name);
   };
 
-  const openSets = (setId: string) => {
-    setPage("sets");
+  const openSets = () => {
+    go("sets");
   };
 
   const startMission = (opts: {
@@ -264,7 +269,7 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
 
   const runScan = () => {
     const q = scanQ.trim() || scanSeed.trim() || (currentLang ? readLastScan(currentLang) : "");
-    openScanner(q, page);
+    openScanner(q, page === "sets" ? scanBack : page);
   };
 
   const selectLanguage = (lang: LangCode) => {
@@ -282,7 +287,7 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
       const due = Object.values(prog.cards).filter((c) => c.due <= Date.now()).length;
       if (due > 0) return `${base} (${due})`;
     }
-    if (id === "warehouse" && _whCount > 0) return `${base} (${_whCount})`;
+    if (id === "warehouse" && whCount > 0) return `${base} (${whCount})`;
     return base;
   };
 
@@ -348,8 +353,6 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
         )}
       </div>
 
-      {_seedHint ? <p className="muted lang-seed-hint">{_seedHint}</p> : null}
-
       {!currentLang && (
         <LanguagesOverview
           plugins={plugins}
@@ -366,7 +369,7 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
           plugin={profile}
           progress={prog}
           settings={settings}
-          whCount={_whCount}
+          whCount={whCount}
           onStartLesson={startReview}
           onQuickMission={() => startMission({ mode: "random", source: "set" })}
           onOpenSet={openSets}
@@ -375,25 +378,13 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
         />
       )}
 
-      {currentLang && page === "scanner" && (langProfile || STUB_PROG) && (
-        <LanguagesScannerPage
-          key={currentLang} lang={currentLang}
-          initialQuery={scanSeed || scanQ}
-          _onDuck={onDuck}
-          backPage={scanBack === "lists" ? "sets" : scanBack}
-          onBack={() => go(scanBack === "scanner" ? "sets" : scanBack)}
-          _onNeighborWord={(w) => rememberScan(w)}
-          onStartMission={(mode, word) => startMission({ mode, source: "set", single: word })}
-        />
-      )}
-
       {currentLang && page === "sets" && (langProfile || STUB_PROG) && (
         <LanguagesSetsPage
           key={currentLang} lang={currentLang}
           profile={profile}
-          progress={prog}
-          settings={settings}
-          onOpenScanner={(w) => openScanner(w, "sets")}
+          initialWord={scanSeed}
+          pinWord={scanPin}
+          onBack={scanBack !== "sets" ? () => go(scanBack) : undefined}
           onWordMission={(mode, word) => startMission({ mode, source: "set", single: word })}
           onStartMission={(id) => startMission({ mode: "random", source: "set", setId: id })}
           onLearnCards={(id) => startMission({ mode: "random", source: "set", setId: id })}
@@ -453,6 +444,14 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
           onDuck={onDuck}
           onOpenScanner={(w) => openScanner(w, "warehouse")}
           onBack={() => go("overview")}
+        />
+      )}
+
+      {currentLang && page === "lists" && (langProfile || STUB_PROG) && (
+        <LanguagesListsPage
+          key={currentLang}
+          code={currentLang}
+          onOpenScanner={(w) => openScanner(w, "lists")}
         />
       )}
 

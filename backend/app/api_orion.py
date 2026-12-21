@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.parse import urlparse, urlunparse
 
 import httpx
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import Boolean, DateTime, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, Session, mapped_column
@@ -462,6 +462,42 @@ def opencode_status() -> dict:
         }
 
 
+# ---------- голос: серверное распознавание речи (Vosk, офлайн) ----------
+@router.get("/asr/status")
+def orion_asr_status() -> dict:
+    from app.orion_asr import asr_status
+
+    return asr_status()
+
+
+@router.post("/asr")
+async def orion_asr(
+    audio: UploadFile = File(...),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    from app.orion_asr import asr_status, recognize_wav
+
+    who = f"p{pilot.id}" if pilot else "anon"
+    if not rate_ok(f"orion-asr:{who}", 60, 60):
+        raise HTTPException(429, "rate_limited")
+    st = asr_status()
+    if not st.get("ok"):
+        raise HTTPException(503, st.get("reason") or "asr unavailable")
+    raw = await audio.read()
+    if not raw or len(raw) < 44:
+        raise HTTPException(400, "empty audio")
+    if len(raw) > 12_000_000:
+        raise HTTPException(413, "audio too large")
+    if raw[:4] != b"RIFF" or raw[8:12] != b"WAVE":
+        raise HTTPException(422, "audio must be WAV 16-bit PCM")
+    try:
+        alts = recognize_wav(raw)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(422, f"recognize failed: {exc}") from exc
+    text = alts[0] if alts else ""
+    return {"text": text, "alternatives": alts, "engine": "vosk-ru"}
+
+
 # ---------- эндпоинты ----------
 @router.get("/config")
 def get_config(db: Session = Depends(get_db), pilot: Pilot | None = Depends(get_optional_pilot)) -> dict:
@@ -525,7 +561,14 @@ def chat(body: ChatIn, db: Session = Depends(get_db), pilot: Pilot | None = Depe
             if boarded.kind == "opencode":
                 profile = OPENCODE_PROFILES.get(boarded.access or "crew", "orion-chat")
                 model = boarded.model or settings.orion_opencode_model or DEFAULT_AGENT["model"]
-                reply = call_opencode(prompt, model, profile)
+                try:
+                    reply = call_opencode(prompt, model, profile)
+                except ProviderError as exc:
+                    code = str(exc)
+                    if model != "freellmapi/auto" and (code in ("empty", "opencode_fail") or code.startswith("http_5")):
+                        reply = call_opencode(prompt, "freellmapi/auto", profile)
+                    else:
+                        raise
                 used, agent_tag = "byo", boarded.name or boarded.agent_id
             elif boarded.kind == "github_bridge":
                 raise ProviderError("github_bridge_later")
@@ -865,7 +908,7 @@ DEFAULT_AGENT = {
     "access": "commander",
     "enabled": True,
     "voice": "ship",
-    "model": "opencode/deepseek-v4.1-flash-free",
+    "model": "freellmapi/gemini-3.5-flash-lite",
     "note": "Бортовой разум: доклад отсека, порядок на корабле, новый функционал",
 }
 OPENCODE_PROFILES = {"commander": "orion-commander", "observer": "orion-recon", "crew": "orion-chat"}

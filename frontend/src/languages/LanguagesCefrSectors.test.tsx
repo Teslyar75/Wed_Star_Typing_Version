@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initI18n } from "../i18n/setup";
 import LanguagesOverview from "./LanguagesOverview";
-import type { LanguageProfile, LanguageProgress } from "./types";
+import type { LanguageProgress } from "./types";
 
 const PLUGIN = {
   code: "de",

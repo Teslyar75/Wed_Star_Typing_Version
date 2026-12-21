@@ -45,6 +45,46 @@ def test_vim_references_carry_theory_and_keys():
     assert any("Esc" in (entry.get("cmd") or "") for entry in modes["entries"])
 
 
+@pytest.mark.parametrize(
+    ("trainer", "source_file"),
+    [
+        ("docker", "docker_trainer.py"),
+        ("linux", "linux_trainer.py"),
+        ("powershell", "powershell_trainer.py"),
+    ],
+)
+def test_terminal_content_matches_desktop_sources(trainer, source_file):
+    from app.config import settings
+    from app.lounge_sim import missions as web_missions
+    from app.lounge_sim import docker_reference, linux_reference, powershell_reference
+    from app.seed_content import build_terminal_lessons, build_terminal_references
+
+    if not (settings.repo_root() / "stamina" / "lounge" / source_file).is_file():
+        pytest.skip("desktop terminal trainer data not available")
+
+    lessons = build_terminal_lessons(trainer)
+    expected_missions = web_missions.MISSIONS_BY_KIND[trainer]
+    assert len(lessons) == len(expected_missions)
+    for lesson, expected in zip(lessons, expected_missions):
+        assert lesson["lesson_id"] == expected["id"]
+        assert lesson["body"] == {key: value for key, value in expected.items() if key != "check"}
+
+    reference_modules = {
+        "docker": docker_reference,
+        "linux": linux_reference,
+        "powershell": powershell_reference,
+    }
+    refs = build_terminal_references(trainer)
+    expected_topics = reference_modules[trainer].topics()
+    assert len(refs) == len(expected_topics)
+    for topic, expected in zip(refs, expected_topics):
+        assert topic["topic_id"] == expected["id"]
+        assert topic["title_key"] == expected["title"]
+        assert topic["blurb_key"] == expected.get("blurb", "")
+        assert topic["theory"] == expected.get("theory", [])
+        assert topic["entries"] == expected.get("commands", [])
+
+
 @pytest.mark.skipif(
     not (_desktop_root() / "stamina" / "lounge" / "vim_course_base.py").is_file(),
     reason="desktop vim data not available",

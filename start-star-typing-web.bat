@@ -17,6 +17,7 @@ set "LOG=%TEMP%\star-typing-web.log"
 REM Port 80 by default; can be preset:  set WEB_PORT=8080
 set "PORT=80"
 if not "%WEB_PORT%"=="" set "PORT=%WEB_PORT%"
+set "MODELS_DIR=D:/Star_Typing/models"
 set "URL=http://localhost"
 if not "%PORT%"=="80" set "URL=http://localhost:%PORT%"
 
@@ -159,7 +160,7 @@ if /I "%~1"=="/rebuild" set "DO_BUILD=1"
 if /I "%~1"=="--rebuild" set "DO_BUILD=1"
 REM Имена образов зависят от имени проекта compose (папки), а не зашиты:
 REM раньше здесь стояли web_star_typing-*, и в другой папке скрипт всегда собирал заново.
-for %%F in ("%~dp0.") do set "PROJ=%%~nxF"
+set "PROJ=web_star_typing"
 docker image inspect !PROJ!-frontend >nul 2>&1
 if errorlevel 1 set "DO_BUILD=1"
 docker image inspect !PROJ!-backend >nul 2>&1

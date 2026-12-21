@@ -2,11 +2,92 @@
 
 from __future__ import annotations
 
+import json
 import uuid
 
+import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import NullPool
 
+import app.content_db_source as db_source
+from app.content_models import ContentLesson, ContentReference, ContentVersion
+from app.db import Base, get_db
+from app.lounge_sim.engine import REF_BY_KIND, VALID_KINDS
+from app.lounge_sim.missions import MISSIONS_BY_KIND
 from app.main import app
+
+
+def _make_session(tmp_path, name: str):
+    engine = create_engine(
+        f"sqlite:///{(tmp_path / name).as_posix()}",
+        connect_args={"check_same_thread": False},
+        poolclass=NullPool,
+    )
+    Base.metadata.create_all(bind=engine)
+    return engine, sessionmaker(bind=engine, autoflush=False, autocommit=False)
+
+
+def _seed_terminal_content(Session) -> None:
+    version = "2026.12.16"
+    with Session() as db:
+        db.add(ContentVersion(version=version, active=1))
+        for kind in VALID_KINDS:
+            for order_no, mission in enumerate(MISSIONS_BY_KIND[kind], start=1):
+                body = {k: v for k, v in mission.items() if k != "check"}
+                db.add(
+                    ContentLesson(
+                        content_version=version,
+                        trainer=kind,
+                        lesson_id=str(mission["id"]),
+                        order_no=order_no,
+                        module_id=str(mission.get("module") or ""),
+                        title_key=str(mission.get("title") or ""),
+                        keys=str(mission.get("keys") or ""),
+                        body_json=json.dumps(body, ensure_ascii=False),
+                    )
+                )
+            for order_no, topic in enumerate(REF_BY_KIND[kind].topics(), start=1):
+                db.add(
+                    ContentReference(
+                        content_version=version,
+                        trainer=kind,
+                        topic_id=str(topic["id"]),
+                        order_no=order_no,
+                        title_key=str(topic.get("title") or ""),
+                        blurb_key=str(topic.get("blurb") or ""),
+                        theory_json=json.dumps(list(topic.get("theory") or []), ensure_ascii=False),
+                        entries_json=json.dumps(list(topic.get("commands") or []), ensure_ascii=False),
+                    )
+                )
+        db.commit()
+
+
+@pytest.fixture()
+def seeded_db(tmp_path, monkeypatch):
+    engine, Session = _make_session(tmp_path, "terminal_trainers.db")
+    _seed_terminal_content(Session)
+    monkeypatch.setattr(db_source, "SessionLocal", Session)
+
+    previous = app.dependency_overrides.get(get_db)
+
+    def _override_db():
+        db = Session()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = _override_db
+    try:
+        yield Session
+    finally:
+        if previous is None:
+            app.dependency_overrides.pop(get_db, None)
+        else:
+            app.dependency_overrides[get_db] = previous
+        engine.dispose()
 
 
 def _new_client() -> TestClient:
@@ -17,7 +98,7 @@ def _new_client() -> TestClient:
     return c
 
 
-def test_linux_missions_and_reference() -> None:
+def test_linux_missions_and_reference(seeded_db) -> None:
     with _new_client() as c:
         st = c.get("/api/lounge/terminal/linux/state")
         assert st.status_code == 200
@@ -56,7 +137,7 @@ def test_linux_missions_and_reference() -> None:
         assert j2["score"] == 100
 
 
-def test_powershell_missions_and_calls_persistence() -> None:
+def test_powershell_missions_and_calls_persistence(seeded_db) -> None:
     with _new_client() as c:
         st = c.get("/api/lounge/terminal/powershell/state")
         assert st.status_code == 200
@@ -82,7 +163,7 @@ def test_powershell_missions_and_calls_persistence() -> None:
         assert r6.json()["solved"] is True
 
 
-def test_docker_missions_state_persistence_and_reset() -> None:
+def test_docker_missions_state_persistence_and_reset(seeded_db) -> None:
     with _new_client() as c:
         st = c.get("/api/lounge/terminal/docker/state")
         assert st.status_code == 200
@@ -124,6 +205,18 @@ def test_docker_missions_state_persistence_and_reset() -> None:
         assert rr.status_code == 200
         assert rr.json()["containers_count"] == 0
         assert len(rr.json()["completed_ids"]) == 3
+
+
+def test_unseeded_terminal_trainer_returns_503(tmp_path, monkeypatch) -> None:
+    engine, Session = _make_session(tmp_path, "empty_terminal.db")
+    monkeypatch.setattr(db_source, "SessionLocal", Session)
+    try:
+        with TestClient(app) as c:
+            res = c.get("/api/lounge/terminal/linux/state")
+            assert res.status_code == 503
+            assert "not seeded" in res.json()["detail"]
+    finally:
+        engine.dispose()
 
 
 def test_unknown_kind_returns_404() -> None:

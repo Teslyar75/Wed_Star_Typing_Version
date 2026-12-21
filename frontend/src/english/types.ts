@@ -3,7 +3,6 @@
 export type EnPage =
   | "overview"
   | "sets"
-  | "scanner"
   | "practice"
   | "review"
   | "warehouse"
@@ -12,7 +11,8 @@ export type EnPage =
   | "lists"
   | "log"
   | "settings"
-  | "phrasal-verbs";
+  | "phrasal-verbs"
+  | "word-formation";
 
 export type EnWord = {
   id: number;

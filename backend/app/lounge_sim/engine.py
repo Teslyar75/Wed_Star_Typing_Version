@@ -9,6 +9,7 @@ from typing import Any
 from sqlalchemy import DateTime, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, Session
 
+from app.content_db_source import _DbContentSource
 from app.db import Base
 from app.lounge_sim import docker_reference, linux_reference, powershell_reference
 from app.lounge_sim.docker_sim import DockerSimulator
@@ -28,6 +29,53 @@ TITLE_BY_KIND = {
     "docker": "Docker CLI",
     "powershell": "PowerShell",
 }
+
+
+class TrainerContentUnavailable(RuntimeError):
+    def __init__(self, kind: str, section: str) -> None:
+        self.kind = kind
+        self.section = section
+        super().__init__(f"{kind} trainer {section} are not seeded in the shared database")
+
+
+def _missions_from_database(kind: str) -> list[dict[str, Any]]:
+    lessons = _DbContentSource().trainer_lessons(kind)
+    if not lessons:
+        raise TrainerContentUnavailable(kind, "missions")
+
+    checks = {
+        str(mission["id"]): mission["check"]
+        for mission in MISSIONS_BY_KIND[kind]
+    }
+    missions = []
+    for lesson in lessons:
+        lesson_id = str(lesson.get("id") or "")
+        check = checks.get(lesson_id)
+        if check is None:
+            raise RuntimeError(f"no completion check configured for {kind} mission {lesson_id!r}")
+        missions.append({**lesson, "check": check})
+    return missions
+
+
+def _references_from_database(kind: str) -> list[dict[str, Any]]:
+    topics = _DbContentSource().trainer_references(kind)
+    if not topics:
+        raise TrainerContentUnavailable(kind, "references")
+    return topics
+
+
+def _completions_from_topics(kind: str, topics: list[dict[str, Any]]) -> list[str]:
+    result = []
+    for topic in topics:
+        for command in topic.get("commands", []):
+            words = str(command.get("cmd", "")).split()
+            head = " ".join(words[:2])
+            if not head or head.startswith("-") or head in result:
+                continue
+            if kind == "docker" and not head.startswith("docker"):
+                continue
+            result.append(head)
+    return result
 
 
 class TerminalProgress(Base):
@@ -109,6 +157,8 @@ def _completed_list(row: TerminalProgress) -> list[str]:
 
 
 def get_state(db: Session, pilot_id: int | None, kind: str) -> dict[str, Any]:
+    missions = _missions_from_database(kind)
+    topics = _references_from_database(kind)
     row = _get_or_create_row(db, pilot_id, kind)
     sim = _load_sim(kind, row.sim_state_json)
     done = set(_completed_list(row))
@@ -125,7 +175,7 @@ def get_state(db: Session, pilot_id: int | None, kind: str) -> dict[str, Any]:
             "xp": int(m.get("xp", 30)),
             "done": m["id"] in done,
         }
-        for m in MISSIONS_BY_KIND[kind]
+        for m in missions
     ]
     out: dict[str, Any] = {
         "kind": kind,
@@ -135,7 +185,7 @@ def get_state(db: Session, pilot_id: int | None, kind: str) -> dict[str, Any]:
         "missions": missions_out,
         "completed_ids": [m["id"] for m in missions_out if m["done"]],
         "score": int(row.score or 0),
-        "completions": list(ref.completions()),
+        "completions": _completions_from_topics(kind, topics),
     }
     if kind == "docker" and isinstance(sim, DockerSimulator):
         out["containers_count"] = len(sim.containers)
@@ -145,8 +195,9 @@ def get_state(db: Session, pilot_id: int | None, kind: str) -> dict[str, Any]:
 
 def get_reference(kind: str) -> dict[str, Any]:
     ref = REF_BY_KIND[kind]
+    topics = _references_from_database(kind)
     topics_out = []
-    for tp in ref.topics():
+    for tp in topics:
         topics_out.append({
             "id": tp["id"],
             "title": tp["title"],
@@ -167,8 +218,12 @@ def get_reference(kind: str) -> dict[str, Any]:
         "panel_title": getattr(ref, "PANEL_TITLE", TITLE_BY_KIND[kind]),
         "sim_hint": getattr(ref, "SIM_HINT", ""),
         "real_hint": getattr(ref, "REAL_HINT", ""),
-        "total": int(ref.total()),
-        "supported_count": len(ref.supported()),
+        "total": sum(len(topic["commands"]) for topic in topics_out),
+        "supported_count": sum(
+            command["sim"]
+            for topic in topics_out
+            for command in topic["commands"]
+        ),
         "topics": topics_out,
     }
 
@@ -180,6 +235,7 @@ def exec_command(
     cmd: str,
     mission_id: str | None = None,
 ) -> dict[str, Any]:
+    missions = _missions_from_database(kind)
     row = _get_or_create_row(db, pilot_id, kind)
     sim = _load_sim(kind, row.sim_state_json)
     done = _completed_list(row)
@@ -203,7 +259,6 @@ def exec_command(
     output, exit_code = sim.execute(cmd_clean)
 
     # Проверяем выбранную миссию (или первую незавершённую, если mission_id не указан)
-    missions = MISSIONS_BY_KIND[kind]
     target = None
     if mission_id:
         for m in missions:

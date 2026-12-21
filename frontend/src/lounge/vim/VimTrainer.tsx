@@ -46,6 +46,19 @@ const PRACTICE_LESSON: VimLesson = {
   tasks: [],
 };
 
+const MODULES = [
+  { size: 6, title: "Выживание" },
+  { size: 6, title: "Базовое редактирование" },
+  { size: 6, title: "Уверенное движение" },
+  { size: 6, title: "Инструменты мастера" },
+  { size: 6, title: "Быстрое движение" },
+  { size: 8, title: "Редактирование как язык" },
+  { size: 4, title: "Визуальные режимы" },
+  { size: 5, title: "Поиск и замена" },
+  { size: 4, title: "Автоматизация" },
+  { size: 4, title: "Практикум и экзамен" },
+];
+
 type Props = {
   lessons: VimLesson[];
   topics?: VimTopic[];
@@ -65,14 +78,14 @@ export default function VimTrainer({ lessons, topics = [], completed, onComplete
   const [index, setIndex] = useState(0);
   const [reference, setReference] = useState(false);
   const [sandbox, setSandbox] = useState(false);
+  const [paused, setPaused] = useState(false);
   const [escIsolated, setEscIsolated] = useState(true);
   const [hintIndex, setHintIndex] = useState(0);
-  const [idleKeys, setIdleKeys] = useState(0);
   const [message, setMessage] = useState("");
   const [messageOk, setMessageOk] = useState(false);
   const [version, setVersion] = useState(0); // перерисовка сетки
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const field = useFieldSize(wrapRef);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const field = useFieldSize(gridRef);
   const lesson = sandbox ? PRACTICE_LESSON : lessons[index];
   const isExam = Boolean(lesson?.exam);
   const stateRef = useRef<VimState | null>(null);
@@ -104,7 +117,6 @@ export default function VimTrainer({ lessons, topics = [], completed, onComplete
   useEffect(() => {
     resetLesson(lesson);
     setHintIndex(0);
-    setIdleKeys(0);
   }, [lesson, resetLesson]);
 
   const finish = useCallback(() => {
@@ -176,17 +188,22 @@ export default function VimTrainer({ lessons, topics = [], completed, onComplete
       }
       if (e.key === "F3") {
         e.preventDefault();
-        setEscIsolated((on) => {
-          setMessage(on ? t("vim_esc_free") : t("vim_esc_isolated"));
-          setMessageOk(false);
-          return !on;
-        });
+        setMessage(escIsolated ? t("vim_esc_free") : t("vim_esc_isolated"));
+        setMessageOk(false);
+        setEscIsolated((value) => !value);
         return;
       }
       if (reference) {
         if (e.key === "Escape") {
           e.preventDefault();
           setReference(false);
+        }
+        return;
+      }
+      if (paused) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          setPaused(false);
         }
         return;
       }
@@ -217,10 +234,22 @@ export default function VimTrainer({ lessons, topics = [], completed, onComplete
   const rows = useMemo(() => (state ? gridText(state) : []), [state, version]);
   const pos = state ? [state.x, state.y] : [0, 0];
   const mode = state?.mode ?? "NORMAL";
+  const moduleIndex = MODULES.findIndex((module, idx) => {
+    const start = MODULES.slice(0, idx).reduce((sum, value) => sum + value.size, 0);
+    return index >= start && index < start + module.size;
+  });
+  const moduleStart = MODULES.slice(0, Math.max(0, moduleIndex)).reduce((sum, value) => sum + value.size, 0);
+  const moduleEnd = moduleStart + (MODULES[moduleIndex]?.size ?? lessons.length);
+  const moduleTitle = moduleIndex >= 0
+    ? `Модуль ${moduleIndex + 1}: ${MODULES[moduleIndex]?.title}`
+    : "Экзамен";
 
   const restart = () => resetLesson(lesson);
+  const handleRestart = () => {
+    setPaused(false);
+    restart();
+  };
   const next = () => setIndex((i) => Math.min(lessons.length - 1, i + 1));
-  const prev = () => setIndex((i) => Math.max(0, i - 1));
 
   if (!lesson) {
     return (
@@ -243,45 +272,43 @@ export default function VimTrainer({ lessons, topics = [], completed, onComplete
   const cell = Math.max(
     9,
     Math.min(
-      Math.floor((field.w - 40) / Math.max(20, ...rows.map((row) => row.length))),
-      Math.floor((field.h - 40) / Math.max(8, rows.length)),
+      26,
+      Math.floor((field.w - 24) / Math.max(1, ...rows.map((row) => row.length))),
+      Math.floor((field.h - 24) / Math.max(1, rows.length)),
     ),
   );
+  const keyCaps = [
+    "Esc", "h", "j", "k", "l", "w", "b", "e", "gg", "f", "t", "%", "x", "r",
+    "~", "d", "y", "p", "i", "v", "/", ":", "u", ".", "q", "@", "?",
+  ];
+  const focusKeys = new Set(lesson.focus ?? []);
+  const isoLabel = escIsolated
+    ? "ИЗОЛЯЦИЯ ESC: ВКЛ · F3 — разрешить выход"
+    : "ИЗОЛЯЦИЯ ESC: ВЫКЛ · F3 — изолировать · Esc Esc — выход";
 
   return (
     <GameShell
-      title={`${lesson.title} · ${index + 1}/${lessons.length}`}
-      hint={message || lesson.hint || ""}
+      className="game-shell-vim"
+      title={`${sandbox ? "Песочница" : `${moduleTitle} · Урок ${index + 1} из ${lessons.length}`} · ${lesson.title}`}
+      hint={lesson.keys || ""}
       score={completed.length}
       record={lessons.length}
-      paused={false}
+      paused={paused}
       over={false}
-      onTogglePause={restart}
-      onRestart={restart}
+      onTogglePause={() => setPaused((value) => !value)}
+      onRestart={handleRestart}
       onLobby={onLobby}
-    >
-      <div ref={wrapRef} className="game-shell-field-fill vim-field" data-nav-lock>
-        <div className="vim-toolbar">
-          <button type="button" className="hud-btn" onClick={prev} disabled={index === 0}>
-            ◀
+      secondaryToolbar={
+        <div className="vim-tools" data-nav-group="vim-tools">
+          <button type="button" className="hud-btn amber" onClick={() => setReference((open) => !open)}>
+            {t("vim_reference_title")}
           </button>
           <button type="button" className="hud-btn" onClick={next} disabled={index >= lessons.length - 1}>
-            ▶
+            СЛЕДУЮЩИЙ УРОК ▶
           </button>
-          <span className={`vim-mode mode-${mode.toLowerCase()}`}>
-            {mode === "COMMAND" ? `${state?.commandPrefix}${state?.command}` : mode}
-          </span>
-          {isExam && <span className="vim-exam">{t("vim_exam")}</span>}
-          <span className="vim-keys muted">{lesson.keys}</span>
-          <span className="vim-pos muted">
-            @ {pos[0]},{pos[1]}
-          </span>
-          <span className={`vim-msg${messageOk ? " ok" : ""}`} data-testid="vim-message">
-            {message}
-          </span>
           <button
             type="button"
-            className={`hud-btn${sandbox ? " amber" : ""}`}
+            className={`hud-btn${sandbox ? " vim-sandbox-active" : ""}`}
             onClick={() => setSandbox((on) => !on)}
             data-testid="vim-sandbox-toggle"
           >
@@ -289,52 +316,116 @@ export default function VimTrainer({ lessons, topics = [], completed, onComplete
           </button>
           <button
             type="button"
-            className="hud-btn"
-            onClick={() => setReference((open) => !open)}
-            data-testid="vim-reference-toggle"
+            className={`hud-btn${escIsolated ? " amber" : ""}`}
+            onClick={() => {
+              setMessage(escIsolated ? t("vim_esc_free") : t("vim_esc_isolated"));
+              setMessageOk(false);
+              setEscIsolated((value) => !value);
+            }}
+            data-testid="vim-esc-isolation"
+            aria-pressed={escIsolated}
           >
-            {t("vim_reference_title")} F2
+            {isoLabel}
           </button>
+          <span className="muted vim-tools-note">Клавиши, примеры и теория по темам · F2 в игре</span>
         </div>
-
-        {mode === "COMMAND" && (
-          <div className="vim-cmdline" data-testid="vim-cmdline">
-            {state?.commandPrefix}
-            {state?.command}
-            <span className="vim-cmd-cursor">▏</span>
+      }
+      footer={
+        <div className="vim-footer">
+          <div className="vim-keyboard" aria-label="Клавиши VIM">
+            {keyCaps.map((key) => (
+              <span key={key} className={`vim-keycap${focusKeys.has(key) ? " hot" : ""}`}>
+                {key}
+              </span>
+            ))}
           </div>
-        )}
-
-        <pre
-          className="vim-grid"
-          style={{ fontSize: `${cell}px`, lineHeight: `${cell + 2}px` }}
-          aria-label="vim grid"
-        >
-          {rows.map((row, y) => (
-            <div key={y} className="vim-row">
-              {row.split("").map((ch, x) => {
-                const isCursor = x === pos[0] && y === pos[1];
-                const selected =
-                  state?.visualStart != null &&
-                  ((y > Math.min(state.visualStart[0], pos[1]) &&
-                    y < Math.max(state.visualStart[0], pos[1])) ||
-                    (y === state.visualStart[0] &&
-                      y === pos[1] &&
-                      x >= Math.min(state.visualStart[1], pos[0]) &&
-                      x <= Math.max(state.visualStart[1], pos[0])));
+          <div className="vim-status">
+            <div className="vim-status-mode">
+              <strong>Режим: {mode}</strong>
+              <span>Урок {index + 1}/{lessons.length}</span>
+              <span className={escIsolated ? "vim-iso-on" : "vim-iso-off"}>{isoLabel}</span>
+            </div>
+            <span className="vim-pos">@ {pos[0]},{pos[1]}</span>
+            <span className="vim-status-position">Клавиши: {lesson.keys}</span>
+            <div className="vim-progress" aria-label={`${moduleTitle}: уроки ${moduleStart + 1}–${Math.min(moduleEnd, lessons.length)}`}>
+              <span className="vim-progress-label">{moduleTitle}</span>
+              {lessons.slice(moduleStart, moduleEnd).map((item, pageIndex) => {
+                const lessonIndex = moduleStart + pageIndex;
                 return (
-                  <span
-                    key={x}
-                    className={`vim-cell${isCursor ? " cursor" : ""}${selected ? " selected" : ""}`}
-                  >
-                    {ch === " " ? "\u00a0" : ch}
-                  </span>
+                <span
+                  key={item.id}
+                  className={`vim-progress-dot${completed.includes(lessonIndex) ? " done" : ""}${lessonIndex === index ? " current" : ""}`}
+                />
                 );
               })}
             </div>
-          ))}
-        </pre>
-
+          </div>
+          <p className="vim-footer-hint">{lesson.hint || ""}</p>
+        </div>
+      }
+    >
+      <div className="game-shell-field-fill vim-field" data-nav-lock>
+        {paused && (
+          <div className="vim-paused-overlay" role="status">
+            {t("lounge_pause")}
+          </div>
+        )}
+        <div className="vim-play-area">
+          <div className="vim-board" ref={gridRef}>
+            {mode === "COMMAND" && (
+              <div className="vim-cmdline" data-testid="vim-cmdline">
+                {state?.commandPrefix}
+                {state?.command}
+                <span className="vim-cmd-cursor">▏</span>
+              </div>
+            )}
+            <pre
+              className="vim-grid"
+              style={{ fontSize: `${cell}px`, lineHeight: `${cell + 2}px` }}
+              aria-label="vim grid"
+            >
+              {rows.map((row, y) => (
+                <div key={y} className="vim-row">
+                  {row.split("").map((ch, x) => {
+                    const isCursor = x === pos[0] && y === pos[1];
+                    const selected =
+                      state?.visualStart != null &&
+                      ((y > Math.min(state.visualStart[0], pos[1]) &&
+                        y < Math.max(state.visualStart[0], pos[1])) ||
+                        (y === state.visualStart[0] &&
+                          y === pos[1] &&
+                          x >= Math.min(state.visualStart[1], pos[0]) &&
+                          x <= Math.max(state.visualStart[1], pos[0])));
+                    return (
+                      <span
+                        key={x}
+                        className={`vim-cell${isCursor ? " cursor" : ""}${selected ? " selected" : ""}`}
+                      >
+                        {ch === " " ? "\u00a0" : ch}
+                      </span>
+                    );
+                  })}
+                </div>
+              ))}
+            </pre>
+          </div>
+          <section className="vim-lesson-panel">
+            <h3>{sandbox ? lesson.title : `${moduleTitle} · ${lesson.title}`}</h3>
+            <p>{lesson.desc}</p>
+            <strong className="vim-lesson-keys">Клавиши урока: {lesson.keys}</strong>
+            <p className="vim-lesson-hint">{lesson.hint}</p>
+            {(lesson.tasks ?? []).length > 0 ? (
+              <div className="vim-lesson-tasks">
+                <strong>Задания:</strong>
+                <ol>
+                  {(lesson.tasks ?? []).map((task) => <li key={task}>{task.replace(/^\d+\.\s*/, "")}</li>)}
+                </ol>
+              </div>
+            ) : null}
+            {isExam ? <span className="vim-exam">{t("vim_exam")}</span> : null}
+          </section>
+        </div>
+        <div className={`vim-message-line${messageOk ? " ok" : ""}`} data-testid="vim-message">{message}</div>
         {reference && (
           <VimReference
             topics={topics}
@@ -346,12 +437,6 @@ export default function VimTrainer({ lessons, topics = [], completed, onComplete
             }}
           />
         )}
-
-        <div className="vim-tasks muted">
-          {(lesson.tasks ?? []).map((task) => (
-            <div key={task}>{task}</div>
-          ))}
-        </div>
       </div>
     </GameShell>
   );

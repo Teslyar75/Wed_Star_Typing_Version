@@ -16,6 +16,7 @@ import AgentsPage from "./AgentsPage";
 import OrionLinkIndicator from "./OrionLinkIndicator";
 import { ot } from "./orionI18n";
 import { contextBlock, markSent } from "./marks";
+import { type VoiceCapture, startVoiceCapture } from "./voiceAsr";
 import { useOrionLink } from "./useOrionLink";
 import { useGuide } from "../guide/guideStore";
 import {
@@ -133,7 +134,6 @@ function ChatScreen({ cfg, quotes, onQuotesUsed, draft, setDraft, boardOn, setBo
   const [chatFail, setChatFail] = useState("");
   const [chatOkTick, setChatOkTick] = useState(0);
   const fileRef = useRef<HTMLInputElement | null>(null);
-  const recRef = useRef<{ start: () => void; stop: () => void } | null>(null);
   const autoRef = useRef<number>(0);
   const boardEnd = useRef<HTMLDivElement | null>(null);
 
@@ -222,6 +222,7 @@ function ChatScreen({ cfg, quotes, onQuotesUsed, draft, setDraft, boardOn, setBo
   const whoName = (crew?.name || ot("orion")).toUpperCase();
 
   const send = async (raw?: string) => {
+    window.clearTimeout(autoRef.current);
     const q = (raw ?? draft).trim();
     if ((!q && !imgs.length) || busy) return;
     if (pendingTask) {
@@ -296,79 +297,82 @@ function ChatScreen({ cfg, quotes, onQuotesUsed, draft, setDraft, boardOn, setBo
 
   const armedRef = useRef(false);
   const micGen = useRef(0);
-  const startMic = (hold: boolean) => {
-    const w = window as unknown as { webkitSpeechRecognition?: new () => Rec; SpeechRecognition?: new () => Rec };
-    type Rec = {
-      lang: string; interimResults: boolean; continuous: boolean;
-      onresult: ((ev: { results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
-      onerror: ((ev: { error?: string }) => void) | null; onend: (() => void) | null;
-      start: () => void; stop: () => void;
-    };
-    const Ctor = w.webkitSpeechRecognition || w.SpeechRecognition;
-    if (!Ctor) { setNote(ot("mic_none")); return; }
-    const gen = ++micGen.current;
-    armedRef.current = true;
-    const rec = new Ctor();
-    rec.lang = "ru-RU";
-    rec.interimResults = true;
-    rec.continuous = true;
-    rec.onresult = (ev) => {
-      if (micGen.current !== gen) return;
-      let s = "";
-      const res = ev.results;
-      for (let i = 0; i < res.length; i++) s += res[i][0].transcript;
-      setDraft(s);
-      setListening(ot("listening"));
-      if (autoOn && ev.results[ev.results.length - 1].isFinal && !hold) {
-        window.clearTimeout(autoRef.current);
-        autoRef.current = window.setTimeout(() => {
-          if (micGen.current !== gen) return;
-          stopMic();
-          void send(s);
-        }, 2500);
-      }
-    };
-    rec.onerror = (ev) => {
-      if (micGen.current !== gen) return;
-      const err = ev?.error || "";
-      if (err === "no-speech" || err === "aborted") return;
-      if (err === "not-allowed" || err === "service-not-allowed") {
-        armedRef.current = false;
-        setListening("");
-        setNote(ot("mic_denied"));
-        return;
-      }
-      if (err === "network") setNote(ot("mic_net"));
-    };
-    rec.onend = () => {
-      if (micGen.current !== gen || !armedRef.current) {
-        if (micGen.current === gen) setListening("");
-        return;
-      }
-      window.setTimeout(() => {
-        if (micGen.current !== gen || !armedRef.current) return;
-        try { rec.start(); } catch { /* InvalidStateError — уже слушает */ }
-      }, 120);
-    };
-    recRef.current = rec;
-    try {
-      rec.start();
-      setListening(ot("listening"));
-      setNote("");
-    } catch (e) {
-      armedRef.current = false;
-      setListening("");
-      setNote(ot("error", (e as Error).message || "mic"));
-    }
-  };
-  const stopMic = () => {
-    micGen.current += 1;
+  const capRef = useRef<VoiceCapture | null>(null);
+  const micMode = useRef<"toggle" | "hold">("toggle");
+  const autoOnRef = useRef(autoOn);
+  autoOnRef.current = autoOn;
+
+  const finishMic = async (gen: number, mode: "toggle" | "hold") => {
     armedRef.current = false;
     window.clearTimeout(autoRef.current);
-    try { recRef.current?.stop(); } catch { /* */ }
-    setListening("");
+    const cap = capRef.current;
+    capRef.current = null;
+    if (!cap) { setListening(""); return; }
+    setListening(ot("recognizing"));
+    try {
+      const text = await cap.stop();
+      if (micGen.current !== gen) return;
+      setDraft(text);
+      if (autoOnRef.current && mode === "toggle") {
+        autoRef.current = window.setTimeout(() => {
+          if (micGen.current !== gen) return;
+          void send(text);
+        }, 2500);
+      }
+    } catch (e) {
+      if (micGen.current !== gen) return;
+      const code = (e as Error).message || "mic_fail";
+      if (code === "mic_denied") setNote(ot("mic_denied"));
+      else if (code === "mic_silent") setNote(ot("mic_silent"));
+      else if (code === "no-asr" || code.startsWith("http-5")) setNote(ot("mic_noasr"));
+      else if (code === "network") setNote(ot("mic_net"));
+      else setNote(ot("error", code));
+    } finally {
+      if (micGen.current === gen) setListening("");
+    }
   };
-  const toggleMic = () => { if (armedRef.current || listening) stopMic(); else startMic(false); };
+
+  const startMic = async (mode: "toggle" | "hold" = "toggle") => {
+    if (armedRef.current) return;
+    micMode.current = mode;
+    const gen = ++micGen.current;
+    armedRef.current = true;
+    setListening(ot("listening"));
+    setNote("");
+    try {
+      const cap = await startVoiceCapture({
+        onAutoStop: () => {
+          if (micGen.current !== gen || !armedRef.current) return;
+          void finishMic(gen, micMode.current);
+        },
+      });
+      if (micGen.current !== gen || !armedRef.current) { cap.cancel(); return; }
+      capRef.current = cap;
+    } catch (e) {
+      if (micGen.current !== gen) return;
+      armedRef.current = false;
+      capRef.current = null;
+      setListening("");
+      const code = (e as Error).message;
+      setNote(code === "mic_denied" ? ot("mic_denied") : ot("mic_none"));
+    }
+  };
+
+  const stopMic = () => {
+    const gen = micGen.current;
+    if (!armedRef.current && !capRef.current) {
+      window.clearTimeout(autoRef.current);
+      capRef.current = null;
+      armedRef.current = false;
+      setListening("");
+      return;
+    }
+    void finishMic(gen, micMode.current);
+  };
+  const toggleMic = () => {
+    if (armedRef.current || capRef.current) stopMic();
+    else void startMic("toggle");
+  };
 
   const cycle = async () => {
     if (items.length < 2) { onConnect(); return; }
@@ -485,7 +489,7 @@ function ChatScreen({ cfg, quotes, onQuotesUsed, draft, setDraft, boardOn, setBo
           <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => void onFiles(e.target.files)} />
           <button type="button" className="hud-btn" disabled={!imagesOk} title={imagesOk ? "" : ot("no_images")} onClick={() => fileRef.current?.click()}>📎</button>
           <button type="button" className={"hud-btn" + (listening ? " listening" : "")} data-testid="orion-voice" onClick={() => toggleMic()}>{listening ? ot("voice_stop") : ot("voice_btn")}</button>
-          <button type="button" className="hud-btn" onPointerDown={() => startMic(true)} onPointerUp={stopMic} onPointerCancel={stopMic} onPointerLeave={stopMic}>{ot("hold")}</button>
+          <button type="button" className="hud-btn" onPointerDown={() => void startMic("hold")} onPointerUp={stopMic} onPointerCancel={stopMic} onPointerLeave={stopMic}>{ot("hold")}</button>
           <button type="button" className="hud-btn amber" data-testid="orion-send" disabled={busy || (!draft.trim() && !imgs.length)} onClick={() => void send()}>
             {busy ? ot("stop") : ot("send_enter")}
           </button>

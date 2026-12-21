@@ -1,0 +1,65 @@
+.game-help-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: color-mix(in srgb, var(--st-bg) 62%, transparent);
+}
+
+.game-help-dialog {
+  width: min(48rem, 100%);
+  max-height: min(80vh, 38rem);
+  overflow: auto;
+  border: 2px solid var(--st-accent);
+  background: var(--st-panel);
+  color: var(--st-text);
+  box-shadow: 0 1rem 3rem #0009;
+}
+
+.game-help-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 0.9rem;
+  background: var(--st-accent);
+  color: var(--st-bg);
+}
+
+.game-help-head h2,
+.game-help-head p {
+  margin: 0;
+}
+
+.game-help-head h2 {
+  font-size: 1rem;
+  text-transform: uppercase;
+}
+
+.game-help-head p {
+  margin-top: 0.2rem;
+  color: color-mix(in srgb, var(--st-bg) 72%, var(--st-text));
+  font-size: 0.8rem;
+}
+
+.game-help-content {
+  padding: 1rem;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+.game-help-content p:first-child {
+  margin-top: 0;
+}
+
+.game-help-content p:last-child {
+  margin-bottom: 0;
+}
+
+.game-help-foot {
+  padding: 0.5rem 1rem 0.7rem;
+  border-top: 1px solid var(--st-line);
+  font-size: 0.76rem;
+}

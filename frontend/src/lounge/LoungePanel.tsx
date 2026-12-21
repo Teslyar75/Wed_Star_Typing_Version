@@ -7,16 +7,18 @@ import TetrisGame from "./TetrisGame";
 import BreakoutGame from "./BreakoutGame";
 import VimGame from "./vim/VimGame";
 import TerminalTrainer from "./TerminalTrainer";
+import { TerraformerStrategy } from "../terraformer/TerraformerStrategy";
+import { loadSelectedRobotId } from "../terraformer/robots";
 import { tt, type TerminalKind } from "./terminalI18n";
 
-type GameId = "tetris" | "snake" | "breakout" | "vim" | TerminalKind;
+type GameId = "tetris" | "snake" | "breakout" | "terraformer" | "vim" | TerminalKind;
 
 type GameMeta = {
   id: GameId;
   titleKey: string;
   subKey: string;
   blurbKey: string;
-  tone: "cyan" | "ok" | "purple";
+  tone: "cyan" | "ok" | "purple" | "amber";
   term?: boolean;
 };
 
@@ -36,19 +38,25 @@ const GAMES: GameMeta[] = [
     tone: "ok",
   },
   {
+    id: "breakout",
+    titleKey: "breakout",
+    subKey: "lounge_ark_sub",
+    blurbKey: "lounge_ark_blurb",
+    tone: "purple",
+  },
+  {
+    id: "terraformer",
+    titleKey: "terraformer",
+    subKey: "terraformer_trainer_sub",
+    blurbKey: "lounge_terraformer_blurb",
+    tone: "amber",
+  },
+  {
     id: "vim",
     titleKey: "lounge_vim_title",
     subKey: "lounge_vim_sub",
     blurbKey: "lounge_vim_blurb",
     tone: "ok",
-  },
-  {
-    id: "linux",
-    titleKey: "linux_title",
-    subKey: "linux_sub",
-    blurbKey: "linux_blurb",
-    tone: "ok",
-    term: true,
   },
   {
     id: "docker",
@@ -58,24 +66,18 @@ const GAMES: GameMeta[] = [
     tone: "cyan",
     term: true,
   },
+  { id: "linux", titleKey: "linux_title", subKey: "linux_sub", blurbKey: "linux_blurb", tone: "ok", term: true },
   {
     id: "powershell",
     titleKey: "powershell_title",
     subKey: "powershell_sub",
     blurbKey: "powershell_blurb",
-    tone: "purple",
+    tone: "amber",
     term: true,
-  },
-  {
-    id: "breakout",
-    titleKey: "breakout",
-    subKey: "lounge_ark_sub",
-    blurbKey: "lounge_ark_blurb",
-    tone: "purple",
   },
 ];
 
-const ALL_IDS: GameId[] = ["tetris", "snake", "breakout", "vim", "linux", "docker", "powershell"];
+const ALL_IDS: GameId[] = ["tetris", "snake", "breakout", "terraformer", "vim", "docker", "linux", "powershell"];
 const isTerminalKind = (id: GameId): id is TerminalKind =>
   id === "linux" || id === "docker" || id === "powershell";
 
@@ -108,6 +110,14 @@ function Preview({ id, tone }: { id: GameId; tone: GameMeta["tone"] }) {
             <rect x="82" y="34" width="14" height="14" />
             <rect x="82" y="20" width="14" height="14" className="head" />
             <rect x="120" y="20" width="12" height="12" className="food" />
+          </>
+        )}
+        {id === "terraformer" && (
+          <>
+            <polygon points="100,10 168,46 100,82 32,46" className="terraformer-ground" />
+            <rect x="76" y="39" width="22" height="22" className="terraformer-building" />
+            <rect x="104" y="48" width="18" height="18" className="terraformer-building" />
+            <circle cx="64" cy="48" r="7" className="terraformer-robot" />
           </>
         )}
         {id === "vim" && (
@@ -178,6 +188,7 @@ export default function LoungePanel() {
     tetris: 0,
     snake: 0,
     breakout: 0,
+    terraformer: 0,
     vim: 0,
     linux: 0,
     docker: 0,
@@ -214,6 +225,7 @@ export default function LoungePanel() {
       tetris: 0,
       snake: 0,
       breakout: 0,
+      terraformer: 0,
       vim: 0,
       linux: 0,
       docker: 0,
@@ -279,11 +291,19 @@ export default function LoungePanel() {
         {active === "breakout" && (
           <BreakoutGame record={records.breakout} onLobby={backToLobby} onScore={onScore} />
         )}
+        {active === "terraformer" && (
+          <TerraformerStrategy
+            robotId={loadSelectedRobotId()}
+            onBackToBay={backToLobby}
+            backLabel={t("lounge_back_lobby")}
+            embedded
+          />
+        )}
         {active === "vim" && (
           <VimGame onLobby={backToLobby} onScore={onScore} />
         )}
         {isTerminalKind(active) && (
-          <TerminalTrainer kind={active} onLobby={backToLobby} onScore={onScore} />
+          <TerminalTrainer kind={active} record={records[active]} onLobby={backToLobby} onScore={onScore} />
         )}
       </section>
     );
@@ -296,21 +316,27 @@ export default function LoungePanel() {
         <p className="muted lounge-sub">{t("lounge_blurb_full")}</p>
       </header>
 
-      <div className="lounge-grid" data-nav-group="lounge-games">
-        {GAMES.map((g) => (
-          <article key={g.id} className={`inst-panel lounge-card tone-${g.tone}`}>
-            <div className="lab">{labelOf(g, "subKey")}</div>
-            <h3 className={`lounge-game-title tone-${g.tone}`}>{labelOf(g, "titleKey")}</h3>
-            <p className="lounge-blurb">{labelOf(g, "blurbKey")}</p>
-            <div className="lounge-rec muted">
-              {t("lounge_record")} {records[g.id]}
-            </div>
-            <Preview id={g.id} tone={g.tone} />
-            <button type="button" className={`hud-btn lounge-play-btn tone-${g.tone}`} onClick={() => setActive(g.id)}>
-              ▶ {t("lounge_play")}
-            </button>
-          </article>
-        ))}
+      <div className="lounge-grid-scroll">
+        <div className="lounge-grid" data-nav-group="lounge-games">
+          {GAMES.map((g) => (
+            <article key={g.id} className={`inst-panel lounge-card tone-${g.tone}`} data-game-id={g.id}>
+              <div className="lab">{labelOf(g, "subKey")}</div>
+              <h3 className={`lounge-game-title tone-${g.tone}`}>{labelOf(g, "titleKey")}</h3>
+              <p className="lounge-blurb">{labelOf(g, "blurbKey")}</p>
+              <div className="lounge-rec muted">
+                {t("lounge_record")} {records[g.id]}
+              </div>
+              <Preview id={g.id} tone={g.tone} />
+              <button
+                type="button"
+                className={`hud-btn lounge-play-btn tone-${g.tone}`}
+                onClick={() => setActive(g.id)}
+              >
+                ▶ {t("lounge_play")}
+              </button>
+            </article>
+          ))}
+        </div>
       </div>
 
       <p className="muted lounge-foot">{t("lounge_controls")}</p>

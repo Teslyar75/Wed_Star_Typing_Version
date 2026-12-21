@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str = "sqlite:///./star_typing_web.db"
+    content_source: str = "local"
     secret_key: str = DEFAULT_SECRET
     # dev: разрешить встроенный ключ (только локально/тесты). В проде задайте SECRET_KEY.
     allow_dev_secret: bool = False
@@ -41,7 +42,7 @@ class Settings(BaseSettings):
     orion_opencode_url: str = "http://host.docker.internal:8765"
     orion_opencode_token: str = ""
     orion_opencode_timeout: float = 180.0
-    orion_opencode_model: str = "opencode/deepseek-v4.1-flash-free"
+    orion_opencode_model: str = "freellmapi/gemini-3.5-flash-lite"
     # Разработчик видит все разделы и наборы сразу; остальным доступ открывается
     # постепенно по прогрессу. Список callsign/id через запятую, пусто = никого.
     dev_pilots: str = "George Orwell"
@@ -60,9 +61,9 @@ class Settings(BaseSettings):
     def repo_root(self) -> Path:
         """Корень с пакетом stamina (десктоп) или этот репозиторий.
 
-        Ищем по порядку: явный `STAMINA_REPO_ROOT`, каталог рядом с веб-клоном
-        (`D:\\Star_Typing` при `D:\\Star_Typing\\web_star_typing`), сам веб-клон
-        (если stamina вендорен внутрь), затем прежние имена соседних клонов.
+        Ищем по порядку: явный `STAMINA_REPO_ROOT`, каталог рядом с веб-клоном,
+        отдельную папку `D:\\Star_Typing`, сам веб-клон (если stamina вендорен
+        внутрь), затем прежние имена соседних клонов.
         Признак корня — пакет `stamina/languages/core`.
         """
         if self.stamina_repo_root:
@@ -72,6 +73,7 @@ class Settings(BaseSettings):
         web_root = here.parents[2]
         for candidate in (
             web_root.parent,
+            web_root.parent / "Star_Typing",
             web_root,
             web_root.parent / "My_New_Stamina",
             web_root.parent / "My_Stamina",

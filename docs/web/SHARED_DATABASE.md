@@ -101,9 +101,23 @@
   `grammar_*`), плюс `trainer_lessons(trainer)`, `trainer_lesson(...)`, `trainer_references(...)`;
 - выбор `CONTENT_SOURCE=db` рядом с `local` и `http`; `db` — целевой, `local` — аварийный на время
   заполнения таблиц;
+- API тренажёров читает `content_lessons` и `content_references` напрямую через DB-адаптер, даже
+  если языковые экраны используют локальный fallback;
 - `api_language_learning.py` уже ходит через `get_content_source()`, поэтому маршруты не меняются —
   меняется только источник;
 - строки переводит BFF: `content_strings` для языка запроса, фолбэк ru → en.
+
+В Docker `CONTENT_SOURCE=db` включён по умолчанию. Значение `DATABASE_URL` можно задать в `.env`,
+чтобы подключить веб к тому же Postgres, который использует общая серверная часть. Для запуска без
+Docker параметры читаются из `backend/.env`. VIM-уроки и справка загружаются в выбранную базу из
+desktop-релиза один раз на выпуск:
+
+```bash
+cd backend
+python -m app.seed_content --trainer vim
+```
+
+Если контент не загружен, API тренажёра возвращает `503`, а не пустой успешный список.
 
 ## 6. Как работает десктоп
 

@@ -2,17 +2,98 @@
 .vim-field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   min-height: 0;
   overflow: hidden;
+  padding: 6px;
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--st-bg) 92%, var(--st-panel));
 }
 
-.vim-toolbar {
+.vim-tools {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
+  width: 100%;
+  padding: 0 2px;
+  box-sizing: border-box;
   font: 12px/1.4 ui-monospace, monospace;
+}
+
+.vim-tools-note {
+  min-width: 180px;
+  flex: 1 1 auto;
+}
+
+.vim-sandbox-active {
+  color: var(--st-ok) !important;
+  border-color: var(--st-ok) !important;
+}
+
+.vim-play-area {
+  display: grid;
+  grid-template-columns: minmax(270px, 26%) minmax(0, 1fr);
+  gap: 18px;
+  flex: 1 1 auto;
+  min-height: 0;
+  align-items: start;
+}
+
+.vim-board {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 10px;
+  box-sizing: border-box;
+}
+
+.vim-lesson-panel {
+  min-width: 0;
+  padding: 10px 6px;
+  color: var(--st-text);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.vim-lesson-panel h3 {
+  color: var(--st-accent);
+  margin: 0 0 8px;
+  font-size: 1.02rem;
+}
+
+.vim-lesson-panel p {
+  margin: 0 0 10px;
+}
+
+.vim-lesson-keys {
+  display: block;
+  color: var(--st-cyan);
+  margin: 14px 0;
+}
+
+.vim-lesson-hint {
+  color: var(--st-ok);
+  font-weight: 700;
+}
+
+.vim-lesson-tasks {
+  margin-top: 20px;
+}
+
+.vim-lesson-tasks > strong {
+  color: var(--st-accent);
+}
+
+.vim-lesson-tasks ol {
+  margin: 6px 0 0;
+  padding-left: 1.5rem;
+}
+
+.vim-lesson-tasks li {
+  padding: 2px 0;
 }
 
 .vim-mode {
@@ -32,24 +113,154 @@
 .vim-msg.ok { color: var(--st-ok, #3dba7a); }
 
 .vim-grid {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  justify-content: flex-start;
+  width: max-content;
+  max-width: 100%;
+  min-height: 0;
+  box-sizing: border-box;
   margin: 0;
-  padding: 8px 10px;
-  background: #0b141c;
-  border: 1px solid var(--st-line, #22303c);
-  border-radius: 4px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
   overflow: auto;
   font-family: ui-monospace, "Cascadia Mono", monospace;
   white-space: pre;
-  flex: 0 0 auto;
 }
 
-.vim-row { display: block; }
-.vim-cell { display: inline-block; min-width: 1ch; color: #d8e6f2; }
+.vim-row {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+.vim-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.08em;
+  height: 1.18em;
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--st-muted) 24%, transparent);
+  color: #d8e6f2;
+}
 .vim-cell.selected { background: rgba(240, 160, 48, 0.22); }
 .vim-cell.cursor { background: var(--st-cyan, #3ec6e0); color: #061018; }
 
 .vim-tasks { font-size: 12px; line-height: 1.6; }
 .vim-empty { padding: 24px; text-align: center; }
+
+.vim-message-line {
+  flex: 0 0 auto;
+  min-height: 18px;
+  color: var(--st-muted);
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+
+.vim-message-line.ok { color: var(--st-ok); }
+.vim-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+}
+
+.vim-keyboard {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 3px;
+  overflow: hidden;
+  padding: 0 10px;
+}
+
+.vim-keycap {
+  display: inline-grid;
+  flex: 0 0 26px;
+  height: 22px;
+  place-items: center;
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--st-muted) 38%, var(--st-line));
+  background: var(--st-panel);
+  color: var(--st-muted);
+  font: 0.68rem ui-monospace, monospace;
+}
+
+.vim-keycap.hot {
+  background: color-mix(in srgb, #9b6cff 45%, var(--st-panel));
+  border-color: #9b6cff;
+  color: var(--st-text);
+}
+
+.vim-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 38px;
+  padding: 4px 10px;
+  box-sizing: border-box;
+  background: var(--st-bg);
+  border: 1px solid color-mix(in srgb, var(--st-muted) 35%, var(--st-line));
+  font: 0.72rem/1.3 ui-monospace, monospace;
+}
+
+.vim-status-mode {
+  display: flex;
+  flex-direction: column;
+  min-width: 210px;
+  color: var(--st-cyan);
+}
+
+.vim-status-mode strong {
+  color: var(--st-accent);
+}
+
+.vim-iso-on { color: var(--st-ok); }
+.vim-iso-off { color: var(--st-accent); }
+
+.vim-status-position {
+  flex: 1 1 auto;
+  color: var(--st-text);
+}
+
+.vim-progress {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  padding: 4px 0;
+}
+
+.vim-progress-label {
+  color: var(--st-cyan);
+  font-size: 0.68rem;
+  white-space: nowrap;
+}
+
+.vim-progress-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--st-muted);
+}
+
+.vim-progress-dot.current { background: var(--st-accent); }
+.vim-progress-dot.done { background: var(--st-ok); }
+
+.game-shell-vim .game-shell-title {
+  text-transform: none;
+}
+
+.vim-footer-hint {
+  margin: 0;
+  overflow: hidden;
+  color: var(--st-muted);
+  font: 0.64rem/1.2 ui-monospace, monospace;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 
 /* Справка F2: три колонки — темы, клавиши, карточка. */
 .vim-ref {
@@ -66,6 +277,43 @@
 }
 
 .vim-field { position: relative; }
+
+@media (max-width: 760px) {
+  .vim-play-area {
+    grid-template-columns: minmax(0, 1fr);
+    overflow: auto;
+  }
+
+  .vim-board {
+    width: 100%;
+    min-height: 150px;
+  }
+
+  .vim-status {
+    flex-wrap: wrap;
+  }
+
+  .vim-status-mode {
+    min-width: 150px;
+  }
+
+  .vim-tools-note {
+    display: none;
+  }
+}
+
+.vim-paused-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--st-bg) 70%, transparent);
+  color: var(--st-accent);
+  font-size: clamp(1.5rem, 5vw, 3rem);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
 
 .vim-ref-head {
   display: flex;

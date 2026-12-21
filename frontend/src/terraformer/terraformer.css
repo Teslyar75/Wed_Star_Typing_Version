@@ -9,6 +9,26 @@
   margin: 0 auto;
 }
 
+.tf-lounge-game {
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  max-width: none;
+}
+
+.tf-lounge-game:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  padding: 1rem;
+  box-sizing: border-box;
+  background: var(--st-bg);
+}
+
+.tf-lounge-game .tf-strat-body {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 .tf-head {
   display: flex;
   flex-wrap: wrap;
