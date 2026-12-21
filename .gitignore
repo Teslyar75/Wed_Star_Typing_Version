@@ -22,3 +22,6 @@ frontend/public/models/*.tar.gz
 frontend/public/models/*.zip
 backend/data_cache/
 frontend/*test_output.txt
+
+# Navigation icons inside the Mobile module web build live under assets/node_modules - keep them in git
+!frontend/public/mobile-module/assets/node_modules/

@@ -40,6 +40,8 @@ import { clearDeepRoute } from "./shell/routeStore";
 import { COMM_UNREAD_EVENT } from "./comm/commApi";
 import RadioMinibar from "./radio/RadioMinibar";
 import RadioAudioHost from "./radio/RadioAudioHost";
+import MobileModuleWidget from "./mobileModule/MobileModuleWidget";
+import { useMobileModule } from "./mobileModule/mobileModuleStore";
 import { useCabin } from "./settings/cabinStore";
 import { installStageFit } from "./shell/stageFit";
 import TabErrorBoundary from "./shell/TabErrorBoundary";
@@ -132,6 +134,10 @@ export default function App() {
     if (next === "english") {
       setLangFocus("en");
       next = "languages";
+    }
+    /* Вход в отсек «Языки» — явный выбор «Стандартный вариант» / «Мобильный модуль». */
+    if (next === "languages" && zoneOf(tabRef.current) !== "languages") {
+      useMobileModule.getState().showChooser();
     }
     setTabState((cur) => {
       if (cur !== next) {
@@ -586,6 +592,7 @@ export default function App() {
         </div>
       ) : null}
       <RadioAudioHost />
+      <MobileModuleWidget />
 
       {isBridgeZone(tab) && !alt && !experienced ? (
         <nav

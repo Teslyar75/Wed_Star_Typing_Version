@@ -9,8 +9,32 @@ const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf-8")) a
 /** Локальные e2e могут поднять API на другом порту (8000 часто занят мобильным стеком). */
 const apiTarget = process.env.VITE_API_TARGET || "http://127.0.0.1:8000";
 
+/**
+ * «Мобильный модуль»: /mobile-module и /mobile-module/ -> /mobile-module/index.html
+ * (Vite dev/preview иначе отдают для каталога SPA-оболочку Star Typing Web).
+ * В проде то же делает Caddy (file_server отдаёт index.html каталога) и FastAPI (StaticFiles html=True).
+ */
+function mobileModuleIndex() {
+  const rewrite = (req: { url?: string }, _res: unknown, next: () => void) => {
+    const [path, query] = (req.url ?? "").split("?");
+    if (path === "/mobile-module" || path === "/mobile-module/") {
+      req.url = "/mobile-module/index.html" + (query ? "?" + query : "");
+    }
+    next();
+  };
+  return {
+    name: "mobile-module-index",
+    configureServer(server: { middlewares: { use: (fn: typeof rewrite) => void } }) {
+      server.middlewares.use(rewrite);
+    },
+    configurePreviewServer(server: { middlewares: { use: (fn: typeof rewrite) => void } }) {
+      server.middlewares.use(rewrite);
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), mobileModuleIndex()],
   define: {
     "import.meta.env.VITE_APP_VERSION": JSON.stringify(pkg.version),
   },
