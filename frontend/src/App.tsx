@@ -40,7 +40,7 @@ import { clearDeepRoute } from "./shell/routeStore";
 import { COMM_UNREAD_EVENT } from "./comm/commApi";
 import RadioMinibar from "./radio/RadioMinibar";
 import RadioAudioHost from "./radio/RadioAudioHost";
-import MobileModuleWidget, { LanguagesModeChooser } from "./mobileModule/MobileModuleWidget";
+import MobileModuleWidget from "./mobileModule/MobileModuleWidget";
 import { useMobileModule } from "./mobileModule/mobileModuleStore";
 import { useCabin } from "./settings/cabinStore";
 import { installStageFit } from "./shell/stageFit";
@@ -593,7 +593,6 @@ export default function App() {
       ) : null}
       <RadioAudioHost />
       <MobileModuleWidget />
-      <LanguagesModeChooser />
 
       {isBridgeZone(tab) && !alt && !experienced ? (
         <nav

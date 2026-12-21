@@ -117,13 +117,15 @@
 
 /* Немодальный выбор режима «Языки» */
 .mm-chooser {
-  position: fixed;
-  z-index: 940;
-  top: 4.2rem;
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: min(92vw, 34rem);
-  padding: 0.6rem 0.8rem;
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.6rem;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 0.4rem;
+  padding: 0.3rem 0.6rem;
   border: 1px solid color-mix(in srgb, var(--st-cyan) 45%, var(--st-line));
   border-radius: 10px;
   background: color-mix(in srgb, var(--st-panel) 94%, transparent);
@@ -133,7 +135,6 @@
 .mm-chooser-title {
   font-weight: 700;
   font-size: 0.85rem;
-  margin-bottom: 0.4rem;
 }
 .mm-chooser-actions {
   display: flex;
@@ -142,7 +143,7 @@
   flex-wrap: wrap;
 }
 .mm-chooser-hint {
-  margin-top: 0.35rem;
+  margin-left: auto;
   font-size: 0.72rem;
   color: var(--st-muted);
 }
