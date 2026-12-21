@@ -19,6 +19,7 @@ import LanguagesGrammarPage from "./LanguagesGrammarPage";
 const EnglishPanel = lazy(() => import("../english/EnglishPanel"));
 import type { LangCode, LangPage, LanguagePlugin, LanguageProfile, LanguageProgress } from "./types";
 import { fetchLanguages, fetchLanguageProfile, fetchLanguageProgress, withEnglishCard } from "./api";
+import { useMobileModule } from "../mobileModule/mobileModuleStore";
 
 /** Ключи словаря: у английского отсека они с префиксом `en_` — берём те же,
  *  чтобы подписи вкладок читались по-русски, а не сырыми ключами. */
@@ -297,6 +298,15 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
         <button type="button" className="hud-btn" data-lang-nav="grid" onClick={backToGrid}>
           ← {t("languages")}
         </button>
+        <button
+          type="button"
+          className="hud-btn"
+          data-lang-mode="mobile"
+          title="Открыть MyLingoStar Mobile плавающим окном"
+          onClick={() => useMobileModule.getState().openModule()}
+        >
+          📱 Мобильный модуль
+        </button>
         <Suspense fallback={<p className="muted">…</p>}>
           <EnglishPanel />
         </Suspense>
@@ -333,6 +343,20 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
           ) : (
             <span className="muted">{t("choose_language")}</span>
           )}
+        <div className="lang-mode-switch" role="group" aria-label="Режим раздела Языки">
+          <button type="button" className="hud-btn amber" data-lang-mode="standard" title="Обычный интерфейс раздела «Языки»">
+            🖥 Стандартный вариант
+          </button>
+          <button
+            type="button"
+            className="hud-btn"
+            data-lang-mode="mobile"
+            title="Открыть MyLingoStar Mobile плавающим окном"
+            onClick={() => useMobileModule.getState().openModule()}
+          >
+            📱 Мобильный модуль
+          </button>
+        </div>
         </div>
         {currentLang && (
           <form

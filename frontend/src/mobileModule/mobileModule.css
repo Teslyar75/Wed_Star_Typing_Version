@@ -1,0 +1,165 @@
+/* «Мобильный модуль»: плавающее немодальное окно (как плашка радио) */
+.mm-window {
+  position: fixed;
+  z-index: 950;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--st-cyan) 45%, var(--st-line));
+  border-radius: 10px;
+  background: var(--st-panel, #081221);
+  color: var(--st-text, #d6f4ff);
+  box-shadow: 0 0.6rem 2rem rgb(0 0 0 / 55%);
+  overflow: hidden;
+}
+.mm-header {
+  flex: 0 0 auto;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 0.35rem 0 0.45rem;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  background: color-mix(in srgb, var(--st-cyan) 10%, var(--st-panel));
+  border-bottom: 1px solid color-mix(in srgb, var(--st-cyan) 30%, var(--st-line));
+  box-sizing: border-box;
+}
+.mm-header:active {
+  cursor: grabbing;
+}
+.mm-window--collapsed .mm-header {
+  border-bottom: 0;
+}
+.mm-grip {
+  color: var(--st-muted);
+  font-size: 0.9rem;
+}
+.mm-title {
+  font-weight: 700;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mm-spacer {
+  flex: 1 1 auto;
+}
+.mm-btn {
+  height: 1.5rem;
+  min-width: 1.5rem;
+  padding: 0 0.35rem;
+  border: 1px solid color-mix(in srgb, var(--st-cyan) 35%, var(--st-line));
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.7rem;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mm-btn:hover {
+  background: color-mix(in srgb, var(--st-cyan) 18%, transparent);
+}
+.mm-btn--close:hover {
+  background: rgb(255 80 80 / 30%);
+}
+.mm-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: #fff;
+}
+.mm-body[hidden] {
+  display: none;
+}
+.mm-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+}
+/* во время перетаскивания/растягивания iframe не перехватывает мышь */
+.mm-shield {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  cursor: inherit;
+}
+.mm-resize {
+  position: absolute;
+  z-index: 3;
+  touch-action: none;
+}
+.mm-resize--n { top: 0; left: 12px; right: 12px; height: 6px; cursor: ns-resize; }
+.mm-resize--s { bottom: 0; left: 12px; right: 12px; height: 8px; cursor: ns-resize; }
+.mm-resize--e { right: 0; top: 40px; bottom: 12px; width: 8px; cursor: ew-resize; }
+.mm-resize--w { left: 0; top: 40px; bottom: 12px; width: 8px; cursor: ew-resize; }
+.mm-resize--ne { top: 0; right: 0; width: 14px; height: 14px; cursor: nesw-resize; }
+.mm-resize--nw { top: 0; left: 0; width: 14px; height: 14px; cursor: nwse-resize; }
+.mm-resize--se { bottom: 0; right: 0; width: 18px; height: 18px; cursor: nwse-resize; }
+.mm-resize--sw { bottom: 0; left: 0; width: 16px; height: 16px; cursor: nesw-resize; }
+.mm-corner-hint {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 10px;
+  height: 10px;
+  z-index: 4;
+  pointer-events: none;
+  border-right: 2px solid color-mix(in srgb, var(--st-cyan) 70%, #fff);
+  border-bottom: 2px solid color-mix(in srgb, var(--st-cyan) 70%, #fff);
+  opacity: 0.8;
+}
+
+/* Немодальный выбор режима «Языки» */
+.mm-chooser {
+  position: fixed;
+  z-index: 940;
+  top: 4.2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(92vw, 34rem);
+  padding: 0.6rem 0.8rem;
+  border: 1px solid color-mix(in srgb, var(--st-cyan) 45%, var(--st-line));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--st-panel) 94%, transparent);
+  color: var(--st-text);
+  box-shadow: 0 0.5rem 1.6rem rgb(0 0 0 / 50%);
+}
+.mm-chooser-title {
+  font-weight: 700;
+  font-size: 0.85rem;
+  margin-bottom: 0.4rem;
+}
+.mm-chooser-actions {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.mm-chooser-hint {
+  margin-top: 0.35rem;
+  font-size: 0.72rem;
+  color: var(--st-muted);
+}
+
+/* Кнопки выбора режима в строке навигации «Языки» */
+.lang-mode-switch {
+  display: inline-flex;
+  gap: 0.25rem;
+  margin-left: auto;
+  align-items: center;
+}
+
+.mm-window--busy,
+.mm-window--busy * {
+  user-select: none !important;
+}
+@container (max-width: 470px) {
+  .mm-btn-label { display: none; }
+}
+.mm-window { container-type: inline-size; }

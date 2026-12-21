@@ -5,7 +5,11 @@ from __future__ import annotations
 import sys
 from contextlib import asynccontextmanager
 
+from pathlib import Path
+
 from fastapi import FastAPI
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api_catalog import router as catalog_router
@@ -116,6 +120,23 @@ app.include_router(teacher_router)
 app.include_router(languages_router)
 app.include_router(language_learning_router)
 app.include_router(language_lists_router)
+
+
+# «Мобильный модуль»: веб-сборка MyLingoStar Mobile (см. D:\MyLingoStar Mobile\build-mobile-module.ps1).
+# Та же папка отдаётся Vite (:5174) и прод-сборкой/Caddy как /mobile-module/.
+MOBILE_MODULE_DIR = Path(
+    __import__("os").environ.get("MOBILE_MODULE_DIR")
+    or Path(__file__).resolve().parents[2] / "frontend" / "public" / "mobile-module"
+)
+
+
+@app.get("/mobile-module", include_in_schema=False)
+def mobile_module_redirect() -> RedirectResponse:
+    return RedirectResponse(url="/mobile-module/")
+
+
+if MOBILE_MODULE_DIR.is_dir():
+    app.mount("/mobile-module", StaticFiles(directory=MOBILE_MODULE_DIR, html=True), name="mobile_module")
 
 
 @app.get("/api/health")
