@@ -66,8 +66,35 @@ describe("LanguagesPanel: наборы и сканер на одном экра�
     await flush();
     await flush();
     expect(container.querySelector('[data-lang-nav="sets"]')).not.toBeNull();
+    expect(container.querySelector('[data-lang-nav="lessons"]')).not.toBeNull();
     expect(container.querySelector('[data-lang-nav="scanner"]')).toBeNull();
     expect((LANGUAGES_PAGES as readonly string[]).includes("scanner")).toBe(false);
+  });
+
+  it("вкладка «Уроки» показывает доступные уроки языка и ведёт в наборы CEFR", async () => {
+    await act(async () => {
+      root.render(<LanguagesPanel initialLang={"de" as never} />);
+    });
+    await flush();
+    await flush();
+    const lessonsBtn = container.querySelector('[data-lang-nav="lessons"]') as HTMLButtonElement;
+    expect(lessonsBtn).not.toBeNull();
+    await act(async () => {
+      lessonsBtn.click();
+    });
+    await flush();
+    const ids = Array.from(container.querySelectorAll<HTMLElement>("[data-lesson-id]")).map(
+      (n) => n.dataset.lessonId,
+    );
+    // PROFILE.sections = ["words", "cefr"]: доступны поиск слова и наборы CEFR.
+    expect(ids).toEqual(["search", "cefr"]);
+    await act(async () => {
+      (container.querySelector('[data-lesson-id="cefr"]') as HTMLButtonElement).click();
+    });
+    await flush();
+    expect((container.querySelector("[data-testid=lang-panel]") as HTMLElement).dataset.langPage).toBe("sets");
+    const active = container.querySelector(".lang-tabs .lang-sm-chip.on");
+    expect(active?.textContent).toContain("CEFR");
   });
 
   it("поиск слова в шапке открывает экран «Наборы» с этим словом в сканере", async () => {
