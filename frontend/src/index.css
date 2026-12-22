@@ -4527,7 +4527,7 @@ html {
   grid-template-columns: minmax(0, 1.7fr) minmax(280px, 0.95fr);
   gap: 0.55rem;
   align-items: stretch;
-  min-height: calc(100vh - 7.5rem);
+  min-height: 0;
 }
 
 .en-left-col {
