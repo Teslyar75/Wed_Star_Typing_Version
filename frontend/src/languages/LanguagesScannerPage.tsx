@@ -328,7 +328,7 @@ export default function LanguagesScannerPage({
         </header>
         <form className="en-sc-empty" onSubmit={(e) => { e.preventDefault(); void loadWord(query); }}>
           <p className="muted">{loading ? "…" : (hint || t("enter_word"))}</p>
-          <input className="en-sm-search en-sc-empty-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("scan_placeholder")} />
+          <input className="en-sm-search en-sc-empty-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("scan_placeholder").replace("{0}", lang.toUpperCase())} />
         </form>
       </section>
     );

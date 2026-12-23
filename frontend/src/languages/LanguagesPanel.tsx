@@ -313,13 +313,11 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
   const mobile = (
     <button
       type="button"
-      className="hud-btn"
+      className="hud-btn amber"
       data-lang-mode="mobile"
-      title={t("lang_mobile_module")}
-      aria-label={t("lang_mobile_module")}
       onClick={() => useMobileModule.getState().openModule()}
     >
-      📱{currentLang ? "" : ` ${t("lang_mobile_module")}`}
+      📱 {t("lang_mobile_module")}
     </button>
   );
   const lead = (
@@ -372,7 +370,7 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
               className="lang-scan-input"
               value={scanQ}
               onChange={(e) => setScanQ(e.target.value)}
-              placeholder={t("scan_placeholder")}
+              placeholder={t("scan_placeholder").replace("{0}", profile.native_name || (currentLang ?? "").toUpperCase())}
               aria-label={t("scan")}
             />
           </form>
