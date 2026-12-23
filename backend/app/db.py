@@ -64,6 +64,7 @@ def init_db() -> None:
     from app import api_library as _lib  # noqa: F401
     from app import api_radio as _radio  # noqa: F401
     from app import api_lounge as _lounge  # noqa: F401
+    from app import api_terraformer as _tf  # noqa: F401
     from app import api_import as _imp  # noqa: F401
     from app import api_integration as _integ  # noqa: F401 — «Путь» пилота
     from app import api_portal as _portal  # noqa: F401

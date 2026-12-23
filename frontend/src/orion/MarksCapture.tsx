@@ -17,7 +17,7 @@ export default function MarksCapture({ tab }: Props) {
     const onCtx = (e: MouseEvent) => {
       const target = e.target;
       if (!(target instanceof HTMLElement)) return;
-      if (target.closest("input, textarea, [contenteditable='true']")) return;
+      if (target.closest("input, textarea, [contenteditable='true'], [data-own-rmb]")) return;
       e.preventDefault();
       const root = document.querySelector(".cockpit") as HTMLElement | null;
       const rect = root?.getBoundingClientRect();
