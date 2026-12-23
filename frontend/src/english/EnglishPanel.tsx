@@ -1,6 +1,7 @@
 /**
  * АНГЛИЙСКИЙ — 11 подвкладок + хаб-связи (см. docs/web/ENGLISH_LINK_MAP.md).
  */
+import { PROGRESS_EVENT } from "../mobileModule/moduleBridge";
 import { useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import { useRadio } from "../radio/radioStore";
@@ -216,7 +217,7 @@ export default function EnglishPanel() {
     };
   }, []);
 
-  const reloadMeta = async (signal?: AbortSignal) => {
+  const reloadMeta = async (signal?: AbortSignal, keepMission = false) => {
     const alive = () => !signal?.aborted;
     // прогресс — первым и отдельно: UI не ждёт склад/книги
     try {
@@ -232,7 +233,7 @@ export default function EnglishPanel() {
       if (alive() && s.ok) {
         const j = (await s.json()) as EnSettings;
         setSettings(j);
-        if (j.current_set) setMissionSet(j.current_set);
+        if (j.current_set && !keepMission) setMissionSet(j.current_set);
       }
     } catch (e) {
       if (isAbortError(e) || !alive()) return;
@@ -270,6 +271,21 @@ export default function EnglishPanel() {
     void reloadMeta(ac.signal);
     return () => ac.abort();
   }, [page]);
+
+  // Прогресс изменился в «Мобильном модуле»: обновить счётчики, не трогая начатую миссию.
+  useEffect(() => {
+    let ac = new AbortController();
+    const on = () => {
+      ac.abort();
+      ac = new AbortController();
+      void reloadMeta(ac.signal, true);
+    };
+    window.addEventListener(PROGRESS_EVENT, on);
+    return () => {
+      window.removeEventListener(PROGRESS_EVENT, on);
+      ac.abort();
+    };
+  }, []);
 
   useEffect(() => {
     if (textId == null) {

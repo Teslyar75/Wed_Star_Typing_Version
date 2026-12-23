@@ -42,6 +42,7 @@ import RadioMinibar from "./radio/RadioMinibar";
 import RadioAudioHost from "./radio/RadioAudioHost";
 import MobileModuleWidget from "./mobileModule/MobileModuleWidget";
 import { useMobileModule } from "./mobileModule/mobileModuleStore";
+import { PROGRESS_EVENT } from "./mobileModule/moduleBridge";
 import { useCabin } from "./settings/cabinStore";
 import { installStageFit } from "./shell/stageFit";
 import TabErrorBoundary from "./shell/TabErrorBoundary";
@@ -276,6 +277,7 @@ export default function App() {
           });
           return true;
         }
+        setPilot(null); // вышли (в том числе из «Мобильного модуля») или вход истёк
       }
     } catch {
       /* guest */
@@ -592,7 +594,12 @@ export default function App() {
         </div>
       ) : null}
       <RadioAudioHost />
-      <MobileModuleWidget />
+      <MobileModuleWidget
+        callsign={pilotName ?? null}
+        onPilotChanged={() => {
+          void refreshPilot().then(() => window.dispatchEvent(new Event(PROGRESS_EVENT)));
+        }}
+      />
 
       {isBridgeZone(tab) && !alt && !experienced ? (
         <nav

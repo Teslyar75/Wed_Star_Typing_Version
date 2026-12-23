@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type PointerEvent as RPE } from "react";
 import { createPortal } from "react-dom";
+import { useModuleBridge } from "./useModuleBridge";
 import { HEADER_H, MIN_H, MIN_W, useMobileModule, type Geom } from "./mobileModuleStore";
 import "./mobileModule.css";
 
@@ -39,13 +40,22 @@ const PRESETS: { id: string; label: string; title: string; w: number; h: number 
   { id: "tablet", label: "▭", title: "Планшет 768×960", w: 768, h: 960 },
 ];
 
-export default function MobileModuleWidget() {
+type WidgetProps = {
+  /** Позывной вошедшего пилота: модуль работает под ним же. */
+  callsign?: string | null;
+  onPilotChanged?: () => void;
+};
+
+const NOOP = () => undefined;
+
+export default function MobileModuleWidget({ callsign = null, onPilotChanged = NOOP }: WidgetProps) {
   const { open, collapsed, geom, closeModule, toggleCollapsed, setGeom } = useMobileModule();
   const [busy, setBusy] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [, setTick] = useState(0);
   const drag = useRef<DragState | null>(null);
   const frameRef = useRef<HTMLIFrameElement | null>(null);
+  useModuleBridge(frameRef, { open, callsign, onPilotChanged });
 
   useEffect(() => {
     if (!open) return;

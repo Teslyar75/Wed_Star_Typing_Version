@@ -440,6 +440,7 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
   const logout = async () => {
     await fetch("/api/pilots/logout", { method: "POST", credentials: "include" });
     setMeId(null);
+    window.dispatchEvent(new Event("st-xp")); // шапка и «Мобильный модуль» узнают о выходе
     void refresh();
   };
 

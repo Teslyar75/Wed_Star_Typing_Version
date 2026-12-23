@@ -20,6 +20,7 @@ const EnglishPanel = lazy(() => import("../english/EnglishPanel"));
 import type { LangCode, LangPage, LanguagePlugin, LanguageProfile, LanguageProgress } from "./types";
 import { fetchLanguages, fetchLanguageProfile, fetchLanguageProgress, withEnglishCard } from "./api";
 import { useMobileModule } from "../mobileModule/mobileModuleStore";
+import { PROGRESS_EVENT } from "../mobileModule/moduleBridge";
 import { LanguagesModeChooser } from "../mobileModule/MobileModuleWidget";
 
 /** Ключи словаря: у английского отсека они с префиксом `en_` — берём те же,
@@ -202,6 +203,24 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
     load();
     return () => {
       cancelled = true;
+    };
+  }, [currentLang]);
+
+  // Прогресс изменился в «Мобильном модуле»: обновить счётчики языка.
+  useEffect(() => {
+    if (!currentLang) return;
+    let cancelled = false;
+    const on = () => {
+      fetchLanguageProgress(currentLang)
+        .then((p) => {
+          if (!cancelled) setProg(p);
+        })
+        .catch(() => undefined);
+    };
+    window.addEventListener(PROGRESS_EVENT, on);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(PROGRESS_EVENT, on);
     };
   }, [currentLang]);
 
