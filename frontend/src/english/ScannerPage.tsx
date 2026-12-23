@@ -19,6 +19,8 @@ type Props = {
   initialFocus?: boolean;
   onFocusChange?: (on: boolean) => void;
   onNeighborWord?: (word: string) => void;
+  /** Отметка «знаю» сохранена: список наборов перекладывает слово в другой раздел. */
+  onSorted?: (word: string, known: boolean) => void;
   onStartMission?: (mode: "random" | "speaking" | "reading" | "questions", word: string) => void;
 };
 
@@ -71,6 +73,7 @@ export default function ScannerPage({
   initialFocus = false,
   onFocusChange,
   onNeighborWord,
+  onSorted,
   onStartMission,
 }: Props) {
   const [q, setQ] = useState(initialQuery);
@@ -148,26 +151,28 @@ export default function ScannerPage({
   const markKnown = useCallback(async (known: boolean) => {
     if (!word) return;
     try {
-      await fetch("/api/english/word/known", {
+      const r = await fetch("/api/english/known", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ word_id: word.id, known }),
       });
+      if (!r.ok) return;
       setWord((w) => (w ? { ...w, known } : null));
+      onSorted?.(word.word, known);
     } catch {
       // silent
     }
-  }, [word]);
+  }, [word, onSorted]);
 
   const toList = useCallback(async (listId: number) => {
     if (!word) return;
     try {
-      await fetch("/api/english/word/to-list", {
+      await fetch(`/api/english/lists/${listId}/words`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ word_id: word.id, list_id: listId }),
+        body: JSON.stringify({ word_id: word.id }),
       });
     } catch {
       // silent
@@ -205,8 +210,9 @@ export default function ScannerPage({
   useEffect(() => {
     if (!wordRef.current || !wordContainerRef.current) return;
     const measure = () => {
-      const container = wordContainerRef.current!;
-      const el = wordRef.current!;
+      const container = wordContainerRef.current;
+      const el = wordRef.current;
+      if (!container || !el) return; // слово уже сменилось, а наблюдатель ещё сработал
       const containerWidth = container.clientWidth - 16;
       const textWidth = el.scrollWidth;
       if (textWidth > containerWidth) {
