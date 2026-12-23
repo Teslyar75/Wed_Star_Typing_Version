@@ -33,6 +33,7 @@ from app.api_quotes import router as quotes_router
 from app.api_languages import router as languages_router
 from app.api_language_learning import router as language_learning_router
 from app.api_language_lists import router as language_lists_router
+from app.api_typing_cards import router as typing_cards_router
 from app.api_lounge import router as lounge_router
 from app.api_trainers import router as trainers_router
 from app.api_trainer_progress import router as trainer_progress_router
@@ -91,6 +92,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+from app import localize
+
+app.middleware("http")(localize.middleware)  # переводы карточек — на языке интерфейса
+
 app.include_router(texts_router)
 app.include_router(library_router)
 app.include_router(catalog_router)
@@ -122,6 +127,8 @@ app.include_router(teacher_router)
 app.include_router(languages_router)
 app.include_router(language_learning_router)
 app.include_router(language_lists_router)
+app.include_router(localize.router)
+app.include_router(typing_cards_router)  # предложения из карточек для «Своего текста»
 
 
 # «Мобильный модуль»: веб-сборка MyLingoStar Mobile (см. D:\MyLingoStar Mobile\build-mobile-module.ps1).

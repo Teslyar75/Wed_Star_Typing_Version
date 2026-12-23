@@ -652,7 +652,8 @@ export default function App() {
           <BridgeSettingsPage />
         </LazyTab>
         <LazyTab when={tab === "languages"}>
-          <LanguagesPanel initialLang={langFocus === "en" ? "en" : langFocus as "de" | "en" | "fr" | "es" | "it" | null} />
+          {/* новый язык интерфейса — карточки перечитываются с переводом на нём */}
+          <LanguagesPanel key={lang} initialLang={langFocus === "en" ? "en" : langFocus as "de" | "en" | "fr" | "es" | "it" | null} />
         </LazyTab>
         <LazyTab when={tab === "speedread"}>
           <SpeedReadPanel onOpenBridge={() => setTab("bridge")} />

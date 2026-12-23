@@ -36,7 +36,7 @@ from app.language_progress import (
 )
 from app.pilots import Pilot
 from app import course_progress as course
-from app import word_sort
+from app import localize, word_sort
 
 router = APIRouter(prefix="/api/languages/{code}", tags=["language-learning"])
 
@@ -288,7 +288,7 @@ def _serialize(
 ) -> dict[str, Any]:
     ru = list(entry.translations.get("ru") or [])
     en = list(entry.translations.get("en") or [])
-    gloss = ru or en
+    gloss = (en or ru) if localize.ui_lang.get() == "en" else (ru or en)
     examples = [
         {
             "en": ex.text,
@@ -699,7 +699,8 @@ def language_word_of_day(code: str) -> dict[str, Any]:
     word = source.get_word(slugs[idx])
     if word is None:
         return {"id": 0, "word": "", "translation": "", "example": "", "rank": 0, "pos": ""}
-    gloss = list(word.translations.get("ru") or []) or list(word.translations.get("en") or [])
+    ru, en = list(word.translations.get("ru") or []), list(word.translations.get("en") or [])
+    gloss = (en or ru) if localize.ui_lang.get() == "en" else (ru or en)
     return {
         "id": _word_id(word.slug),
         "word": word.lemma,

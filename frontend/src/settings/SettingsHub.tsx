@@ -122,6 +122,9 @@ export default function SettingsHub({
     { code: "uk", name: "Українська" },
     { code: "en", name: "English" },
     { code: "de", name: "Deutsch" },
+    { code: "es", name: "Español" },
+    { code: "fr", name: "Français" },
+    { code: "it", name: "Italiano" },
   ];
 
   const uplinkBtns: { code: UplinkTarget; name: string }[] = [
@@ -130,6 +133,9 @@ export default function SettingsHub({
     { code: "uk", name: "UK" },
     { code: "en", name: "EN" },
     { code: "de", name: "DE" },
+    { code: "es", name: "ES" },
+    { code: "fr", name: "FR" },
+    { code: "it", name: "IT" },
   ];
 
   const living: { key: SpaceProfile; name: string }[] = [

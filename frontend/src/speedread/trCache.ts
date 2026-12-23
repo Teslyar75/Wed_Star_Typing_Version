@@ -7,9 +7,20 @@
  * * batch HTTP вместо одного слова — тот же смысл, быстрее для веба.
  */
 
+import { getLang } from "../i18n";
+import { useCabin } from "../settings/cabinStore";
 import { frameAt, frameText, type RsvpWord } from "./rsvpCore";
 
 const LS_KEY = "st_hd_tr_cache_v1";
+/** У каждого направления свой кэш: «die» по-немецки и по-английски — разные слова. */
+const lsKey = (src: string, dst: string) => (src === "en" && dst === "ru" ? LS_KEY : `${LS_KEY}_${src}_${dst}`);
+
+/** Куда переводить под набором — как translator.direction на десктопе: настройка UPLINK, иначе язык интерфейса. */
+export function uplinkDst(src: string): string {
+  const dst = useCabin.getState().uplinkTarget || getLang();
+  if (dst !== src) return dst;
+  return src === "ru" || src === "uk" ? "en" : "ru";
+}
 const MAX_LS = 4000;
 const MAX_QUEUE = 48;
 const BATCH_SIZE = 80;
@@ -198,11 +209,11 @@ export function trKey(raw: string): string {
     .toLowerCase();
 }
 
-function loadLs(): Map<string, string> {
+function loadLs(lang: string, dst: string): Map<string, string> {
   const m = new Map<string, string>();
-  for (const [k, v] of Object.entries(MINI)) m.set(k, v);
+  if (lang === "en" && dst === "ru") for (const [k, v] of Object.entries(MINI)) m.set(k, v);
   try {
-    const raw = localStorage.getItem(LS_KEY);
+    const raw = localStorage.getItem(lsKey(lang, dst));
     if (!raw) return m;
     const obj = JSON.parse(raw) as Record<string, string>;
     for (const [k, v] of Object.entries(obj)) {
@@ -214,16 +225,16 @@ function loadLs(): Map<string, string> {
   return m;
 }
 
-function saveLs(cache: Map<string, string>) {
+function saveLs(lang: string, dst: string, cache: Map<string, string>) {
   try {
     const obj: Record<string, string> = {};
     let n = 0;
     for (const [k, v] of cache) {
-      if (MINI[k]) continue;
+      if (lang === "en" && dst === "ru" && MINI[k]) continue;
       obj[k] = v;
       if (++n >= MAX_LS) break;
     }
-    localStorage.setItem(LS_KEY, JSON.stringify(obj));
+    localStorage.setItem(lsKey(lang, dst), JSON.stringify(obj));
   } catch {
     /* ignore */
   }
@@ -253,8 +264,8 @@ export type TrStore = {
   coverage(keys: string[]): { have: number; total: number };
 };
 
-function createTrStore(): TrStore {
-  const cache = loadLs();
+function createTrStore(lang: string, dst: string): TrStore {
+  const cache = loadLs(lang, dst);
   const alive = new Map<string, string>(); // key -> group
   const queue: Job[] = [];
   let seq = 0;
@@ -263,7 +274,7 @@ function createTrStore(): TrStore {
 
   const scheduleSave = () => {
     if (saveTimer) clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => saveLs(cache), 800);
+    saveTimer = setTimeout(() => saveLs(lang, dst, cache), 800);
   };
 
   const enqueue = (raw: string, priority: number, group: string) => {
@@ -307,12 +318,12 @@ function createTrStore(): TrStore {
             method: "POST",
             credentials: "include",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ words, src: "en", dst: "ru" }),
+            body: JSON.stringify({ words, src: lang, dst }),
           });
           if (r.ok) {
             const j = (await r.json()) as { tr?: Record<string, string> };
             for (const [k, v] of Object.entries(j.tr || {})) {
-              if (v && !v.startsWith("[ru]")) cache.set(k, v);
+              if (v && !v.startsWith(`[${dst}]`)) cache.set(k, v);
             }
             scheduleSave();
           }
@@ -380,12 +391,12 @@ function createTrStore(): TrStore {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ words: need, src: "en", dst: "ru" }),
+          body: JSON.stringify({ words: need, src: lang, dst }),
         });
         if (!r.ok) return;
         const j = (await r.json()) as { tr?: Record<string, string> };
         for (const [k, v] of Object.entries(j.tr || {})) {
-          if (v && !v.startsWith("[ru]")) cache.set(k, v);
+          if (v && !v.startsWith(`[${dst}]`)) cache.set(k, v);
         }
         scheduleSave();
       } catch {
@@ -405,12 +416,14 @@ function createTrStore(): TrStore {
   };
 }
 
-let _singleton: TrStore | null = null;
+const _stores = new Map<string, TrStore>();
 
 /** Один Translator на приложение — прогрев из полки живёт до гипердрайва. */
-export function getTrStore(): TrStore {
-  if (!_singleton) _singleton = createTrStore();
-  return _singleton;
+export function getTrStore(lang = "en", dst = uplinkDst(lang)): TrStore {
+  const id = `${lang}|${dst}`;
+  let store = _stores.get(id);
+  if (!store) _stores.set(id, (store = createTrStore(lang, dst)));
+  return store;
 }
 
 /** Уникальные тексты кадров начиная с at (для прогрева окна). */

@@ -3,10 +3,14 @@
  * Источник перевода = одно предложение оригинала (или чанк ~14 слов, если пунктуации нет).
  */
 
+import { lookupCards } from "../cargo/cardSentences";
+import { loadCargoOpts, processText } from "../cargo/processText";
+
 export const CHUNK_WORDS = 14;
 export const MAX_SOURCE_CHARS = 900;
 
-export type UplinkSeg = { start: number; end: number; source: string };
+/** tr и lang — у предложений из карточек слов: перевод (на trLang) уже есть, сеть не нужна. */
+export type UplinkSeg = { start: number; end: number; source: string; tr?: string; trLang?: string; lang?: string };
 
 /** Как DEFAULT_PREP_OPTS: lower + punct + spaces. */
 export function adaptForTyping(text: string): string {
@@ -52,6 +56,33 @@ function fromOriginal(adapted: string, original: string, words: string[], offset
   return segs.length ? segs : null;
 }
 
+/** Текст из карточек: каждая карточка — свой сегмент с готовым переводом. */
+function fromCards(adapted: string, original: string, words: string[], offsets: number[]): UplinkSeg[] | null {
+  const cards = lookupCards(original);
+  if (!cards) return null;
+  const opts = loadCargoOpts();
+  const parts: { source: string; tr?: string; trLang?: string }[] = [];
+  for (const raw of original.split("\n")) {
+    const line = raw.split(/\s+/).filter(Boolean).join(" ");
+    if (!line) continue;
+    const card = cards.known.get(line);
+    if (card) parts.push({ source: line, ...card });
+    else for (const s of line.split(SENTENCE_SPLIT)) if (s.trim()) parts.push({ source: s.trim() });
+  }
+  const ready = parts.map((p) => processText(p.source, opts).split(" ").filter(Boolean));
+  if (ready.flat().join(" ") !== adapted) return null;
+  const segs: UplinkSeg[] = [];
+  let wi = 0;
+  parts.forEach((p, i) => {
+    const n = ready[i]!.length;
+    if (!n) return;
+    const last = wi + n - 1;
+    segs.push({ start: offsets[wi]!, end: offsets[last]! + words[last]!.length, ...p, lang: cards.lang });
+    wi += n;
+  });
+  return segs.length ? segs : null;
+}
+
 /** Построить сегменты по адаптированному тексту набора (+ опционально оригинал с пунктуацией). */
 export function buildUplinkSegments(adapted: string, original?: string | null): UplinkSeg[] {
   const words = adapted ? adapted.split(" ") : [];
@@ -63,6 +94,8 @@ export function buildUplinkSegments(adapted: string, original?: string | null): 
     pos += w.length + 1;
   }
   if (original) {
+    const cards = fromCards(adapted, original, words, offsets);
+    if (cards) return cards;
     const fromOrig = fromOriginal(adapted, original, words, offsets);
     if (fromOrig) return fromOrig;
   }

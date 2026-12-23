@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { t } from "../i18n";
 import MicTransmit from "./MicTransmit";
 import SpeakButton from "./SpeakButton";
+import Tr from "../i18n/lazyTr";
 
 export type PhrasalExample = { en: string; ru: string };
 export type PhrasalEntry = {
@@ -333,7 +334,7 @@ export default function PhrasalVerbsPage() {
                     <span>
                       {v.verb === verb ? "› " : ""}
                       {allDone ? "✓ " : knownCount > 0 ? "• " : ""}
-                      {v.verb} · <span className="muted">{v.ru}</span>
+                      {v.verb} · <span className="muted"><Tr text={v.ru} /></span>
                     </span>
                     <span className={knownCount > 0 ? "en-phrasal-verb-progress" : "muted"} data-phrasal-verb-progress={v.verb}>
                       {knownCount > 0 ? knownCount + "/" + totalCount : totalCount}
@@ -345,7 +346,7 @@ export default function PhrasalVerbsPage() {
           </aside>
           <section className="en-verbs-main en-phrasal-main">
             <header className="en-verbs-head">
-              <h3>{query.trim() ? "«" + query.trim() + "»" : cur ? cur.verb + " — " + cur.ru : ""}</h3>
+              <h3>{query.trim() ? "«" + query.trim() + "»" : cur ? <>{cur.verb} — <Tr text={cur.ru} /></> : ""}</h3>
               <span className="muted" data-phrasal-count>{String(t("en_phrasal_count") || "{0}").replace("{0}", String(items.length))}</span>
             </header>
             <div className="en-phrasal-cards">
@@ -432,14 +433,14 @@ export default function PhrasalVerbsPage() {
                       data-phrasal-ru={e.id}
                       aria-hidden={!revealed}
                     >
-                      {e.meaning_ru}
+                      <Tr text={e.meaning_ru} />
                     </p>
 
                     {/* Нижняя часть: пример на языке интерфейса + резервная строка EN оригинала */}
                     {e.examples.map((x) => (
                       <div key={x.en} className="en-phrasal-example">
                         <div className="en-phrasal-example-body">
-                          <div className="en-phrasal-ui-ex" data-phrasal-ex-ru={e.id}>{x.ru}</div>
+                          <div className="en-phrasal-ui-ex" data-phrasal-ex-ru={e.id}><Tr text={x.ru} /></div>
                           <div
                             className={"en-phrasal-en en-phrasal-slot" + (revealed ? "" : " is-hidden") + (isHolding ? " is-hinting" : "")}
                             data-phrasal-ex-en={e.id}

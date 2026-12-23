@@ -57,3 +57,13 @@ describe("uk locale parity", () => {
     expect(bad).toEqual([]);
   });
 });
+
+it("es, fr, it: язык можно выбрать, подписи с десктопа на месте", () => {
+  for (const l of ["es", "fr", "it"]) {
+    const b = i18n.getResourceBundle(l, "ui") as Record<string, string>;
+    const en = i18n.getResourceBundle("en", "ui") as Record<string, string>;
+    expect(Object.keys(b).length, l).toBeGreaterThan(400);
+    const ph = (s: string) => (s.match(/\{\d\}/g) || []).sort().join(",");
+    expect(Object.keys(b).filter((k) => k in en && ph(b[k]) !== ph(en[k])), l).toEqual([]);
+  }
+});

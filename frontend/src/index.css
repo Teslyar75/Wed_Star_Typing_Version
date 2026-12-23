@@ -1179,6 +1179,16 @@ body {
 .radio-history a { display: block; color: var(--st-cyan); text-decoration: none; }
 .radio-history a:hover,
 .radio-history a:focus-visible { text-decoration: underline; }
+.card-sents { width: min(60rem, 96vw); max-height: min(calc(100% - 1rem), 48rem); }
+.card-sents-hint { margin: 0; font-size: 0.8rem; }
+.card-sents-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; flex: 0 0 auto; font-size: 0.75rem; }
+.card-sents-row .hud-btn { font-size: 0.75rem; padding: 0.25rem 0.6rem; }
+.card-sents-info { margin-right: auto; color: var(--st-amber, #f0b429); }
+.card-sents-close { margin-left: auto; }
+.card-sents-list { list-style: none; margin: 0; padding: 0.3rem; flex: 1 1 auto; min-height: 8rem; overflow: auto; border: 1px solid var(--st-line); }
+.card-sents-list label { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.25rem 0; cursor: pointer; }
+.card-sents-list strong { flex: 0 0 8rem; overflow-wrap: anywhere; color: var(--st-amber, #f0b429); }
+.card-sents-list small { display: block; }
 .radio-yt { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.3rem; }
 .radio-yt-status { margin: 0.25rem 0 0; min-height: 1.1em; font-size: 0.75rem; overflow-wrap: anywhere; }
 
