@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from tests.test_word_sort import _mark, clock, words  # noqa: F401  (фикстуры)
 from tests.test_integration import SessionLocal, client, me  # noqa: F401
+from tests.test_language_lists import needs_desktop
 from app.api_english import VocabWord
 from app.api_typing_cards import _groups, _rows, clean
 
@@ -29,6 +30,7 @@ def test_sentences_of_studied_words(words, clock):  # noqa: F811
     assert words.get("/api/typing-cards/xx").status_code == 404
 
 
+@needs_desktop
 def test_foreign_language_uses_its_own_words(me, clock):  # noqa: F811
     j = me.get("/api/typing-cards/de").json()
     assert j["lang"] == "de" and [s["id"] for s in j["sources"]][:2] == ["study", "unknown"]
