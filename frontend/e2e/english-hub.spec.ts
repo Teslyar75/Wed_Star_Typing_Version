@@ -8,6 +8,7 @@ test("english hub from-book flow visible", async ({ page }) => {
   const nav = page.locator(".en-nav");
   await expect(nav.getByRole("button", { name: /обзор|overview|огляд|übersicht/i })).toBeVisible();
   /* на обзоре есть ещё «Из книги · карточки» — клик только вкладки .en-nav */
+  await nav.locator('[data-lang-group="words"]').click();
   await nav.getByRole("button", { name: /из книги|from book|з книжк|aus dem buch/i }).click();
   await expect(page.locator(".en-from-book")).toBeVisible();
 });
