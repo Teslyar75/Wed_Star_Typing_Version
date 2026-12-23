@@ -11,12 +11,15 @@ import {
   loadByo,
   orionApi,
   type CrewAgent,
+  sparesOf,
+  spareKeys,
 } from "./orionApi";
 import AgentsPage from "./AgentsPage";
 import OrionLinkIndicator from "./OrionLinkIndicator";
 import { ot } from "./orionI18n";
 import { contextBlock, markSent } from "./marks";
 import { type VoiceCapture, startVoiceCapture } from "./voiceAsr";
+import { reasonLabelKey } from "./orionLink";
 import { useOrionLink } from "./useOrionLink";
 import { useGuide } from "../guide/guideStore";
 import {
@@ -126,6 +129,9 @@ function ChatScreen({ cfg, quotes, onQuotesUsed, draft, setDraft, boardOn, setBo
   const [view, setView] = useState<{ img?: string; text?: string } | null>(null);
   const [crew, setCrew] = useState<CrewAgent | null>(null);
   const [items, setItems] = useState<CrewAgent[]>([]);
+  const [autoSwitch, setAutoSwitch] = useState(true);
+  /** Имя запасного, если сейчас отвечает он. */
+  const [spareOn, setSpareOn] = useState("");
   const [pro, setPro] = useState(false);
   const [ttsOn, setTtsOn] = useState(true);
   const [autoOn, setAutoOn] = useState(true);
@@ -152,6 +158,7 @@ function ChatScreen({ cfg, quotes, onQuotesUsed, draft, setDraft, boardOn, setBo
     if (!cfg.logged_in) return;
     orionApi.agents().then((r) => {
       setItems(r.items);
+      setAutoSwitch(r.auto_switch !== false);
       setCrew(r.items.find((x) => x.agent_id === r.active) || null);
     }).catch(() => {});
   }, [cfg.logged_in]);
@@ -262,11 +269,21 @@ function ChatScreen({ cfg, quotes, onQuotesUsed, draft, setDraft, boardOn, setBo
     try {
       const marks = contextBlock();
       const ctx = [`${ot("zone")} · ${whoName}`, marks].filter(Boolean).join("\n\n");
-      const r = await orionApi.chat(text, sent, byo, crew?.agent_id || "", { quotes: usedQuotes, context: ctx });
+      const r = await orionApi.chat(text, sent, byo, crew?.agent_id || "", {
+        quotes: usedQuotes,
+        context: ctx,
+        spareKeys: spareKeys(cfg.pilot, sparesOf(items, crew?.agent_id || "", autoSwitch, (id) => !!loadAgentKey(cfg.pilot, id))),
+      });
       markSent();
       setMsgs((m) => [...m, { id: -Date.now() - 1, role: "orion", text: r.reply, mode: r.mode_used }]);
-      if (r.fallback) {
-        setNote(ot("fallback", r.reason || "error"));
+      setSpareOn(r.switched_from ? r.agent || "" : "");
+      if (r.switched_from) {
+        // основной молчит, ответил запасной: индикатор основного остаётся красным
+        setNote(ot("switched", r.switched_from, ot(reasonLabelKey(r.reason || "provider_error")), r.agent || ""));
+        setChatFail(r.reason || "provider_error");
+      } else if (r.mode_used === "guide" && r.fallback) {
+        const why = ot(reasonLabelKey(r.reason || "provider_error"));
+        setNote(ot("fallback", why) + (r.tried?.length ? " " + ot("spares_failed", r.tried.join(", ")) : ""));
         setChatFail(r.reason || "provider_error");
       } else {
         setNote("");
@@ -380,6 +397,8 @@ function ChatScreen({ cfg, quotes, onQuotesUsed, draft, setDraft, boardOn, setBo
     const i = ids.indexOf(crew?.agent_id || "");
     const next = ids[(i + 1) % ids.length];
     await orionApi.activateAgent(next);
+    setSpareOn("");
+    setChatFail("");
     loadCrew();
   };
 
@@ -446,7 +465,7 @@ function ChatScreen({ cfg, quotes, onQuotesUsed, draft, setDraft, boardOn, setBo
           <div className="orion-live-orion" data-testid="orion-chat-list">
             {lastOrion ? (
               <div className="orion-msg orion" data-testid="orion-msg">
-                <div className="orion-msg-head"><b>{whoName}</b><CopyBtn text={lastOrion.text} /></div>
+                <div className="orion-msg-head"><b>{(spareOn || whoName).toUpperCase()}</b><CopyBtn text={lastOrion.text} /></div>
                 <div className="orion-msg-text">{lastOrion.text}</div>
               </div>
             ) : (
@@ -459,7 +478,7 @@ function ChatScreen({ cfg, quotes, onQuotesUsed, draft, setDraft, boardOn, setBo
 
       {!boardOn ? <div className="orion-hint">{ot("board_hint")}</div> : null}
       <div className="orion-status">
-        {crew ? <div>{ot("on_air", whoName)}</div> : null}
+        {crew ? <div data-testid="orion-on-air">{ot("on_air", spareOn ? `${spareOn.toUpperCase()} (${ot("spare_tag")})` : whoName)}</div> : null}
         <div className="free">{ot("orion_free")}</div>
       </div>
       {pendingTask ? (

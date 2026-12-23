@@ -9,6 +9,7 @@
 - Модуль и веб: общий вход, тема, язык, обновление счётчиков; десктоп: вход по билету и обмен прогрессом. Описание — `docs/web/INTEGRATION.md`.
 - Разделы «Основной список / Знаю / Не знаю»; история радиорубки открывается на YouTube (`radio/TrackHistory.tsx`).
 - «Свой текст» → «Из карточек слов» (`cargo/CardSentencesModal.tsx`, `api_typing_cards.py`); перевод карточек на языке интерфейса (`localize.py`, `i18n/lazyTr.tsx`).
+- «Языки»: 4 группы вкладок (`languages/PageGroups.tsx`). Орион: автосмена агента (`api_orion.py` `_spares`/`_ask_agent`, `orion/switchI18n.ts`).
 - Далее: собственный экран «Путь» (A1–C2) поверх `/api/integration/path`, затем оптимизация с замеров.
 
 ## Правила

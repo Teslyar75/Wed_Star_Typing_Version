@@ -68,6 +68,7 @@ class OrionPref(Base):
     pilot_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     mode: Mapped[str] = mapped_column(String(16), default="guide")
     active_agent: Mapped[str] = mapped_column(String(40), default="")
+    auto_switch: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
 class OrionAgent(Base):
@@ -88,6 +89,7 @@ class OrionAgent(Base):
     manners: Mapped[str] = mapped_column(Text, default="")
     note: Mapped[str] = mapped_column(String(200), default="")
     voice: Mapped[str] = mapped_column(String(16), default="ship")
+    fallback: Mapped[str] = mapped_column(String(40), default="")   # назначенный запасной
 
 
 class OrionSetting(Base):
@@ -309,7 +311,7 @@ def call_provider(provider: str, base_url: str, model: str, key: str, history: l
     msgs = [{"role": "assistant" if m["role"] == "orion" else "user", "content": m["text"]} for m in history]
     msgs.append({"role": "user", "content": _content(text, images, vision, provider)})
     try:
-        with httpx.Client(timeout=settings.orion_llm_timeout) as c:
+        with httpx.Client(timeout=httpx.Timeout(settings.orion_llm_timeout, connect=6.0)) as c:
             if provider == "anthropic":
                 r = c.post(f"{base}/v1/messages", headers={"x-api-key": key, "anthropic-version": "2023-06-01"},
                            json={"model": model, "max_tokens": 1024, "system": SYSTEM, "messages": msgs})
@@ -415,7 +417,7 @@ def call_opencode(prompt: str, model: str, profile: str) -> str:
     if settings.orion_opencode_token:
         headers["X-Orion-OpenCode"] = settings.orion_opencode_token
     try:
-        with httpx.Client(timeout=settings.orion_opencode_timeout) as client:
+        with httpx.Client(timeout=httpx.Timeout(settings.orion_opencode_timeout, connect=6.0)) as client:
             r = client.post(f"{base}/run", headers=headers, json={
                 "prompt": prompt, "model": model, "agent": profile,
                 "timeout": settings.orion_opencode_timeout,
@@ -520,9 +522,73 @@ def put_mode(body: ModeIn, db: Session = Depends(get_db), pilot: Pilot = Depends
     return {"mode": body.mode}
 
 
+# ---------- автосмена агента (desktop: stamina/orion.py spares / ask_spares) ----------
+MAX_SPARES = 4
+
+
+def _spare_keys(raw: str | None) -> dict[str, str]:
+    """Ключи запасных приходят из браузера заголовком, как и ключ основного; не сохраняются."""
+    try:
+        data = json.loads(raw or "{}")
+    except ValueError:
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {str(k)[:40]: str(v) for k, v in list(data.items())[:20] if v}
+
+
+def _can_answer(a: OrionAgent, keys: dict[str, str]) -> bool:
+    if not a.enabled:
+        return False
+    if a.kind == "opencode":
+        return True          # нет моста — вызов сразу вернёт сбой
+    return a.kind == "openai_compat" and bool(a.base_url and a.model and keys.get(a.agent_id))
+
+
+def _spares(db: Session, pilot: Pilot, main: OrionAgent | None, keys: dict[str, str]) -> list[OrionAgent]:
+    """Сначала назначенный запасной (по цепочке), затем остальные на борту."""
+    rows = db.query(OrionAgent).filter(OrionAgent.pilot_id == pilot.id).order_by(OrionAgent.id).all()
+    by_id = {a.agent_id: a for a in rows}
+    seen = {main.agent_id} if main else set()
+    out: list[OrionAgent] = []
+    nxt = (main.fallback or "") if main else ""
+    while nxt and nxt not in seen and nxt in by_id:
+        seen.add(nxt)
+        if _can_answer(by_id[nxt], keys):
+            out.append(by_id[nxt])
+        nxt = by_id[nxt].fallback or ""
+    if _pref(db, pilot).auto_switch is not False:
+        out += [a for a in rows if a.agent_id not in seen and _can_answer(a, keys)]
+    return out[:MAX_SPARES]
+
+
+def _ask_agent(a: OrionAgent, prompt: str, key: str, history: list[dict], images: list[str]) -> str:
+    """Один запрос одному пассажиру. Сбой или пустой ответ — ProviderError."""
+    if a.kind == "github_bridge":
+        raise ProviderError("github_bridge_later")
+    if a.kind == "opencode":
+        profile = OPENCODE_PROFILES.get(a.access or "crew", "orion-chat")
+        model = a.model or settings.orion_opencode_model or DEFAULT_AGENT["model"]
+        try:
+            return call_opencode(prompt, model, profile)
+        except ProviderError as exc:
+            code = str(exc)
+            if model != "freellmapi/auto" and (code in ("empty", "opencode_fail") or code.startswith("http_5")):
+                return call_opencode(prompt, "freellmapi/auto", profile)
+            raise
+    if not (a.base_url and a.model and key):
+        raise ProviderError("agent_not_configured")
+    reply = call_provider(a.provider or "openai", a.base_url, a.model, key, history, prompt, images,
+                          bool(a.vision), check_url=True)
+    if not reply:
+        raise ProviderError("empty")
+    return reply
+
+
 @router.post("/chat")
 def chat(body: ChatIn, db: Session = Depends(get_db), pilot: Pilot | None = Depends(get_optional_pilot),
-         x_orion_key: str | None = Header(default=None)) -> dict:
+         x_orion_key: str | None = Header(default=None),
+         x_orion_spare_keys: str | None = Header(default=None)) -> dict:
     who = f"p{pilot.id}" if pilot else "anon"
     if not rate_ok(f"chat:{who}", settings.orion_chat_rate_per_min, 60):
         raise HTTPException(429, "rate_limited")
@@ -543,43 +609,26 @@ def chat(body: ChatIn, db: Session = Depends(get_db), pilot: Pilot | None = Depe
                    if (getattr(r, "kind", "") or "") not in ambient
                    and r.role in ("user", "orion")][-10:]
     reply, used, reason = "", mode, ""
-    agent_tag = ""
-    boarded = None
+    agent_tag, answered, switched_from, tried = "", "", "", []
+    boarded, off_agent = None, None
     if pilot:
         _ensure_default_agent(db, pilot)
         aid = (body.agent_id or "").strip()
         if not aid and mode not in ("byo", "hosted", "contributor"):
             aid = _pref(db, pilot).active_agent
         if aid:
-            boarded = (db.query(OrionAgent)
-                       .filter(OrionAgent.pilot_id == pilot.id, OrionAgent.agent_id == aid,
-                               OrionAgent.enabled.is_(True))
-                       .first())
+            row = db.query(OrionAgent).filter_by(pilot_id=pilot.id, agent_id=aid).first()
+            if row is not None and row.enabled:
+                boarded = row
+            else:
+                off_agent = row
     prompt = _prompt(body, boarded)
     try:
+        if off_agent is not None:
+            raise ProviderError("agent_off")
         if boarded is not None:
-            if boarded.kind == "opencode":
-                profile = OPENCODE_PROFILES.get(boarded.access or "crew", "orion-chat")
-                model = boarded.model or settings.orion_opencode_model or DEFAULT_AGENT["model"]
-                try:
-                    reply = call_opencode(prompt, model, profile)
-                except ProviderError as exc:
-                    code = str(exc)
-                    if model != "freellmapi/auto" and (code in ("empty", "opencode_fail") or code.startswith("http_5")):
-                        reply = call_opencode(prompt, "freellmapi/auto", profile)
-                    else:
-                        raise
-                used, agent_tag = "byo", boarded.name or boarded.agent_id
-            elif boarded.kind == "github_bridge":
-                raise ProviderError("github_bridge_later")
-            else:
-                key = x_orion_key or ""
-                if not (boarded.base_url and boarded.model and key):
-                    raise ProviderError("agent_not_configured")
-                reply = call_provider(boarded.provider or "openai", boarded.base_url, boarded.model,
-                                      key, history, prompt, body.images, bool(boarded.vision),
-                                      check_url=True)
-                used, agent_tag = "byo", boarded.name or boarded.agent_id
+            reply = _ask_agent(boarded, prompt, x_orion_key or "", history, body.images)
+            used, agent_tag, answered = "byo", boarded.name or boarded.agent_id, boarded.agent_id
         elif mode == "byo":
             cfg = body.byo
             if not (cfg and cfg.base_url and cfg.model and x_orion_key):
@@ -597,6 +646,22 @@ def chat(body: ChatIn, db: Session = Depends(get_db), pilot: Pilot | None = Depe
             raise ProviderError("empty")
     except ProviderError as e:
         reason, used = str(e), "guide"
+        # Автосмена (desktop: orion.ask_spares) — запасные по очереди, потом бортовой гид.
+        # «empty» здесь — пустой ответ модели, а не пустой вопрос: это тоже сбой агента.
+        keys = _spare_keys(x_orion_spare_keys)
+        main = boarded or off_agent
+        for other in (_spares(db, pilot, main, keys) if pilot else []):
+            name = other.name or other.agent_id
+            try:
+                reply = _ask_agent(other, _prompt(body, other), keys.get(other.agent_id, ""),
+                                   history, body.images)
+            except ProviderError:
+                reply = ""
+            if reply:
+                used, agent_tag, answered = "byo", name, other.agent_id
+                switched_from = (main.name or main.agent_id) if main else mode
+                break
+            tried.append(name)
     if used == "guide":
         reply = guide_reply(body.text or prompt)
     if pilot:
@@ -604,7 +669,8 @@ def chat(body: ChatIn, db: Session = Depends(get_db), pilot: Pilot | None = Depe
         db.add(OrionMessage(pilot_id=pilot.id, role="orion", mode=used, text=reply))
         db.commit()
     return {"reply": reply, "mode_used": used, "fallback": used != mode, "reason": reason,
-            "agent": agent_tag, "agent_id": (boarded.agent_id if boarded else ""),
+            "agent": agent_tag, "agent_id": answered or (boarded.agent_id if boarded else ""),
+            "switched_from": switched_from, "tried": tried,
             "capabilities": st.get(used, st["guide"])["capabilities"]}
 
 
@@ -889,6 +955,7 @@ def _agent_out(a: OrionAgent) -> dict:
         "enabled": a.enabled, "provider": a.provider, "base_url": a.base_url, "model": a.model,
         "vision": a.vision, "manners": a.manners, "note": getattr(a, "note", "") or "",
         "voice": getattr(a, "voice", "ship") or "ship", "needs_key": a.kind == "openai_compat",
+        "fallback": getattr(a, "fallback", "") or "",
     }
 
 
@@ -956,7 +1023,39 @@ def list_agents(db: Session = Depends(get_db), pilot: Pilot = Depends(get_curren
     if not pref.active_agent or not any(a.agent_id == pref.active_agent for a in rows):
         pref.active_agent = "orion"
         db.commit()
-    return {"active": pref.active_agent or "orion", "items": [_agent_out(a) for a in rows]}
+    return {"active": pref.active_agent or "orion", "auto_switch": pref.auto_switch is not False,
+            "items": [_agent_out(a) for a in rows]}
+
+
+class AutoSwitchIn(BaseModel):
+    on: bool
+
+
+@router.put("/auto-switch")
+def set_auto_switch(body: AutoSwitchIn, db: Session = Depends(get_db),
+                    pilot: Pilot = Depends(get_current_pilot)) -> dict:
+    _pref(db, pilot).auto_switch = body.on
+    db.commit()
+    return {"auto_switch": body.on}
+
+
+class SpareIn(BaseModel):
+    spare: str = Field(default="", max_length=40)
+
+
+@router.put("/agents/{agent_id}/spare")
+def set_spare(agent_id: str, body: SpareIn, db: Session = Depends(get_db),
+              pilot: Pilot = Depends(get_current_pilot)) -> dict:
+    """Назначить агенту первого запасного; пустая строка — снять."""
+    row = db.query(OrionAgent).filter_by(pilot_id=pilot.id, agent_id=agent_id).first()
+    ok = not body.spare or db.query(OrionAgent).filter_by(pilot_id=pilot.id, agent_id=body.spare).first()
+    if row is None or not ok:
+        raise HTTPException(404, "agent")
+    if body.spare == agent_id:
+        raise HTTPException(400, "same_agent")
+    row.fallback = body.spare
+    db.commit()
+    return _agent_out(row)
 
 
 @router.post("/agents")

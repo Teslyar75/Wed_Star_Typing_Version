@@ -109,6 +109,8 @@ def _ensure_columns() -> None:
         ("card_progress", "wh_goal", "INTEGER DEFAULT 2"),
         ("card_progress", "wh_stars", "INTEGER DEFAULT 0"),
         ("orion_prefs", "active_agent", "VARCHAR(40) DEFAULT ''"),
+        ("orion_prefs", "auto_switch", "BOOLEAN DEFAULT TRUE"),
+        ("orion_agents", "fallback", "VARCHAR(40) DEFAULT ''"),
         ("orion_agents", "note", "VARCHAR(200) DEFAULT ''"),
         ("orion_agents", "voice", "VARCHAR(16) DEFAULT 'ship'"),
         ("card_progress", "wh_run", "TEXT DEFAULT ''"),
