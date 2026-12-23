@@ -234,6 +234,7 @@ class LangDelta(BaseModel):
     lists: list[dict[str, Any]] = Field(default_factory=list, max_length=2_000)
     done: dict[str, dict[str, Any]] = Field(default_factory=dict, max_length=60_000)
     scores: dict[str, int] = Field(default_factory=dict, max_length=60_000)
+    marks: dict[str, str] = Field(default_factory=dict)
     phrasal: list[str] = Field(default_factory=list, max_length=20_000)
     phrasal_unmark: list[str] = Field(default_factory=list, max_length=20_000)
     phrasal_reps: dict[str, int] = Field(default_factory=dict, max_length=20_000)

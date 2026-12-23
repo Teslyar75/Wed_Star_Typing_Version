@@ -169,6 +169,14 @@ def test_sync_never_lowers_and_unmarks_only_explicitly(me):
     assert doc["langs"]["de"]["known"] == [] and doc["langs"]["de"]["not_known"] == ["haus"]
 
 
+def test_verb_marks_exchange(me):
+    me.post("/api/english/verbs/mark", json={"lemma": "go", "mark": "unknown"})
+    assert me.get("/api/integration/sync").json()["langs"]["en"]["marks"] == {"go": "unknown"}
+    _push(me, en={"marks": {"go": "", "be": "known", "do": "junk"}})
+    assert me.get("/api/integration/sync").json()["langs"]["en"]["marks"] == {"be": "known"}
+    assert me.get("/api/english/verbs/marks").json()["marks"] == {"be": "known"}
+
+
 def test_module_mark_reaches_sync(me):
     """То, что пилот отметил в модуле обычной ручкой, видно десктопу."""
     assert me.post("/api/english/mark", json={"slug": "owl", "mark": "known"}).status_code == 200

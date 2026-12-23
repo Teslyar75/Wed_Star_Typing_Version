@@ -21,8 +21,8 @@ MAX_RUNS = 500  # столько забегов хранит десктоп (sta
 
 
 def _empty() -> dict[str, Any]:
-    return {"known": [], "not_known": [], "tr": {}, "cards": {}, "lists": [], "away": [], "done": {},
-            "scores": {}, "phrasal": [], "phrasal_reps": {}, "wf": [], "wf_reps": {}, "grammar": [], "xp": 0}
+    return {"known": [], "not_known": [], "tr": {}, "cards": {}, "lists": [], "done": {},
+            "scores": {}, "marks": {}, "phrasal": [], "phrasal_reps": {}, "wf": [], "wf_reps": {}, "grammar": [], "xp": 0}
 
 
 def _run_key(run: dict) -> tuple:
@@ -62,9 +62,7 @@ def _collect_english(db: Session, pid: int) -> dict[str, Any]:
         if c.reps or c.interval:
             out["cards"][s] = {"ef": float(c.ease or 2.5), "interval": int(c.interval or 0),
                                "reps": int(c.reps or 0), "due": c.due.isoformat() if c.due else ""}
-        if c.wh_state == "away":
-            out["away"].append(s)
-        elif c.wh_state == "done":
+        if c.wh_state == "done":
             out["done"][s] = {"stars": int(c.wh_stars or 0), "avg": float(c.wh_avg or 0)}
         out["xp"] += int(c.english_xp or 0)
     items: dict[int, list[str]] = {}
@@ -79,6 +77,7 @@ def _collect_english(db: Session, pid: int) -> dict[str, Any]:
         out["lists"].append({"name": l.name, "fav": l.kind == "favorite", "slugs": items.get(l.id, [])})
     out["scores"] = {r.score_key: int(r.best_score or 0)
                      for r in db.query(en.VerbScore).filter_by(pilot_id=pid).all()}
+    out["marks"] = en._get_verb_marks_map(db, pid)
     out["phrasal"] = en._get_phrasal_known_ids(db, pid)
     out["phrasal_reps"] = en._get_phrasal_reps(db, pid)
     _row, settings = _english_settings(db, pid)
@@ -101,9 +100,7 @@ def _collect_language(db: Session, pid: int, lang: str) -> dict[str, Any]:
     for slug, item in data["words"].items():
         if item.get("tr"):
             out["tr"][slug] = str(item["tr"])
-        if item.get("wh_state") == "away":
-            out["away"].append(slug)
-        elif item.get("wh_state") == "done":
+        if item.get("wh_state") == "done":
             out["done"][slug] = {"stars": int(item.get("wh_stars") or 0), "avg": 0.0}
     for slug, c in (data.get("cards") or {}).items():
         if isinstance(c, dict) and (c.get("repetitions") or c.get("interval")):
@@ -252,6 +249,19 @@ def _apply_english(db: Session, pid: int, d) -> int:
                 have.add(ids[s])
                 n += 1
     now = datetime.utcnow()
+    if d.marks:
+        en._ensure_verb_marks_table(db)
+        have = {r.lemma: r for r in db.query(en.VerbMark).filter_by(pilot_id=pid).all()}
+        for lemma, mark in d.marks.items():
+            lemma = lemma.strip().lower()[:64]
+            row = have.get(lemma)
+            if not lemma or mark not in en.VERB_MARKS_ALLOWED or (row.mark if row else "") == mark:
+                continue
+            if row is None:
+                row = have[lemma] = en.VerbMark(pilot_id=pid, lemma=lemma)
+                db.add(row)
+            row.mark, row.updated_at = mark, datetime.utcnow()
+            n += 1
     if d.scores:
         have_sc = {r.score_key: r for r in db.query(en.VerbScore).filter_by(pilot_id=pid).all()}
         for key, score in d.scores.items():
