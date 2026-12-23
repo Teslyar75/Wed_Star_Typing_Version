@@ -1445,5 +1445,14 @@
  "✕ НЕ ЗНАЮ": "✕ UNBEKANNT",
  "↩ В ОСНОВНОЙ": "↩ ZUR HAUPTLISTE",
  "«✓» — в «Знаю», «✕» — в «Не знаю»": "✓ nach „Kenne ich“, ✕ nach „Kenne ich nicht“",
- "«↩ В ОСНОВНОЙ» вернёт слово в конец основного списка": "„↩ ZUR HAUPTLISTE“ stellt das Wort ans Ende der Hauptliste"
+ "«↩ В ОСНОВНОЙ» вернёт слово в конец основного списка": "„↩ ZUR HAUPTLISTE“ stellt das Wort ans Ende der Hauptliste",
+ "YOUTUBE": "YOUTUBE",
+ "▶ YOUTUBE": "▶ YOUTUBE",
+ "ОКНО": "FENSTER",
+ "КОПИРОВАТЬ ССЫЛКУ": "LINK KOPIEREN",
+ "Нет названия трека для YouTube": "Kein Titel für YouTube",
+ "Открыто на YouTube: {0}": "Auf YouTube geöffnet: {0}",
+ "Нет названия трека для ссылки": "Kein Titel für den Link",
+ "Ссылка YouTube скопирована": "YouTube-Link kopiert",
+ "Буфер обмена недоступен": "Zwischenablage nicht verfügbar"
 }

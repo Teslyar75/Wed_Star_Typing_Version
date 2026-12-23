@@ -405,7 +405,7 @@ export const useRadio = create<RadioState>((set, get) => ({
   pushHistory: (title) => {
     const h = get().history;
     if (h[0] === title) return;
-    set({ history: [title, ...h].slice(0, 12) });
+    set({ history: [title, ...h].slice(0, 40) });
   },
 
   tryAutoplayLast: () => {

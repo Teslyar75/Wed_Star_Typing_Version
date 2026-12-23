@@ -1459,5 +1459,14 @@
  "✕ НЕ ЗНАЮ": "✕ DON'T KNOW",
  "↩ В ОСНОВНОЙ": "↩ TO MAIN",
  "«✓» — в «Знаю», «✕» — в «Не знаю»": "✓ moves to Know, ✕ to Don't know",
- "«↩ В ОСНОВНОЙ» вернёт слово в конец основного списка": "“↩ TO MAIN” returns the word to the end of the main list"
+ "«↩ В ОСНОВНОЙ» вернёт слово в конец основного списка": "“↩ TO MAIN” returns the word to the end of the main list",
+ "YOUTUBE": "YOUTUBE",
+ "▶ YOUTUBE": "▶ YOUTUBE",
+ "ОКНО": "WINDOW",
+ "КОПИРОВАТЬ ССЫЛКУ": "COPY LINK",
+ "Нет названия трека для YouTube": "No track title for YouTube",
+ "Открыто на YouTube: {0}": "Opened on YouTube: {0}",
+ "Нет названия трека для ссылки": "No track title for the link",
+ "Ссылка YouTube скопирована": "YouTube link copied",
+ "Буфер обмена недоступен": "Clipboard unavailable"
 }

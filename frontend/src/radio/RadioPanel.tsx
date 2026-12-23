@@ -11,6 +11,7 @@ import {
   type CountryOpt,
   type Station,
 } from "./api";
+import TrackHistory from "./TrackHistory";
 import { useRadio } from "./radioStore";
 import { cacheStations, loadCachedStations } from "./stationCache";
 import { registerGoHandler, setDeepRoute, setZoneScreens } from "../shell/routeStore";
@@ -587,13 +588,7 @@ export default function RadioPanel() {
                 {t("radio_auto_last")}
               </label>
 
-              <div className="lab radio-hist-lab">{t("radio_history")}</div>
-              <ul className="radio-history">
-                {history.length === 0 && <li className="muted">—</li>}
-                {history.map((tr, i) => (
-                  <li key={`${tr}-${i}`}>{tr}</li>
-                ))}
-              </ul>
+              <TrackHistory history={history} current={nowPlaying || station.tags || station.name} />
             </>
           ) : (
             <p className="muted">{t("radio_rx_empty")}</p>

@@ -1175,6 +1175,12 @@ body {
   padding: 0.2rem 0;
   font-size: 0.9rem;
 }
+.radio-history li.on { background: color-mix(in srgb, var(--st-cyan) 18%, transparent); }
+.radio-history a { display: block; color: var(--st-cyan); text-decoration: none; }
+.radio-history a:hover,
+.radio-history a:focus-visible { text-decoration: underline; }
+.radio-yt { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.3rem; }
+.radio-yt-status { margin: 0.25rem 0 0; min-height: 1.1em; font-size: 0.75rem; overflow-wrap: anywhere; }
 
 @media (max-width: 900px) {
   .radio-air {
