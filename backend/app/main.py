@@ -17,6 +17,7 @@ from app.api_english import router as english_router
 from app.api_library import router as library_router
 from app.api_migrate import router as migrate_router
 from app.api_import import router as import_router
+from app.api_integration import router as integration_router
 from app.api_missions import router as missions_router
 from app.api_orion import router as orion_router
 from app.api_guide import router as guide_router
@@ -103,6 +104,7 @@ app.include_router(speedread_router)
 app.include_router(missions_router)
 app.include_router(migrate_router)
 app.include_router(import_router)
+app.include_router(integration_router)  # вход с десктопа, «Путь», обмен прогрессом
 app.include_router(radio_router)
 app.include_router(slideshow_router)
 app.include_router(lounge_router)
