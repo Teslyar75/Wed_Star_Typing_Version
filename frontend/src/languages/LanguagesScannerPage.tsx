@@ -5,6 +5,7 @@ import MicTransmit from "../english/MicTransmit";
 import SpeakButton from "../english/SpeakButton";
 import { addLanguageListWord, createLanguageList, fetchLanguageLists, fetchLanguageLookup, fetchLanguageWord, postLanguageKnown } from "./api";
 import type { LangCode, LanguageListRow, LanguageWord } from "./types";
+import { PROGRESS_EVENT } from "../mobileModule/moduleBridge";
 
 type Props = {
   lang: LangCode;
@@ -257,6 +258,7 @@ export default function LanguagesScannerPage({
     try {
       await postLanguageKnown(lang, word.slug, known);
       setWord((w) => w ? { ...w, known } : null);
+      window.dispatchEvent(new Event(PROGRESS_EVENT)); // список наборов и счётчики языка
     } catch (e) {
       console.error(e);
     }

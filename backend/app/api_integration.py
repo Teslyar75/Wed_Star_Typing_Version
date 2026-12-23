@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import DateTime, Integer, Text
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
+from app import word_sort
 from app.api_pilots import ACCENTS, AuthOut, PilotOut, _set_cookie, validate_callsign
 from app.auth_deps import get_current_pilot
 from app.db import Base, get_db
@@ -189,13 +190,52 @@ def merge_marks(mine: dict | None, theirs: dict) -> dict:
     return {"marks": marks, "returned": [str(x) for x in returned if marks.get(str(x), "") == ""]}
 
 
-def _path_out(row: PathProgress | None) -> dict[str, Any]:
-    return {"progress": _loads(row.progress if row else None), "marks": _loads(row.marks if row else None)}
+SHARED_SET = "*"      # отметки слов, общие для всех наборов и клиентов
+
+
+def _word_rows(db: Session, pid: int) -> dict[str, Any]:
+    """Ключ слова в модуле («w:12», «de:w:345») → строка с его разделом."""
+    from app.api_english import CardProgress
+    from app.api_language_learning import _word_id
+    from app.language_progress import LanguageWordProgress
+
+    rows: dict[str, Any] = {f"w:{c.word_id}": c for c in db.query(CardProgress).filter_by(pilot_id=pid)}
+    for r in db.query(LanguageWordProgress).filter_by(pilot_id=pid):
+        rows[f"{r.language}:w:{_word_id(r.slug)}"] = r
+    return rows
+
+
+def _take_word_marks(rows: dict[str, Any], incoming: dict[str, dict[str, Any]]) -> None:
+    """Отметки, сделанные в модуле без связи: берём, если слово на сервере ещё не разбирали."""
+    for state in incoming.values():
+        for key, mark in (state.get("marks") or {}).items() if isinstance(state.get("marks"), dict) else ():
+            row = rows.get(str(key))
+            if row is not None and mark in ("known", "unknown") and not word_sort.mark_of(row) and not row.returned_at:
+                word_sort.place(row, mark)
+
+
+def _path_out(db: Session, pid: int, row: PathProgress | None) -> dict[str, Any]:
+    """Раздел слова хранится у самого слова, поэтому он одинаков во всех наборах и программах."""
+    marks = _loads(row.marks if row else None)
+    rows = _word_rows(db, pid)
+    back = [k for k, r in sorted(rows.items(), key=lambda kv: int(kv[1].returned_at or 0))
+            if r.returned_at and not word_sort.mark_of(r)]
+    for state in marks.values():
+        mine = state.get("marks") or {}
+        for key in mine:
+            if key in rows:
+                mine[key] = word_sort.mark_of(rows[key])
+        state["marks"] = mine
+        state["returned"] = [k for k in state.get("returned") or [] if k not in rows] + [k for k in back if k in mine]
+    shared = {k: word_sort.mark_of(r) for k, r in rows.items() if word_sort.mark_of(r) or r.returned_at}
+    if shared:
+        marks[SHARED_SET] = {"marks": shared, "returned": back}
+    return {"progress": _loads(row.progress if row else None), "marks": marks}
 
 
 @router.get("/path")
 def path_get(db: Session = Depends(get_db), me: Pilot = Depends(get_current_pilot)) -> dict[str, Any]:
-    return _path_out(db.get(PathProgress, me.id))
+    return _path_out(db, me.id, db.get(PathProgress, me.id))
 
 
 @router.post("/path")
@@ -203,6 +243,7 @@ def path_post(
     body: PathIn, db: Session = Depends(get_db), me: Pilot = Depends(get_current_pilot),
 ) -> dict[str, Any]:
     row = db.get(PathProgress, me.id)
+    body.marks.pop(SHARED_SET, None)
     if body.progress or body.marks:
         if row is None:
             row = PathProgress(pilot_id=me.id, progress="{}", marks="{}")
@@ -215,12 +256,13 @@ def path_post(
                 raise HTTPException(413, {"code": "too_large"})
             row.progress = json.dumps(progress, ensure_ascii=False)
         if body.marks:
+            _take_word_marks(_word_rows(db, me.id), body.marks)
             marks = _loads(row.marks)
             for set_id, state in body.marks.items():
                 marks[set_id[:200]] = merge_marks(marks.get(set_id[:200]), state)
             row.marks = json.dumps(marks, ensure_ascii=False)
         db.commit()
-    return _path_out(row) if body.full else {"ok": True}
+    return _path_out(db, me.id, row) if body.full else {"ok": True}
 
 
 # ----------------------------------------------------------- обмен с десктопом
@@ -229,6 +271,9 @@ class LangDelta(BaseModel):
 
     known: list[str] = Field(default_factory=list, max_length=60_000)
     unmark: list[str] = Field(default_factory=list, max_length=60_000)
+    unsure: list[str] = Field(default_factory=list, max_length=60_000)
+    unsure_off: list[str] = Field(default_factory=list, max_length=60_000)
+    back: dict[str, int] = Field(default_factory=dict, max_length=60_000)
     tr: dict[str, str] = Field(default_factory=dict, max_length=60_000)
     cards: dict[str, dict[str, Any]] = Field(default_factory=dict, max_length=60_000)
     lists: list[dict[str, Any]] = Field(default_factory=list, max_length=2_000)

@@ -54,8 +54,11 @@ def test_swipe_moves_word_between_lists() -> None:
 
         _mark(wid, "")
         back = _set_page("main")
-        assert wid in _ids(back)
         assert back["marks"] == main["marks"]
+        # возвращённое слово встаёт в конец основного списка, а не в начало
+        assert wid not in _ids(back)
+        tail = client.get(f"/api/english/set/{SET}?offset={back['total'] - 1}&limit=5&mark=main").json()
+        assert _ids(tail) == {wid}
     finally:
         _mark(wid, "")
 

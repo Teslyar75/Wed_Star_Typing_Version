@@ -9259,6 +9259,31 @@ html[data-ui-variant="alt"] .en-sm-grid-fit .en-sm-tile {
   flex: 0 0 auto;
 }
 .en-sets-split-set { font-size: 0.62rem; padding: 0.15rem 0.4rem; }
+/* Разделы «Основной список / Знаю / Не знаю» */
+.sort-views { display: flex; gap: 4px; padding: 0 6px; flex: 0 0 auto; }
+.sort-view {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 0.25rem 0.3rem;
+  border: 1px solid var(--st-line);
+  background: transparent;
+  color: var(--st-muted);
+  font: inherit;
+  font-size: 0.62rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sort-view strong { font-size: 0.95rem; color: var(--st-text); }
+.sort-view.on { border-color: currentColor; color: var(--st-cyan); }
+.sort-view.on.known { color: var(--st-ok); }
+.sort-view.on.unknown { color: var(--st-amber, #f0b429); }
+.sort-view.on strong { color: inherit; }
+.sort-hint { margin: 0.25rem 6px 0.35rem; font-size: 0.62rem; flex: 0 0 auto; }
+.en-sm-act.no,
+.lang-sm-act.no { color: var(--st-amber, #f0b429); }
 .en-sets-split-search { padding: 0 6px 6px; flex: 0 0 auto; }
 .en-sets-split-search .en-scan-input { width: 100%; }
 .en-sets-split-list {

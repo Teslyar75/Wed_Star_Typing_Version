@@ -27,7 +27,7 @@ const TOTAL = 95;
 const word = (i: number) => ({ id: i + 1, word: `w${i + 1}`, slug: `w${i + 1}`, rank: i + 1, translation: "", pos: "noun" });
 
 function stubFetch() {
-  return vi.fn(async (input: RequestInfo | URL) => {
+  return vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
     const url = String(input);
     if (url.startsWith("/api/english/sets")) {
       return new Response(JSON.stringify([{ id: "top-1000", code: "1000", name: "Top 1000" }]), { status: 200 });
@@ -37,7 +37,7 @@ function stubFetch() {
       const limit = Number(p.get("limit"));
       const offset = Number(p.get("offset"));
       const items = Array.from({ length: Math.max(0, Math.min(limit, TOTAL - offset)) }, (_, k) => word(offset + k));
-      return new Response(JSON.stringify({ items, total: TOTAL }), { status: 200 });
+      return new Response(JSON.stringify({ items, total: TOTAL, marks: { main: 95, known: 2, unknown: 1 } }), { status: 200 });
     }
     return new Response("{}", { status: 200 });
   });
@@ -102,6 +102,31 @@ describe("SetsScannerSplit", () => {
     expect(stub().dataset.focus).toBe("true");
     expect(el.querySelector(".en-sets-split-side")).not.toBeNull();
     expect(el.querySelectorAll(".en-sm-tile").length).toBe(30);
+  });
+
+  it("«Не знаю» убирает слово из основного списка, меняет счётчики и открывает соседнее", async () => {
+    const counts = () => [...el.querySelectorAll(".sort-view strong")].map((x) => x.textContent);
+    expect(counts()).toEqual(["95", "2", "1"]);
+    await act(async () => {
+      (el.querySelector('.en-sm-tile [data-mark="unknown"]') as HTMLButtonElement).click();
+    });
+    await flush();
+    const post = fetchMock.mock.calls.find((c) => String(c[0]) === "/api/english/mark")!;
+    expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({ word_id: 1, mark: "unknown" });
+    expect(counts()).toEqual(["94", "2", "2"]);
+    expect((el.querySelector("[data-testid=scanner-stub]") as HTMLElement).dataset.word).toBe("w2");
+    expect(el.querySelector(".en-sm-tile .en-sm-word")?.textContent).toBe("w2");
+  });
+
+  it("в разделе «Знаю» — только возврат в основной список", async () => {
+    await act(async () => {
+      (el.querySelector('[data-view="known"]') as HTMLButtonElement).click();
+    });
+    await flush();
+    expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("mark=known"))).toBe(true);
+    const foot = el.querySelector(".en-sm-tile-foot") as HTMLElement;
+    expect(foot.querySelectorAll("[data-mark]").length).toBe(1);
+    expect(foot.querySelector('[data-mark=""]')).not.toBeNull();
   });
 
   it("слово, заданное извне (pinWord), не подменяется первым словом набора", async () => {

@@ -16,9 +16,11 @@ import {
   fetchLanguageSetWords,
   fetchLanguageCefrLevels,
   fetchLanguageCefrWords,
-  postLanguageKnown,
+  postLanguageMark,
 } from "./api";
+import { PROGRESS_EVENT } from "../mobileModule/moduleBridge";
 import LanguagesScannerPage from "./LanguagesScannerPage";
+import { EMPTY_COUNTS, movedCounts, SortActions, SortTabs, type SortCounts, type SortMark, type SortView } from "../english/SortViews";
 
 type Tab = "freq" | "cefr";
 
@@ -85,6 +87,8 @@ export default function LanguagesSetsPage({
   const [more, setMore] = useState(false);
   const [block, setBlock] = useState(0);
   const [blocks, setBlocks] = useState(1);
+  const [view, setView] = useState<SortView>("main");
+  const [counts, setCounts] = useState<SortCounts>(EMPTY_COUNTS);
   const [flipped, setFlipped] = useState<Record<string, boolean>>({});
   const [scanWord, setScanWord] = useState(initialWord);
   const [focus, setFocus] = useState(false);
@@ -134,11 +138,12 @@ export default function LanguagesSetsPage({
       if (append) setMore(true);
       else setLoading(true);
       try {
-        const data = await fetchLanguageSetWords(lang, setId, { q, offset, limit: CHUNK });
+        const data = await fetchLanguageSetWords(lang, setId, { q, offset, limit: CHUNK, mark: view });
         if (my !== genRef.current) return;
         const items = data.items || [];
         fetchedRef.current = offset + items.length;
         setWords((prev) => (append ? prev.concat(items) : items));
+        if (data.marks) setCounts(data.marks);
         setTotal(data.total ?? 0);
       } catch (e) {
         console.error(e);
@@ -158,9 +163,10 @@ export default function LanguagesSetsPage({
       const my = ++genRef.current;
       setLoading(true);
       try {
-        const data = await fetchLanguageCefrWords(lang, level, { q, page: b, page_size: PORTION });
+        const data = await fetchLanguageCefrWords(lang, level, { q, page: b, page_size: PORTION, mark: view });
         if (my !== genRef.current) return;
         setWords(data.words || []);
+        if (data.marks) setCounts(data.marks);
         setTotal(data.total ?? 0);
         setCefrLevel(level);
         setBlock(b);
@@ -188,12 +194,13 @@ export default function LanguagesSetsPage({
     if (first?.id) void loadCefrBlock(first.id);
   }, [activeTab, cefrLevel, cefrData, loadCefrBlock]);
 
-  const handleKnown = async (slug: string, known: boolean) => {
+  const handleMark = async (slug: string, mark: SortMark) => {
     try {
-      await postLanguageKnown(lang, slug, known);
-      setWords((prev) =>
-        known ? prev.filter((w) => w.slug !== slug) : prev.map((w) => (w.slug === slug ? { ...w, known } : w)),
-      );
+      await postLanguageMark(lang, slug, mark);
+      setWords((prev) => prev.filter((w) => w.slug !== slug));
+      fetchedRef.current = Math.max(0, fetchedRef.current - 1);
+      setTotal((n) => Math.max(0, n - 1));
+      setCounts((c) => movedCounts(c, view, mark));
     } catch (e) {
       console.error(e);
     }
@@ -203,7 +210,7 @@ export default function LanguagesSetsPage({
   const hasMore = isFreq ? fetchedRef.current < total : shown < words.length;
 
   const activeList = useMemo(
-    () => (isFreq ? words : words.slice(0, shown)).filter((w) => !w.known),
+    () => (isFreq ? words : words.slice(0, shown)),
     [isFreq, words, shown],
   );
 
@@ -260,6 +267,27 @@ export default function LanguagesSetsPage({
     else if (cefrLevel) void loadCefrBlock(cefrLevel, q, 0);
   };
 
+  // Сменили раздел — перечитать открытый набор или уровень.
+  const shownView = useRef(view);
+  useEffect(() => {
+    if (shownView.current === view) return;
+    shownView.current = view;
+    pinRef.current = false;
+    reload(search);
+  });
+
+  // Отметили в сканере или в «Мобильном модуле»: перечитать раздел, слово в сканере оставить.
+  const reloadRef = useRef(() => undefined as void);
+  reloadRef.current = () => {
+    pinRef.current = true;
+    reload(search);
+  };
+  useEffect(() => {
+    const on = () => reloadRef.current();
+    window.addEventListener(PROGRESS_EVENT, on);
+    return () => window.removeEventListener(PROGRESS_EVENT, on);
+  }, []);
+
   const renderWordCard = (word: LanguageWord, idx: number) => {
     const d = (word.difficulty || "medium").toLowerCase();
     const posLabel = POS_SHORT[(word.pos || "").toLowerCase()] || (word.pos || "?").toUpperCase();
@@ -298,13 +326,7 @@ export default function LanguagesSetsPage({
           )}
         </button>
         <div className="lang-sm-tile-foot">
-          <button
-            type="button"
-            className={`lang-sm-act ${word.known ? "ok" : ""}`}
-            onClick={() => void handleKnown(word.slug, !word.known)}
-          >
-            {word.known ? "✓ ЗНАЮ" : "✓ знаю"}
-          </button>
+          <SortActions view={view} className="lang-sm-act" onMark={(m) => void handleMark(word.slug, m)} />
           <button type="button" className="lang-sm-act list" onClick={() => void speakText(word.word, lang)}>
             ⋱
           </button>
@@ -380,6 +402,7 @@ export default function LanguagesSetsPage({
                 </button>
               ))}
         </div>
+        <SortTabs view={view} counts={counts} onView={setView} />
         <form className="en-sets-split-search" onSubmit={(e) => e.preventDefault()}>
           <input
             className="en-scan-input"

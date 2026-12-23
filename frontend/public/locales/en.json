@@ -1452,5 +1452,12 @@
  "en_gram_vocab_th_speak": "🔊",
  "en_gram_vocab_th_word": "WORD",
  "en_gram_vocab_th_pron": "PRONUNCIATION",
- "en_gram_vocab_th_ru": "TRANSLATION"
+ "en_gram_vocab_th_ru": "TRANSLATION",
+ "Основной список": "Main list",
+ "Знаю": "Know",
+ "Не знаю": "Don't know",
+ "✕ НЕ ЗНАЮ": "✕ DON'T KNOW",
+ "↩ В ОСНОВНОЙ": "↩ TO MAIN",
+ "«✓» — в «Знаю», «✕» — в «Не знаю»": "✓ moves to Know, ✕ to Don't know",
+ "«↩ В ОСНОВНОЙ» вернёт слово в конец основного списка": "“↩ TO MAIN” returns the word to the end of the main list"
 }

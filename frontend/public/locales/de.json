@@ -1438,5 +1438,12 @@
  "en_gram_vocab_th_speak": "🔊",
  "en_gram_vocab_th_word": "WORT",
  "en_gram_vocab_th_pron": "AUSSPRACHE",
- "en_gram_vocab_th_ru": "ÜBERSETZUNG"
+ "en_gram_vocab_th_ru": "ÜBERSETZUNG",
+ "Основной список": "Hauptliste",
+ "Знаю": "Kenne ich",
+ "Не знаю": "Kenne ich nicht",
+ "✕ НЕ ЗНАЮ": "✕ UNBEKANNT",
+ "↩ В ОСНОВНОЙ": "↩ ZUR HAUPTLISTE",
+ "«✓» — в «Знаю», «✕» — в «Не знаю»": "✓ nach „Kenne ich“, ✕ nach „Kenne ich nicht“",
+ "«↩ В ОСНОВНОЙ» вернёт слово в конец основного списка": "„↩ ZUR HAUPTLISTE“ stellt das Wort ans Ende der Hauptliste"
 }

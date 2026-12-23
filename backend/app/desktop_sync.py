@@ -14,6 +14,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app import word_sort
 from app.stpilot import _date, _epoch, _is_lab_slug, _r4, _ts, _word_ids
 
 LANGS = ("de", "es", "fr", "it")
@@ -21,8 +22,25 @@ MAX_RUNS = 500  # столько забегов хранит десктоп (sta
 
 
 def _empty() -> dict[str, Any]:
-    return {"known": [], "not_known": [], "tr": {}, "cards": {}, "lists": [], "done": {},
+    return {"known": [], "not_known": [], "unsure": [], "back": {}, "tr": {}, "cards": {}, "lists": [], "done": {},
             "scores": {}, "marks": {}, "phrasal": [], "phrasal_reps": {}, "wf": [], "wf_reps": {}, "grammar": [], "xp": 0}
+
+
+def _collect_mark(out: dict[str, Any], row, slug: str) -> None:
+    """Раздел быстрой сортировки: «Знаю», «Не знаю» или время возврата в основной список."""
+    mark = word_sort.mark_of(row)
+    out["known" if mark == "known" else "not_known"].append(slug)
+    if mark == "unknown":
+        out["unsure"].append(slug)
+    elif not mark and row.returned_at:
+        out["back"][slug] = int(row.returned_at)
+
+
+def _apply_back(row, at: int) -> int:
+    if word_sort.mark_of(row) or int(at) <= int(row.returned_at or 0):
+        return 0
+    row.returned_at = int(at)
+    return 1
 
 
 def _run_key(run: dict) -> tuple:
@@ -56,7 +74,7 @@ def _collect_english(db: Session, pid: int) -> dict[str, Any]:
             .filter(en.CardProgress.pilot_id == pid).all())
     for c, slug, word in rows:
         s = slug or word
-        out["known" if c.known else "not_known"].append(s)
+        _collect_mark(out, c, s)
         if c.my_tr:
             out["tr"][s] = c.my_tr
         if c.reps or c.interval:
@@ -93,9 +111,8 @@ def _collect_language(db: Session, pid: int, lang: str) -> dict[str, Any]:
     from app.language_progress import LanguageWordProgress, load_progress
 
     out = _empty()
-    for slug, known in db.query(LanguageWordProgress.slug, LanguageWordProgress.known).filter_by(
-            pilot_id=pid, language=lang).all():
-        out["known" if known else "not_known"].append(slug)
+    for row in db.query(LanguageWordProgress).filter_by(pilot_id=pid, language=lang).all():
+        _collect_mark(out, row, row.slug)
     data = load_progress(db, pid, lang).data
     for slug, item in data["words"].items():
         if item.get("tr"):
@@ -174,10 +191,10 @@ def _apply_english(db: Session, pid: int, d) -> int:
     from app import course_progress as course
 
     n = 0
-    slugs = set(d.known) | set(d.tr) | set(d.cards) | set(d.done)
+    slugs = set(d.known) | set(d.tr) | set(d.cards) | set(d.done) | set(d.unsure) | set(d.back)
     for l in d.lists:
         slugs |= {s for s in l.get("slugs") or [] if isinstance(s, str)}
-    ids = _slug_ids(db, slugs)
+    ids = _slug_ids(db, slugs | set(d.unsure_off))
     # Снять отметку можно только у слова, которое сервер уже знает.
     ids_un = {s: i for i, s in db.query(en.VocabWord.id, en.VocabWord.slug)
               .filter(en.VocabWord.slug.in_(set(d.unmark))).all()} if d.unmark else {}
@@ -197,20 +214,31 @@ def _apply_english(db: Session, pid: int, d) -> int:
 
     for slug in d.known:
         c = card(slug)
-        if c is not None and not c.known:
-            c.known, c.mark = 1, "known"
+        if c is not None and word_sort.mark_of(c) != "known":
+            word_sort.place(c, "known")
             if (c.wh_state or "") not in ("away", "done"):
                 c.wh_state = "shelf"
             n += 1
     for slug, wid in ids_un.items():
         c = cards.get(wid)
-        if c is not None and c.known:
-            c.known = 0
-            if c.mark == "known":
-                c.mark = ""
+        if c is not None and word_sort.mark_of(c) == "known":
+            word_sort.place(c, "")
             if c.wh_state == "shelf":
                 c.wh_state = ""
             n += 1
+    for slug in d.unsure:
+        c = card(slug)
+        if c is not None and word_sort.mark_of(c) != "unknown":
+            word_sort.place(c, "unknown")
+            n += 1
+    for slug in d.unsure_off:
+        c = card(slug) if slug in ids else None
+        if c is not None and word_sort.mark_of(c) == "unknown":
+            word_sort.place(c, "")
+            n += 1
+    for slug, at in d.back.items():
+        c = card(slug)
+        n += _apply_back(c, at) if c is not None else 0
     for slug, text in d.tr.items():
         c = card(slug)
         if c is not None and text.strip():
@@ -327,13 +355,18 @@ def _apply_language(db: Session, pid: int, lang: str, d) -> int:
     data = load_progress(db, pid, lang).data
     rows = {r.slug: r for r in db.query(LanguageWordProgress).filter_by(pilot_id=pid, language=lang).all()}
     words = data["words"]
+
+    def word(slug: str):
+        if slug not in rows:
+            rows[slug] = LanguageWordProgress(pilot_id=pid, language=lang, slug=slug[:256], known=False,
+                                              mark="", returned_at=0)
+            db.add(rows[slug])
+        return rows[slug]
+
     for slug in d.known:
-        row = rows.get(slug)
-        if row is None:
-            row = rows[slug] = LanguageWordProgress(pilot_id=pid, language=lang, slug=slug[:256], known=False)
-            db.add(row)
-        if not row.known:
-            row.known = True
+        row = word(slug)
+        if word_sort.mark_of(row) != "known":
+            word_sort.place(row, "known")
             item = words.setdefault(slug, {})
             item["known"] = True
             item.setdefault("known_at", date.today().isoformat())
@@ -343,9 +376,20 @@ def _apply_language(db: Session, pid: int, lang: str, d) -> int:
     for slug in set(d.unmark) - set(d.known):
         row = rows.get(slug)
         if row is not None and row.known:
-            row.known = False
+            word_sort.place(row, "")
             words.pop(slug, None)
             n += 1
+    for slug in d.unsure:
+        if word_sort.mark_of(word(slug)) != "unknown":
+            word_sort.place(rows[slug], "unknown")
+            words.pop(slug, None)
+            n += 1
+    for slug in d.unsure_off:
+        if word_sort.mark_of(rows.get(slug)) == "unknown":
+            word_sort.place(rows[slug], "")
+            n += 1
+    for slug, at in d.back.items():
+        n += _apply_back(word(slug), at)
     for slug, text in d.tr.items():
         if slug in words and text.strip():
             words[slug]["tr"] = text.strip()[:256]

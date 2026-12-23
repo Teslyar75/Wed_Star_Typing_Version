@@ -28,12 +28,15 @@ from app.db import get_db
 from app.language_overview import build_overview, build_sectors, study_slugs
 from app.language_progress import (
     DEFAULT_SETTINGS,
+    set_mark,
+    sort_rows,
     LanguageWordProgress,  # noqa: F401  (регистрация модели на Base)
     known_slugs,
     load_progress,
 )
 from app.pilots import Pilot
 from app import course_progress as course
+from app import word_sort
 
 router = APIRouter(prefix="/api/languages/{code}", tags=["language-learning"])
 
@@ -413,6 +416,7 @@ def language_set_words(
     code: str,
     set_id: str,
     q: str = "",
+    mark: str = "",
     offset: int = 0,
     limit: int = Query(24, ge=1, le=120),
     db: Session = Depends(get_db),
@@ -430,12 +434,16 @@ def language_set_words(
     if needle:
         slugs = [s for s in slugs if needle in s.casefold()]
     slugs = course.unworked_first(slugs, course.word_key, worked)
+    extra: dict[str, Any] = {}
+    if mark in word_sort.VIEWS:
+        slugs, extra["marks"] = word_sort.pick(slugs, sort_rows(db, pid, code), mark)
+        extra["mark"] = mark
     items = []
     for slug in slugs[max(0, offset) : max(0, offset) + limit]:
         entry = source.get_word(slug)
         if entry:
             items.append(_serialize(entry, code, known, worked))
-    return {"set_id": set_id, "total": len(slugs), "offset": offset, "items": items, "unlocked": True}
+    return {"set_id": set_id, "total": len(slugs), "offset": offset, "items": items, "unlocked": True, **extra}
 
 
 @router.get("/cefr/levels")
@@ -471,6 +479,7 @@ def language_cefr_words(
     code: str,
     level: str,
     q: str = "",
+    mark: str = "",
     page: int = 0,
     page_size: int = Query(24, ge=1, le=120),
     db: Session = Depends(get_db),
@@ -488,6 +497,10 @@ def language_cefr_words(
     if needle:
         slugs = [s for s in slugs if needle in s.casefold()]
     slugs = course.unworked_first(slugs, course.word_key, worked)
+    extra: dict[str, Any] = {}
+    if mark in word_sort.VIEWS:
+        slugs, extra["marks"] = word_sort.pick(slugs, sort_rows(db, pid, code), mark)
+        extra["mark"] = mark
     start = max(0, page) * page_size
     items = []
     for slug in slugs[start : start + page_size]:
@@ -503,6 +516,7 @@ def language_cefr_words(
         "pages": (len(slugs) + page_size - 1) // page_size,
         "words": items,
         "unlocked": True,
+        **extra,
     }
 
 
@@ -536,6 +550,31 @@ def language_word(
         raise HTTPException(404, "word not found")
     known = _known_slugs(db, code, pilot.id if pilot else 0)
     return _serialize(entry, code, known)
+
+
+class MarkIn(BaseModel):
+    slug: str
+    mark: str = Field(default="", pattern="^(known|unknown|)$")
+
+
+@router.post("/mark")
+def language_mark(
+    code: str,
+    body: MarkIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot = Depends(get_current_pilot),
+) -> dict[str, Any]:
+    """Быстрая сортировка, как /api/english/mark: known | unknown | "" (в конец основного списка)."""
+    _require_plugin(code)
+    slug = body.slug.strip()
+    if not slug:
+        raise HTTPException(400, "empty slug")
+    progress = load_progress(db, pilot.id, code)
+    if progress.is_known(slug) != (body.mark == "known"):
+        progress.set_known(slug, body.mark == "known")
+    if body.mark != "known":
+        set_mark(db, pilot.id, code, slug, body.mark)
+    return {"ok": True, "slug": slug, "mark": body.mark, "known": body.mark == "known"}
 
 
 @router.post("/known")

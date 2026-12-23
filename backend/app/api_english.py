@@ -15,7 +15,7 @@ from functools import lru_cache
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
-from sqlalchemy import Date, DateTime, Float, Integer, String, Text, UniqueConstraint, and_, case, func, or_
+from sqlalchemy import BigInteger, Date, DateTime, Float, Integer, String, Text, UniqueConstraint, and_, case, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column, Session
 
@@ -28,6 +28,7 @@ from app import english_quality as qeng
 from app import grammar_data as gdata
 from app import book_cards
 from app import course_progress as course
+from app import word_sort
 
 router = APIRouter(prefix="/api/english", tags=["english"])
 
@@ -151,6 +152,8 @@ class CardProgress(Base):
     # Быстрая сортировка набора свайпом: "" | known | unknown.
     # Пустая метка — слово лежит в основном списке набора.
     mark: Mapped[str] = mapped_column(String(16), default="")
+    # Когда слово вернули в основной список (мс): такие слова идут в конец (app/word_sort.py).
+    returned_at: Mapped[int] = mapped_column(BigInteger, default=0)
     # Склад карточек (WAREHOUSE_CARDS.md): shelf | away | done | ""
     wh_state: Mapped[str] = mapped_column(String(16), default="")
     wh_runs: Mapped[int] = mapped_column(Integer, default=0)
@@ -1079,7 +1082,7 @@ def review(
     card.english_xp = (card.english_xp or 0) + gain
     if body.grade >= 4 and card.reps >= 3:
         card.bin = "learned"
-        card.known = 1
+        word_sort.place(card, "known")
     # Склад: выученное (interval≥21) с примерами → shelf
     if card.interval >= 21 and (card.wh_state or "") not in ("away", "done"):
         meta = _parse_meta(w.meta)
@@ -1626,10 +1629,18 @@ def _ordered_set_page(
     limit: int,
     db: Session,
     worked_ids: set[int] | None = None,
+    returned_last: bool = False,
 ) -> tuple[int, list[VocabWord]]:
+    """`returned_last` — слова, возвращённые из «Знаю / Не знаю», идут в конец в порядке возврата."""
+    back = func.coalesce(CardProgress.returned_at, 0)
     if sort == "random":
-        ids = [row[0] for row in query.with_entities(VocabWord.id).all()]
-        random.Random(max(1, int(seed) or 1)).shuffle(ids)
+        if returned_last:
+            pairs = [(i, int(at or 0)) for i, at in query.with_entities(VocabWord.id, back).order_by(VocabWord.id)]
+            random.Random(max(1, int(seed) or 1)).shuffle(pairs)
+            ids = [i for i, _at in sorted(pairs, key=lambda p: p[1])]
+        else:
+            ids = [row[0] for row in query.with_entities(VocabWord.id).all()]
+            random.Random(max(1, int(seed) or 1)).shuffle(ids)
         page_ids = ids[offset : offset + limit]
         if not page_ids:
             return len(ids), []
@@ -1639,6 +1650,8 @@ def _ordered_set_page(
     total = query.count()
     diff_expr = func.lower(_meta_text("difficulty"))
     diff_rank = case((diff_expr == "easy", 0), (diff_expr == "tricky", 2), else_=1)
+    if returned_last:
+        query = query.order_by(back)
     if sort == "alpha":
         query = query.order_by(func.lower(VocabWord.word), VocabWord.id)
     elif sort == "difficulty":
@@ -1707,7 +1720,8 @@ def words_in_set(
     )
     worked_words = course.worked_keys(db, pid, "en", "word")
     worked_ids = {int(k[2:]) for k in worked_words if k.startswith("w:") and k[2:].isdigit()}
-    total, rows = _ordered_set_page(query, sort_n, seed, offset, limit, db, worked_ids)
+    total, rows = _ordered_set_page(
+        query, sort_n, seed, offset, limit, db, worked_ids, returned_last=mark_n == "main")
     ids = [r.id for r in rows]
     cards = {}
     if pid and ids:
@@ -1761,8 +1775,7 @@ def set_mark(
         raise HTTPException(404, "word not found")
     pid = pilot.id if pilot else 0
     card = _card(db, pid, w.id)
-    card.mark = body.mark
-    card.known = 1 if body.mark == "known" else 0
+    word_sort.place(card, body.mark)
     db.commit()
     return {"ok": True, "word_id": w.id, "mark": card.mark, "known": bool(card.known)}
 
@@ -1778,7 +1791,8 @@ def mark_known(
         raise HTTPException(404, "word not found")
     pid = pilot.id if pilot else 0
     card = _card(db, pid, body.word_id)
-    card.known = 1 if body.known else 0
+    if bool(body.known) != (word_sort.mark_of(card) == "known"):
+        word_sort.place(card, "known" if body.known else "")
     if body.my_tr.strip():
         card.my_tr = body.my_tr.strip()[:240]
     meta = _parse_meta(w.meta)
@@ -1787,6 +1801,46 @@ def mark_known(
             card.wh_state = "shelf"
     db.commit()
     return {"ok": True, "known": bool(card.known), "wh_state": card.wh_state}
+
+
+class WordIdIn(BaseModel):
+    word_id: int
+
+
+class MyTrIn(BaseModel):
+    word_id: int
+    my_tr: str = ""
+
+
+@router.post("/word/my-tr")
+def word_my_tr(
+    body: MyTrIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """«Мой перевод» в сканере — Progress.set_my_tr на десктопе; пустая строка убирает свой перевод."""
+    if db.get(VocabWord, body.word_id) is None:
+        raise HTTPException(404, "word not found")
+    card = _card(db, pilot.id if pilot else 0, body.word_id)
+    card.my_tr = body.my_tr.strip()[:240]
+    db.commit()
+    return {"ok": True, "my_tr": card.my_tr}
+
+
+@router.post("/word/to-review")
+def word_to_review(
+    body: WordIdIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """«В проверку» в сканере: завести карточку слова, как Progress.add_card на десктопе."""
+    if db.get(VocabWord, body.word_id) is None:
+        raise HTTPException(404, "word not found")
+    card = _card(db, pilot.id if pilot else 0, body.word_id)
+    if not card.reps:
+        card.due = date.today()
+    db.commit()
+    return {"ok": True}
 
 
 @router.get("/warehouse/cards")
@@ -1886,7 +1940,7 @@ def warehouse_move(
         card.wh_runs = 0
         card.wh_stars = 0
         card.wh_avg = 0
-        card.known = 1
+        word_sort.place(card, "known")
         if prev == "done":
             settings = _settings(db, pid)
             qp, slug = _qp_from_card(card, settings)
@@ -1899,7 +1953,7 @@ def warehouse_move(
         card.due = date.today()
     elif body.state == "set":
         card.wh_state = "set"
-        card.known = 0
+        word_sort.place(card, "")
     else:
         card.wh_state = "done"
     db.commit()
@@ -3157,6 +3211,7 @@ def cefr_level(
     offset: int | None = Query(None),
     limit: int | None = Query(None),
     mark: str = "",
+    q: str = "",
     db: Session = Depends(get_db),
     pilot: Pilot | None = Depends(get_optional_pilot),
 ) -> dict:
@@ -3192,7 +3247,16 @@ def cefr_level(
         by_id = _card_marks(db, pid or 0, [int(w["id"]) for w in all_words if w.get("id")])
         keys = [by_id.get(int(w.get("id") or 0), "") for w in all_words]
         want = "" if mark_n == "main" else mark_n
+        needle = q.strip().lower()
+        if needle:
+            both = [(w, v) for w, v in zip(all_words, keys)
+                    if needle in f"{w.get('word') or ''} {w.get('ru') or ''}".lower()]
+            all_words, keys = [w for w, _v in both], [v for _w, v in both]
         picked = [w for w, value in zip(all_words, keys) if value == want]
+        if mark_n == "main":
+            back = {wid: int(at or 0) for wid, at in db.query(CardProgress.word_id, CardProgress.returned_at)
+                    .filter(CardProgress.pilot_id == (pid or 0), CardProgress.returned_at > 0)}
+            picked.sort(key=lambda w: back.get(int(w.get("id") or 0), 0))
         counts = {
             name: sum(1 for value in keys if value == ("" if name == "main" else name))
             for name in ("main", "known", "unknown")
