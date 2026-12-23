@@ -32,6 +32,7 @@
 /* alt-hide: в Пульт-кабине экраны отсека — только через ОБЗОР (классика не трогается) */
 html[data-ui-variant="alt"] .en-nav-row .en-nav,
 html[data-ui-variant="alt"] .lang-nav-row .lang-nav,
+html[data-ui-variant="alt"] .lang-gear,
 html[data-ui-variant="alt"] .sr-subs,
 html[data-ui-variant="alt"] .settings-subs,
 html[data-ui-variant="alt"] .radio-tabs,

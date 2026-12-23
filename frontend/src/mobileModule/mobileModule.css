@@ -115,47 +115,6 @@
   opacity: 0.8;
 }
 
-/* Немодальный выбор режима «Языки» */
-.mm-chooser {
-  position: relative;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.2rem 0.6rem;
-  width: 100%;
-  box-sizing: border-box;
-  margin: 0 0 0.4rem;
-  padding: 0.3rem 0.6rem;
-  border: 1px solid color-mix(in srgb, var(--st-cyan) 45%, var(--st-line));
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--st-panel) 94%, transparent);
-  color: var(--st-text);
-  box-shadow: 0 0.5rem 1.6rem rgb(0 0 0 / 50%);
-}
-.mm-chooser-title {
-  font-weight: 700;
-  font-size: 0.85rem;
-}
-.mm-chooser-actions {
-  display: flex;
-  gap: 0.4rem;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.mm-chooser-hint {
-  margin-left: auto;
-  font-size: 0.72rem;
-  color: var(--st-muted);
-}
-
-/* Кнопки выбора режима в строке навигации «Языки» */
-.lang-mode-switch {
-  display: inline-flex;
-  gap: 0.25rem;
-  margin-left: auto;
-  align-items: center;
-}
-
 .mm-window--busy,
 .mm-window--busy * {
   user-select: none !important;

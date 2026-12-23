@@ -53,31 +53,25 @@ export function saveGeom(g: Geom): void {
 type State = {
   open: boolean;
   collapsed: boolean;
-  chooserOpen: boolean;
   geom: Geom | null;
   openModule: () => void;
   closeModule: () => void;
   toggleCollapsed: () => void;
-  showChooser: () => void;
-  hideChooser: () => void;
   setGeom: (g: Geom, persist?: boolean) => void;
 };
 
 export const useMobileModule = create<State>((set, get) => ({
   open: false,
   collapsed: false,
-  chooserOpen: false,
   geom: null,
   openModule: () => {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const g = get().geom ?? loadGeom() ?? defaultGeom(vw, vh);
-    set({ open: true, collapsed: false, chooserOpen: false, geom: clampGeom(g, vw, vh) });
+    set({ open: true, collapsed: false, geom: clampGeom(g, vw, vh) });
   },
   closeModule: () => set({ open: false }),
   toggleCollapsed: () => set((s) => ({ collapsed: !s.collapsed })),
-  showChooser: () => set({ chooserOpen: true }),
-  hideChooser: () => set({ chooserOpen: false }),
   setGeom: (g, persist = false) => {
     const c = clampGeom(g, window.innerWidth, window.innerHeight, get().collapsed);
     if (persist) saveGeom(c);

@@ -10082,6 +10082,36 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
   padding-bottom: 4px;
 }
 
+/* Одна строка: назад и модуль, группы, страницы группы, поиск, настройки. */
+.lang-lead,
+.lang-group-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+}
+.lang-group-pages {
+  margin-left: 0.5rem;
+  padding-left: 0.6rem;
+  border-left: 1px solid var(--st-line);
+}
+.languages .en-nav-row,
+.languages .lang-nav-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.35rem 0.5rem;
+}
+.languages .lang-lead .hud-btn,
+.languages .lang-nav .hud-btn,
+.languages .lang-gear {
+  font-size: 0.68rem;
+  padding: 0.3rem 0.45rem;
+}
+.languages :is(.en-scan-form, .lang-scan-form) {
+  margin-left: auto;
+}
+
 /* Вложенные области не создают вторую прокрутку. */
 .languages .lang-overview-grid,
 .languages .engine-grid {

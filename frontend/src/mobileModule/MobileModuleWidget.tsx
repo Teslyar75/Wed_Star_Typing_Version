@@ -190,34 +190,3 @@ export default function MobileModuleWidget({ callsign = null, onPilotChanged = N
   );
   return createPortal(win, document.body);
 }
-
-/** Немодальный выбор режима при входе в отсек «Языки»: компактная полоса сверху раздела, ничего не перекрывает. */
-export function LanguagesModeChooser() {
-  const { chooserOpen, hideChooser, openModule, open } = useMobileModule();
-  if (!chooserOpen) return null;
-  const chooseStandard = () => {
-    hideChooser();
-    window.requestAnimationFrame(() => {
-      document.querySelector<HTMLElement>('[data-testid="lang-panel"]')?.scrollIntoView({ block: "start" });
-    });
-  };
-  /* Полоса в потоке раздела «Языки» (внутри .languages), а не плавающий слой поверх
-     карточек языков: карточки под ней остаются свободными для кликов. */
-  return (
-    <div className="mm-chooser" role="group" aria-label="Режим раздела «Языки»" data-testid="lang-mode-chooser">
-      <div className="mm-chooser-title">Раздел «Языки»: выбери режим</div>
-      <div className="mm-chooser-actions">
-        <button type="button" className="hud-btn amber" data-lang-mode="standard" onClick={chooseStandard}>
-          🖥 Стандартный вариант
-        </button>
-        <button type="button" className="hud-btn" data-lang-mode="mobile" onClick={openModule}>
-          📱 Мобильный модуль{open ? " (открыт)" : ""}
-        </button>
-        <button type="button" className="mm-btn mm-btn--close" title="Закрыть выбор" aria-label="Закрыть выбор режима" onClick={hideChooser}>
-          ✕
-        </button>
-      </div>
-      <div className="mm-chooser-hint">Мобильный модуль открывается плавающим окном — основное приложение продолжает работать.</div>
-    </div>
-  );
-}

@@ -2,12 +2,13 @@
  * АНГЛИЙСКИЙ — 11 подвкладок + хаб-связи (см. docs/web/ENGLISH_LINK_MAP.md).
  */
 import { PROGRESS_EVENT } from "../mobileModule/moduleBridge";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "../i18n";
 import { useRadio } from "../radio/radioStore";
 import { useReadingPos } from "../reading/positionStore";
 import { registerGoHandler, setDeepRoute, setZoneScreens } from "../shell/routeStore";
 import { isAbortError } from "../shell/requestEpoch";
+import PageGroups, { SettingsGear } from "../languages/PageGroups";
 import EnglishOverview from "./EnglishOverview";
 import FromBookPage from "./FromBookPage";
 import GrammarPage from "./GrammarPage";
@@ -118,7 +119,7 @@ function writeLastScan(word: string) {
   }
 }
 
-export default function EnglishPanel() {
+export default function EnglishPanel({ lead }: { lead?: ReactNode } = {}) {
   const textId = useReadingPos((s) => s.textId);
   const sentenceId = useReadingPos((s) => s.sentenceId);
   const [page, setPage] = useState<EnPage>(() => {
@@ -415,19 +416,15 @@ export default function EnglishPanel() {
   return (
     <div className="english" data-en-page={page} data-testid="en-panel">
       <div className="en-nav-row">
-        <div className="bridge-actions en-nav">
-          {PAGES.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              data-en-nav={p.id}
-              className={`hud-btn ${page === p.id ? "amber" : ""}`}
-              onClick={() => go(p.id)}
-            >
-              {navLabel(p.id, t(p.labelKey))}
-            </button>
-          ))}
-        </div>
+        <PageGroups
+          attr="en"
+          ids={PAGES.map((p) => p.id)}
+          page={page}
+          due={prog.due}
+          label={(id) => navLabel(id as EnPage, t(EN_LABEL[id as EnPage]))}
+          onGo={(id) => go(id as EnPage)}
+          lead={lead}
+        />
         <form
           className="en-scan-form"
           onSubmit={(e) => {
@@ -443,6 +440,7 @@ export default function EnglishPanel() {
             aria-label={t("en_scan")}
           />
         </form>
+        <SettingsGear attr="en" page={page} onGo={(id) => go(id as EnPage)} />
       </div>
 
       {seedHint ? <p className="muted en-seed-hint">{seedHint}</p> : null}

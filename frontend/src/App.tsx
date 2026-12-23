@@ -136,10 +136,6 @@ export default function App() {
       setLangFocus("en");
       next = "languages";
     }
-    /* Вход в отсек «Языки» — явный выбор «Стандартный вариант» / «Мобильный модуль». */
-    if (next === "languages" && zoneOf(tabRef.current) !== "languages") {
-      useMobileModule.getState().showChooser();
-    }
     setTabState((cur) => {
       if (cur !== next) {
         prevTabRef.current = cur;

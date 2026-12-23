@@ -17,6 +17,7 @@ vi.mock("./serverAsr", () => ({
   listenOnceServer: vi.fn(),
 }));
 
+import { PAGE_GROUPS } from "../languages/PageGroups";
 import EnglishPanel from "./EnglishPanel";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -129,7 +130,10 @@ describe("EnglishPanel — только активная подстраница 
     expect(el.querySelector(".en-overview-grid")).not.toBeNull();
 
     for (const id of EN_PAGES) {
-      const btn = el.querySelector(`[data-en-nav="${id}"]`) as HTMLButtonElement;
+      const group = PAGE_GROUPS.find((g) => g.pages.includes(id));
+      if (group) await act(async () => (el.querySelector(`[data-lang-group="${group.id}"]`) as HTMLButtonElement).click());
+      const btn = (el.querySelector(`[data-en-nav="${id}"]`) ??
+        el.querySelector(`[data-lang-group="${id}"]`)) as HTMLButtonElement;
       expect(btn, `nav ${id}`).toBeTruthy();
       await act(async () => {
         btn.click();

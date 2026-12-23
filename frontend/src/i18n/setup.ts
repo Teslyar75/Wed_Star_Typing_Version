@@ -4,6 +4,10 @@ import { initReactI18next } from "react-i18next";
 /** UI-ключи + stamina JSON (ключ = русская фраза). */
 const UI: Record<string, Record<string, string>> = {
   ru: {
+    lang_group_today: "Сегодня",
+    lang_group_words: "Слова",
+    lang_rules: "Правила",
+    lang_mobile_module: "Мобильный модуль",
     cefr_levels: "УРОВНИ · CEFR",
     frequency_sets: "ЧАСТОТНЫЕ НАБОРЫ",
     lang_block_of: "блок {0} из {1} · слов {2}",
@@ -1438,6 +1442,10 @@ const UI: Record<string, Record<string, string>> = {
     vocab_loading: "Загрузка словаря…",
 },
   en: {
+    lang_group_today: "Today",
+    lang_group_words: "Words",
+    lang_rules: "Rules",
+    lang_mobile_module: "Mobile module",
     cefr_levels: "CEFR LEVELS",
     frequency_sets: "FREQUENCY SETS",
     lang_block_of: "block {0} of {1} · {2} words",
@@ -2880,6 +2888,10 @@ const UI: Record<string, Record<string, string>> = {
     grammar: "Grammar",
   },
   uk: {
+    lang_group_today: "Сьогодні",
+    lang_group_words: "Слова",
+    lang_rules: "Правила",
+    lang_mobile_module: "Мобільний модуль",
     cefr_levels: "РІВНІ · CEFR",
     frequency_sets: "ЧАСТОТНІ НАБОРИ",
     lang_block_of: "блок {0} з {1} · слів {2}",
@@ -4313,6 +4325,10 @@ const UI: Record<string, Record<string, string>> = {
     grammar: "ГРАМАТИКА",
   },
   de: {
+    lang_group_today: "Heute",
+    lang_group_words: "Wörter",
+    lang_rules: "Regeln",
+    lang_mobile_module: "Mobiles Modul",
     cefr_levels: "CEFR-STUFEN",
     frequency_sets: "HÄUFIGKEITSSÄTZE",
     lang_block_of: "Block {0} von {1} · {2} Wörter",
@@ -5746,6 +5762,10 @@ const UI: Record<string, Record<string, string>> = {
     grammar: "GRAMMATIK",
   },
   es: {
+    lang_group_today: "Hoy",
+    lang_group_words: "Palabras",
+    lang_rules: "Reglas",
+    lang_mobile_module: "Módulo móvil",
     // подписи с десктопа (stamina/i18n/es.json)
     alt_overview: "REVISAR",
     flog_flights: "{0} vuelos",
@@ -6166,6 +6186,10 @@ const UI: Record<string, Record<string, string>> = {
     grammar: "GRAMÁTICA",
   },
   fr: {
+    lang_group_today: "Aujourd’hui",
+    lang_group_words: "Mots",
+    lang_rules: "Règles",
+    lang_mobile_module: "Module mobile",
     // подписи с десктопа (stamina/i18n/fr.json)
     alt_overview: "REVOIR",
     flog_flights: "{0} vols",
@@ -6586,6 +6610,10 @@ const UI: Record<string, Record<string, string>> = {
     grammar: "GRAMMAIRE",
   },
   it: {
+    lang_group_today: "Oggi",
+    lang_group_words: "Parole",
+    lang_rules: "Regole",
+    lang_mobile_module: "Modulo mobile",
     // подписи с десктопа (stamina/i18n/it.json)
     alt_overview: "REVISIONE",
     flog_flights: "{0} voli",

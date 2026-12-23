@@ -21,7 +21,7 @@ import type { LangCode, LangPage, LanguagePlugin, LanguageProfile, LanguageProgr
 import { fetchLanguages, fetchLanguageProfile, fetchLanguageProgress, withEnglishCard } from "./api";
 import { useMobileModule } from "../mobileModule/mobileModuleStore";
 import { PROGRESS_EVENT } from "../mobileModule/moduleBridge";
-import { LanguagesModeChooser } from "../mobileModule/MobileModuleWidget";
+import PageGroups, { SettingsGear } from "./PageGroups";
 
 /** Ключи словаря: у английского отсека они с префиксом `en_` — берём те же,
  *  чтобы подписи вкладок читались по-русски, а не сырыми ключами. */
@@ -303,33 +303,39 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
     setPage("overview");
   };
 
+  const dueCount = Object.values(prog?.cards ?? {}).filter((c) => c.due <= Date.now()).length;
   const navLabel = (id: LangPage, base: string) => {
-    if (id === "review" && prog && prog.cards) {
-      const due = Object.values(prog.cards).filter((c) => c.due <= Date.now()).length;
-      if (due > 0) return `${base} (${due})`;
-    }
+    if (id === "review" && dueCount > 0) return `${base} (${dueCount})`;
     if (id === "warehouse" && whCount > 0) return `${base} (${whCount})`;
     return base;
   };
 
+  const mobile = (
+    <button
+      type="button"
+      className="hud-btn"
+      data-lang-mode="mobile"
+      title={t("lang_mobile_module")}
+      aria-label={t("lang_mobile_module")}
+      onClick={() => useMobileModule.getState().openModule()}
+    >
+      📱{currentLang ? "" : ` ${t("lang_mobile_module")}`}
+    </button>
+  );
+  const lead = (
+    <div className="lang-lead">
+      <button type="button" className="hud-btn" data-lang-nav="grid" onClick={backToGrid}>
+        ← {t("languages")}
+      </button>
+      {mobile}
+    </div>
+  );
+
   if (currentLang === "en") {
     return (
       <div className="languages" data-testid="lang-panel" data-lang-page="en">
-        <LanguagesModeChooser />
-        <button type="button" className="hud-btn" data-lang-nav="grid" onClick={backToGrid}>
-          ← {t("languages")}
-        </button>
-        <button
-          type="button"
-          className="hud-btn"
-          data-lang-mode="mobile"
-          title="Открыть MyLingoStar Mobile плавающим окном"
-          onClick={() => useMobileModule.getState().openModule()}
-        >
-          📱 Мобильный модуль
-        </button>
         <Suspense fallback={<p className="muted">…</p>}>
-          <EnglishPanel />
+          <EnglishPanel lead={lead} />
         </Suspense>
       </div>
     );
@@ -337,49 +343,23 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
 
   return (
     <div className="languages" data-lang-page={page} data-testid="lang-panel">
-      <LanguagesModeChooser />
       <div className="lang-nav-row">
-        <div className="bridge-actions lang-nav">
-          {currentLang ? (
-            <>
-              <button
-                type="button"
-                className="hud-btn"
-                onClick={backToGrid}
-                data-lang-nav="grid"
-              >
-                ← {t("languages")}
-              </button>
-              {PAGES.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  data-lang-nav={p.id}
-                  className={`hud-btn ${page === p.id ? "amber" : ""}`}
-                  onClick={() => go(p.id)}
-                >
-                  {navLabel(p.id, t(p.labelKey))}
-                </button>
-              ))}
-            </>
-          ) : (
+        {currentLang ? (
+          <PageGroups
+            attr="lang"
+            ids={LANGUAGES_PAGES}
+            page={page}
+            due={dueCount}
+            label={(id) => navLabel(id as LangPage, t(LANG_LABEL[id as LangPage]))}
+            onGo={(id) => go(id as LangPage)}
+            lead={lead}
+          />
+        ) : (
+          <>
             <span className="muted">{t("choose_language")}</span>
-          )}
-        <div className="lang-mode-switch" role="group" aria-label="Режим раздела Языки">
-          <button type="button" className="hud-btn amber" data-lang-mode="standard" title="Обычный интерфейс раздела «Языки»">
-            🖥 Стандартный вариант
-          </button>
-          <button
-            type="button"
-            className="hud-btn"
-            data-lang-mode="mobile"
-            title="Открыть MyLingoStar Mobile плавающим окном"
-            onClick={() => useMobileModule.getState().openModule()}
-          >
-            📱 Мобильный модуль
-          </button>
-        </div>
-        </div>
+            {mobile}
+          </>
+        )}
         {currentLang && (
           <form
             className="lang-scan-form"
@@ -397,6 +377,7 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
             />
           </form>
         )}
+        {currentLang && <SettingsGear attr="lang" page={page} onGo={(id) => go(id as LangPage)} />}
       </div>
 
       {!currentLang && (
