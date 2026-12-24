@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from app import mailer, practice_check, study_log
 from app import teacher_cabinet as cab
 from app.api_english import PracticeRep, PracticeTask, VocabWord
+from app.config import settings
 from app.db import SessionLocal, init_db
 from app.main import app
 from app.pilots import Pilot
@@ -20,6 +21,8 @@ from app.study_log import StudyEvent
 init_db()
 T = "/api/teacher"
 P = "/api/english/practice/tasks"
+# Уроки грамматики лежат в десктопном проекте; в CI его рядом нет.
+lessons_needed = pytest.mark.skipif(not settings.stamina_available(), reason="нужен каталог десктопа")
 
 
 def person(teacher: bool = False) -> TestClient:
@@ -118,6 +121,7 @@ def test_other_people_get_nothing(crew):
     assert t.get(f"{T}/students/{a.pid}/report").status_code == 404
 
 
+@lessons_needed
 def test_server_checks_written_answers(crew):
     t, a, _b, g, _ = crew
     w = word()
@@ -276,6 +280,7 @@ def test_private_activity_only_with_consent(crew):
     assert a.post(f"{T}/groups/999999/share", json={"on": True}).status_code == 404
 
 
+@lessons_needed
 def test_other_language_words_and_lessons(crew):
     t, a, _b, g, _ = crew
     got = t.get(f"{T}/pick", params={"lang": "de", "level": "A1"}).json()
@@ -300,6 +305,7 @@ def test_other_language_words_and_lessons(crew):
     assert found["items"][0]["source_id"] == w["source_id"] and found["missing"] == ["qqqqqzz"]
 
 
+@lessons_needed
 def test_pick_english():
     t, w = person(True), word()
     got = t.get(f"{T}/pick", params={"q": w["label"]}).json()
