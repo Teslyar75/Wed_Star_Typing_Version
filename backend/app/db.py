@@ -69,6 +69,7 @@ def init_db() -> None:
     from app import api_integration as _integ  # noqa: F401 — «Путь» пилота
     from app import api_portal as _portal  # noqa: F401
     from app import api_docs as _docs  # noqa: F401
+    from app import api_slides as _slides  # noqa: F401 — свои фото для слайдшоу
     from app import api_comm as _comm  # noqa: F401
     from app import api_monkeytype as _mt  # noqa: F401
     from app import teacher_access as _teacher  # noqa: F401

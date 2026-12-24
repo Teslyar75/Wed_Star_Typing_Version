@@ -1,4 +1,5 @@
 import IdleSettings from "../idle/IdleSettings";
+import { ti } from "../idle/idleI18n";
 import GuideSettings from "../guide/GuideSettings";
 import UpdateSettingsBlock from "../update/UpdateSettingsBlock";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
@@ -26,7 +27,7 @@ const SkinPicker = lazy(() => import("../theme/SkinPicker"));
 const CockpitEntry = lazy(() => import("../auth/CockpitEntry"));
 import { applyImportClient } from "../auth/applyImportClient";
 
-type Sub = "cabin" | "cabinMore" | "guide" | "skins" | "crew";
+type Sub = "cabin" | "cabinMore" | "guide" | "skins" | "crew" | "slides";
 
 type Props = {
   spaceProfile: SpaceProfile;
@@ -95,9 +96,10 @@ export default function SettingsHub({
   const subs: { id: Sub; label: string }[] = [
     { id: "cabin", label: t("set_systems") },
     { id: "cabinMore", label: t("set_more") },
-    { id: "guide", label: "Гид" },
+    { id: "guide", label: ti("guide") },
     { id: "skins", label: t("skins") },
     { id: "crew", label: t("crew") },
+    { id: "slides", label: ti("tab") },
   ];
 
   useEffect(() => {
@@ -110,7 +112,7 @@ export default function SettingsHub({
   useEffect(() => {
     registerGoHandler((slugs) => {
       const id = slugs[0] as Sub | undefined;
-      if (id && ["cabin", "cabinMore", "guide", "skins", "crew"].includes(id)) {
+      if (id && ["cabin", "cabinMore", "guide", "skins", "crew", "slides"].includes(id)) {
         setSub(id as Sub);
       }
     });
@@ -300,8 +302,6 @@ export default function SettingsHub({
             ))}
           </Row>
 
-          <IdleSettings Row={Row} />
-
           <Row title={t("set_ui")} desc={t("set_ui_desc")}>
             {scales.map((b) => (
               <button
@@ -361,6 +361,12 @@ export default function SettingsHub({
         <div className="settings-cabin inst-panel settings-guide">
           <div className="lab">Гид</div>
           <GuideSettings Row={Row} onReplay={onGuideReplay} />
+        </div>
+      )}
+
+      {sub === "slides" && (
+        <div className="settings-cabin inst-panel">
+          <IdleSettings Row={Row} />
         </div>
       )}
 

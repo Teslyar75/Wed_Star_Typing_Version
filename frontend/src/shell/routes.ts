@@ -99,6 +99,6 @@ export const DOCS_PAGES = ["list", "edit"] as const;
 
 export const ORION_PAGES = ["chat", "agents", "archive"] as const;
 
-export const SETTINGS_PAGES = ["cabin", "cabinMore", "skins", "crew"] as const;
+export const SETTINGS_PAGES = ["cabin", "cabinMore", "skins", "crew", "slides"] as const;
 
 export const BRIDGE_MODALS = ["debrief"] as const;

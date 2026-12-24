@@ -449,6 +449,10 @@ def delete_pilot(
     is_self = me is not None and me.id == p.id
     if not is_self and not admin_ok(x_orion_admin):
         raise HTTPException(403, "login as this pilot or use admin token")
+    # SQLite не исполняет ON DELETE CASCADE, а номер пилота может достаться новому: личные фото стираем сами
+    from app.api_slides import PilotSlide
+
+    db.query(PilotSlide).filter_by(pilot_id=p.id).delete()
     db.delete(p)
     db.commit()
     if is_self:
