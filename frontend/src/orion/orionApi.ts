@@ -43,6 +43,8 @@ export type Byo = { provider: "openai" | "anthropic"; base_url: string; model: s
 export type CrewAgent = {
   id: number; agent_id: string; name: string; kind: string; access: string; enabled: boolean;
   provider: "openai" | "anthropic"; base_url: string; model: string; vision: boolean; manners: string; note: string; voice: string; needs_key: boolean;
+  /** Назначенный запасной (agent_id) — отвечает первым, если этот не на связи. */
+  fallback?: string;
 };
 
 async function j<T>(url: string, init?: RequestInit): Promise<T> {
@@ -70,7 +72,11 @@ export const orionApi = {
     ),
   setMode: (mode: ModeId) => j<{ mode: ModeId }>("/api/orion/mode", { method: "PUT", headers: JSONH, body: JSON.stringify({ mode }) }),
   messages: (offset = 0, limit = 50) => j<{ total: number; items: ChatMsg[] }>(`/api/orion/messages?offset=${offset}&limit=${limit}`),
-  agents: () => j<{ active: string; items: CrewAgent[] }>("/api/orion/agents"),
+  agents: () => j<{ active: string; auto_switch?: boolean; items: CrewAgent[] }>("/api/orion/agents"),
+  setAutoSwitch: (on: boolean) =>
+    j<{ auto_switch: boolean }>("/api/orion/auto-switch", { method: "PUT", headers: JSONH, body: JSON.stringify({ on }) }),
+  setSpare: (id: string, spare: string) =>
+    j<CrewAgent>(`/api/orion/agents/${id}/spare`, { method: "PUT", headers: JSONH, body: JSON.stringify({ spare }) }),
   createAgent: (body: Partial<CrewAgent>) =>
     j<CrewAgent>("/api/orion/agents", { method: "POST", headers: JSONH, body: JSON.stringify(body) }),
   updateAgent: (id: string, body: Partial<CrewAgent>) =>
@@ -78,10 +84,15 @@ export const orionApi = {
   activateAgent: (id: string) =>
     j<{ active: string }>(`/api/orion/agents/${id}/activate`, { method: "POST", headers: JSONH, body: "{}" }),
   deleteAgent: (id: string) => j<{ ok: boolean }>(`/api/orion/agents/${id}`, { method: "DELETE" }),
-  chat: (text: string, images: string[], byo: Byo | null, agentId = "", extra?: { quotes?: string[]; context?: string }) =>
-    j<{ reply: string; mode_used: string; fallback: boolean; reason: string; agent?: string }>("/api/orion/chat", {
+  chat: (text: string, images: string[], byo: Byo | null, agentId = "", extra?: { quotes?: string[]; context?: string; spareKeys?: Record<string, string> }) =>
+    j<{ reply: string; mode_used: string; fallback: boolean; reason: string; agent?: string; switched_from?: string; tried?: string[] }>("/api/orion/chat", {
       method: "POST",
-      headers: byo?.key ? { ...JSONH, "X-Orion-Key": byo.key } : JSONH,
+      headers: {
+        ...JSONH,
+        ...(byo?.key ? { "X-Orion-Key": byo.key } : {}),
+        // ключи запасных — только на время запроса, сервер их не хранит
+        ...(Object.keys(extra?.spareKeys || {}).length ? { "X-Orion-Spare-Keys": JSON.stringify(extra?.spareKeys) } : {}),
+      },
       body: JSON.stringify({
         agent_id: agentId,
         text,
@@ -164,4 +175,31 @@ export function saveAgentKey(pilot: string, id: string, key: string) {
     if (key) localStorage.setItem(AGENT_KEY(pilot, id), key);
     else localStorage.removeItem(AGENT_KEY(pilot, id));
   } catch { /* quota */ }
+}
+
+/** Кто ответит вместо main: назначенный запасной, затем остальные на борту (как orion.spares на десктопе). */
+export function sparesOf(items: CrewAgent[], mainId: string, auto: boolean, hasKey: (id: string) => boolean): CrewAgent[] {
+  const can = (a: CrewAgent) =>
+    a.enabled && (a.kind === "opencode" || (a.kind === "openai_compat" && !!a.base_url && !!a.model && hasKey(a.agent_id)));
+  const byId = new Map(items.map((a) => [a.agent_id, a]));
+  const seen = new Set([mainId]);
+  const out: CrewAgent[] = [];
+  let next = byId.get(mainId)?.fallback || "";
+  while (next && !seen.has(next) && byId.has(next)) {
+    seen.add(next);
+    const a = byId.get(next)!;
+    if (can(a)) out.push(a);
+    next = a.fallback || "";
+  }
+  if (auto) out.push(...items.filter((a) => !seen.has(a.agent_id) && can(a)));
+  return out;
+}
+/** Заголовок HTTP принимает только ASCII — ключ с другими знаками сломал бы сам запрос. */
+export function spareKeys(pilot: string, spares: CrewAgent[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const a of spares) {
+    const k = loadAgentKey(pilot, a.agent_id);
+    if (k && /^[\x20-\x7e]+$/.test(k) && /^[\x20-\x7e]+$/.test(a.agent_id)) out[a.agent_id] = k;
+  }
+  return out;
 }

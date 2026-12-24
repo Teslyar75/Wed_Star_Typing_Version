@@ -75,6 +75,8 @@ class Account(Base):
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
     is_teacher: Mapped[bool] = mapped_column(Boolean, default=False)
     is_guest: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Кто согласился на регистрацию: self (возраст позволяет) | parent (родитель) | "" (домашний сервер).
+    age_consent: Mapped[str] = mapped_column(String(16), default="")
     accepted_terms_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

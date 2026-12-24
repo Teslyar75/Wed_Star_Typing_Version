@@ -34,3 +34,20 @@
 @media (prefers-reduced-motion: reduce) { .idle-slide.on { animation: none; } }
 .idle-sources { display: grid; gap: 4px; font-size: 0.85rem; }
 .idle-sources a { color: var(--st-accent); }
+/* своё фото, которое нельзя обрезать без потерь: целиком на размытом фоне из него же */
+.idle-slide.whole { background: #000; }
+.idle-slide.whole::before, .idle-slide.whole::after { content: ""; position: absolute; inset: 0; background: var(--own) center / cover no-repeat; }
+.idle-slide.whole::before { filter: blur(28px) brightness(0.45); transform: scale(1.1); }
+.idle-slide.whole::after { inset: 5%; background-size: contain; }
+
+.my-slides { padding: 10px 14px; }
+.my-slides-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0; }
+.my-slides-pages { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.my-slides-note { margin: 0 0 8px; color: var(--st-accent); }
+.my-slides-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.my-slides-grid li { min-width: 0; padding: 6px; border: 1px solid var(--st-line, rgba(127, 127, 127, 0.35)); text-align: center; }
+.my-slides-grid img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #000; }
+.my-slides-grid li.off img { opacity: 0.35; }
+.my-slides-name { width: 100%; box-sizing: border-box; margin: 6px 0; padding: 4px 6px; text-align: center; font: inherit; color: inherit; background: transparent; border: 1px solid var(--st-line, rgba(127, 127, 127, 0.35)); }
+.my-slides-grid li > div { display: flex; justify-content: center; gap: 4px; }
+.my-slides-grid .hud-btn { min-width: 0; padding: 4px 8px; font-size: 0.75rem; }

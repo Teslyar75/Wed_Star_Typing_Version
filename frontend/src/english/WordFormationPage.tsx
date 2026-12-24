@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { t } from "../i18n";
 import MicTransmit from "./MicTransmit";
 import SpeakButton from "./SpeakButton";
+import Tr from "../i18n/lazyTr";
 
 type Entry = {
   id: string;
@@ -70,11 +71,16 @@ function subkindTitle(subkind: string): string {
   return subkind.replace("+", " + ").replace("noun", "сущ.").replace("adjective", "прил.").replace("verb", "гл.");
 }
 
-function meaningText(e: Entry): string {
+function Meaning({ e }: { e: Entry }) {
   const baseRu = (e.base_ru || "").trim();
   const meaning = (e.meaning_ru || "").trim();
-  if (baseRu && meaning && baseRu.toLowerCase() !== meaning.toLowerCase()) return `${baseRu} → ${meaning}`;
-  return meaning || baseRu;
+  if (baseRu && meaning && baseRu.toLowerCase() !== meaning.toLowerCase())
+    return (
+      <>
+        <Tr text={baseRu} /> → <Tr text={meaning} />
+      </>
+    );
+  return <Tr text={meaning || baseRu} />;
 }
 
 function targetText(e: Entry): string {
@@ -510,13 +516,13 @@ export default function WordFormationPage({ onDuck, ttsRate = 1 }: Props) {
                     </div>
                   </div>
 
-                  <div className={"en-wf-meaning" + (revealed ? "" : " is-hidden")}>{meaningText(e)}</div>
+                  <div className={"en-wf-meaning" + (revealed ? "" : " is-hidden")}><Meaning e={e} /></div>
                   {e.rule && <div className="en-wf-rule">{e.rule}</div>}
 
                   {(e.example_ru || e.example_en) && (
                     <div className="en-wf-example-row">
                       <div className="en-wf-example-text">
-                        {e.example_ru && <div className="en-wf-ex-ru">{e.example_ru}</div>}
+                        {e.example_ru && <div className="en-wf-ex-ru"><Tr text={e.example_ru} /></div>}
                         {e.example_en && (
                           <div className={"en-wf-ex-en" + (revealed ? "" : " is-hidden")}>{e.example_en}</div>
                         )}

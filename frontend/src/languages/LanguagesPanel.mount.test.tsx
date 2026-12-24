@@ -65,6 +65,7 @@ describe("LanguagesPanel: наборы и сканер на одном экра�
     });
     await flush();
     await flush();
+    await act(async () => (container.querySelector('[data-lang-group="words"]') as HTMLButtonElement).click());
     expect(container.querySelector('[data-lang-nav="sets"]')).not.toBeNull();
     expect(container.querySelector('[data-lang-nav="scanner"]')).toBeNull();
     expect((LANGUAGES_PAGES as readonly string[]).includes("scanner")).toBe(false);

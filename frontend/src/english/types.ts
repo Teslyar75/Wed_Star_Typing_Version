@@ -12,6 +12,8 @@ export type EnPage =
   | "log"
   | "settings"
   | "phrasal-verbs"
+  | "path"
+  | "drills"
   | "word-formation";
 
 export type EnWord = {

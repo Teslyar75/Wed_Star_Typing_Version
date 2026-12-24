@@ -1,0 +1,63 @@
+.tch-stack { display: flex; flex-direction: column; gap: 0.6rem; }
+.tch-head { display: flex; flex-wrap: wrap; gap: 0.5rem 0.8rem; align-items: center; }
+.tch-head h3 { margin: 0; overflow-wrap: anywhere; }
+.tch-tabs { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0; }
+.ach-page > .tch-tabs { margin: 0; }
+.tch-list, .tch-items, .tch-pick, .tch-chips { list-style: none; margin: 0; padding: 0; }
+.tch-task { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between;
+  padding: 0.6rem 0; border-bottom: 1px solid var(--st-line); }
+.tch-task > div { display: flex; flex-direction: column; gap: 0.2rem; flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
+.tch-task p { margin: 0; }
+.tch-note { color: var(--st-accent); }
+.tch-items li { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; justify-content: space-between; padding: 0.35rem 0;
+  border-bottom: 1px solid var(--st-line); }
+.tch-items li > * { overflow-wrap: anywhere; min-width: 0; }
+.tch-items .acc-link + .acc-link { margin-left: 0.5rem; }
+.tch-state { color: var(--st-muted); }
+.tch-state.is-progress { color: var(--st-cyan); }
+.tch-state.is-overdue, .tch-state.is-returned { color: var(--st-error); }
+.tch-state.is-done { color: var(--st-accent); }
+.tch-state.is-accepted { color: var(--st-ok); }
+.tch-run progress { width: 100%; height: 0.5rem; margin: 0.6rem 0; accent-color: var(--st-accent); }
+.tch-run form { display: flex; flex-direction: column; gap: 0.6rem; max-width: 44rem; }
+.tch-run form p { margin: 0; }
+.tch-prompt { font-size: 1.35rem; color: var(--st-text); overflow-wrap: anywhere; }
+.tch-answer { border-left: 3px solid var(--st-accent); padding-left: 0.7rem; display: flex; flex-direction: column; gap: 0.3rem; align-items: start; }
+.tch-say { border-top: 1px solid var(--st-line); padding-top: 0.6rem; display: flex; flex-direction: column; gap: 0.4rem; }
+.tch-drills { margin: 0; padding-left: 1.4rem; display: flex; flex-direction: column; gap: 0.8rem; }
+.tch-drills fieldset, .tch-who { border: 1px solid var(--st-line); margin: 0.6rem 0 0; padding: 0.4rem 0.7rem 0.6rem; }
+.tch-drills fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; }
+.tch-drills legend { padding: 0 0 0.3rem; color: var(--st-text); }
+.tch-drills [data-tch="verdict"] { flex-basis: 100%; }
+.tch-option { display: inline-flex; gap: 0.35rem; align-items: center; cursor: pointer; }
+.tch-who { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; }
+.tch-who p { flex-basis: 100%; }
+.tch-wide { flex: 1 1 14rem; }
+.ach-section select, .tch-stack select, .ach-section textarea { font: inherit; padding: 0.4rem 0.55rem; min-width: 0; width: 100%;
+  color: var(--st-text); background: var(--st-bg); border: 1px solid var(--st-line); }
+.tch-assign input[type="number"] { width: 6rem; }
+.tch-assign > .acc-inline, .tch-assign > div > .acc-inline { margin-top: 0.5rem; }
+.tch-pick { margin-top: 0.5rem; max-height: 18rem; overflow: auto; border: 1px solid var(--st-line); display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); }
+.tch-pick label { display: flex; gap: 0.5rem; align-items: baseline; padding: 0.3rem 0.6rem; cursor: pointer; }
+.tch-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.tch-scroll { overflow-x: auto; }
+.tch-table { border-collapse: collapse; }
+.tch-table th, .tch-table td { border: 1px solid var(--st-line); padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; }
+.tch-table thead th small { display: block; font-weight: 400; }
+.tch-table:not(.small) th:first-child { position: sticky; left: 0; background: var(--st-panel); z-index: 1; }
+.tch-table:not(.small) thead th { min-width: 8rem; max-width: 14rem; overflow-wrap: anywhere; }
+.tch-table thead th:last-child { min-width: 0; }
+.tch-table.small td { font-variant-numeric: tabular-nums; text-align: right; }
+.tch-cell { display: flex; flex-direction: column; gap: 0.1rem; align-items: start; width: 100%; padding: 0; font: inherit;
+  color: var(--st-text); background: none; border: 0; cursor: pointer; text-align: left; }
+.tch-cell:hover .tch-state { text-decoration: underline; }
+.tch-cell + .tch-cell { margin-top: 0.4rem; }
+.tch-confirm { border: 1px solid var(--st-error); padding: 0.6rem 0.8rem; }
+.tch-confirm p { margin: 0; }
+.tch-letter { margin-top: 0.6rem; border: 1px solid var(--st-line); padding: 0.6rem 0.8rem; }
+.tch-letter pre { white-space: pre-wrap; font: inherit; margin: 0.5rem 0 0; }
+.tch-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.tch-toast { margin-top: 3.4rem; }
+[data-tch] h4 { margin: 0.9rem 0 0.2rem; font-size: 0.95rem; }
+.ach-section[data-tch="letters"] > .hud-btn { align-self: start; margin-top: 0.6rem; }

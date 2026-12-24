@@ -21,6 +21,8 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app import word_sort
+
 # Лимиты: защита от zip-бомб и случайно выбранного диска целиком.
 MAX_TOTAL = 200 * 1024 * 1024
 MAX_FILES = 6000
@@ -459,7 +461,7 @@ def apply_package(db: Session, pkg: Package, pilot, *, merge: bool) -> dict[str,
             continue
         row = card_for(slug)
         if w.get("known"):
-            row.known = 1
+            word_sort.place(row, "known")
             rep["words_known"] += 1
         if w.get("tr"):
             row.my_tr = str(w["tr"])[:256]

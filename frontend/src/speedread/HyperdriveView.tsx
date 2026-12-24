@@ -13,6 +13,7 @@ import {
 import {
   ensureBootBuffer,
   getTrStore,
+  uplinkDst,
   requestWordTr,
   warmAheadTail,
 } from "./trCache";
@@ -296,7 +297,7 @@ export default function HyperdriveView({
       }
       try {
         const r = await fetch(
-          `/api/reader/word-tr?q=${encodeURIComponent(chunkText)}&src=en&dst=ru`,
+          `/api/reader/word-tr?q=${encodeURIComponent(chunkText)}&src=en&dst=${uplinkDst("en")}`,
           { credentials: "include" },
         );
         if (!r.ok) return;

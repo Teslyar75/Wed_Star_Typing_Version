@@ -48,6 +48,8 @@ export function slugPath(segs: { slug: string }[]): string {
 /** Известные deep-slug страниц (для доков и валидации). Порядок — как у верхних вкладок English на десктопе. */
 export const EN_PAGES = [
   "overview",
+  "path",
+  "drills",
   "sets",
   "practice",
   "review",
@@ -79,6 +81,8 @@ export const TERRAFORMER_PAGES = ["bay", "trainer"] as const;
 
 export const LANGUAGES_PAGES = [
   "overview",
+  "path",
+  "drills",
   "sets",
   "practice",
   "reading",
@@ -97,6 +101,6 @@ export const DOCS_PAGES = ["list", "edit"] as const;
 
 export const ORION_PAGES = ["chat", "agents", "archive"] as const;
 
-export const SETTINGS_PAGES = ["cabin", "cabinMore", "skins", "crew"] as const;
+export const SETTINGS_PAGES = ["cabin", "cabinMore", "skins", "crew", "slides"] as const;
 
 export const BRIDGE_MODALS = ["debrief"] as const;

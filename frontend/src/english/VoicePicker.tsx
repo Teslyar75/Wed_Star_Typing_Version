@@ -11,12 +11,11 @@ import {
   rankVoices,
   SAMPLE,
   savePrefs,
+  TTS_LANGS,
   type HdVoice,
   type TtsLang,
   type VoicePrefs,
 } from "./voices";
-
-const LANGS: TtsLang[] = ["en", "ru", "uk", "de"];
 
 type Item = { key: string; label: string; meta: string; tag: string };
 
@@ -138,7 +137,7 @@ export default function VoicePicker() {
       </div>
       <div className="en-set-row">
         <div className="en-filter-row" role="radiogroup" aria-label={t("tts_lang")}>
-          {LANGS.map((l) => (
+          {TTS_LANGS.map((l) => (
             <button
               key={l}
               type="button"

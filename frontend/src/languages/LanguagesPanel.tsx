@@ -5,6 +5,8 @@ import { useRadio } from "../radio/radioStore";
 import { setDeepRoute, setZoneScreens } from "../shell/routeStore";
 import { isAbortError } from "../shell/requestEpoch";
 import { LANGUAGES_PAGES } from "../shell/routes";
+import PathPage from "./PathPage";
+import DrillsPage from "./DrillsPage";
 import LanguagesOverview from "./LanguagesOverview";
 import LanguagesSetsPage from "./LanguagesSetsPage";
 import LanguagesPracticePage from "./LanguagesPracticePage";
@@ -20,12 +22,17 @@ const EnglishPanel = lazy(() => import("../english/EnglishPanel"));
 import type { LangCode, LangPage, LanguagePlugin, LanguageProfile, LanguageProgress } from "./types";
 import { fetchLanguages, fetchLanguageProfile, fetchLanguageProgress, withEnglishCard } from "./api";
 import { useMobileModule } from "../mobileModule/mobileModuleStore";
-import { LanguagesModeChooser } from "../mobileModule/MobileModuleWidget";
+import { PROGRESS_EVENT } from "../mobileModule/moduleBridge";
+import type { DrillLaunch } from "./DrillsPage";
+import PageGroups, { SettingsGear } from "./PageGroups";
+import { TasksLink } from "../teacher/TaskNews";
 
 /** Ключи словаря: у английского отсека они с префиксом `en_` — берём те же,
  *  чтобы подписи вкладок читались по-русски, а не сырыми ключами. */
 const LANG_LABEL: Record<LangPage, string> = {
   overview: "en_overview",
+  path: "lang_group_path",
+  drills: "lang_group_drills",
   sets: "en_sets_hub",
   practice: "en_missions",
   reading: "en_reading",
@@ -45,6 +52,8 @@ const PAGES: { id: LangPage; labelKey: string }[] = LANGUAGES_PAGES.map((id) => 
 
 export const LANG_SURFACE: Record<LangPage, string> = {
   overview: ".lang-overview",
+  path: ".path-page",
+  drills: ".drills-page",
   sets: ".lang-sets",
   practice: ".lang-practice",
   reading: ".lang-reading",
@@ -205,6 +214,24 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
     };
   }, [currentLang]);
 
+  // Прогресс изменился в «Мобильном модуле»: обновить счётчики языка.
+  useEffect(() => {
+    if (!currentLang) return;
+    let cancelled = false;
+    const on = () => {
+      fetchLanguageProgress(currentLang)
+        .then((p) => {
+          if (!cancelled) setProg(p);
+        })
+        .catch(() => undefined);
+    };
+    window.addEventListener(PROGRESS_EVENT, on);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(PROGRESS_EVENT, on);
+    };
+  }, [currentLang]);
+
   // Регистрация навигации
   useEffect(() => {
     if (currentLang === "en") return;
@@ -230,7 +257,15 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
     setPage("sets");
   };
 
+  /** тренажёр, открытый из урока «Пути» */
+  const [drill, setDrill] = useState<DrillLaunch | null>(null);
+  const openDrill = (x: DrillLaunch) => {
+    setDrill(x);
+    setPage("drills");
+  };
+
   const go = (name: LangPage) => {
+    setDrill(null);
     if (name === "sets") {
       setScanBack("sets");
       setScanPin(false);
@@ -284,33 +319,38 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
     setPage("overview");
   };
 
+  const dueCount = Object.values(prog?.cards ?? {}).filter((c) => c.due <= Date.now()).length;
   const navLabel = (id: LangPage, base: string) => {
-    if (id === "review" && prog && prog.cards) {
-      const due = Object.values(prog.cards).filter((c) => c.due <= Date.now()).length;
-      if (due > 0) return `${base} (${due})`;
-    }
+    if (id === "review" && dueCount > 0) return `${base} (${dueCount})`;
     if (id === "warehouse" && whCount > 0) return `${base} (${whCount})`;
     return base;
   };
 
+  const mobile = (
+    <button
+      type="button"
+      className="hud-btn amber"
+      data-lang-mode="mobile"
+      onClick={() => useMobileModule.getState().openModule()}
+    >
+      📱 {t("lang_mobile_module")}
+    </button>
+  );
+  const lead = (
+    <div className="lang-lead">
+      <button type="button" className="hud-btn" data-lang-nav="grid" onClick={backToGrid}>
+        ← {t("languages")}
+      </button>
+      {mobile}
+      <TasksLink />
+    </div>
+  );
+
   if (currentLang === "en") {
     return (
       <div className="languages" data-testid="lang-panel" data-lang-page="en">
-        <LanguagesModeChooser />
-        <button type="button" className="hud-btn" data-lang-nav="grid" onClick={backToGrid}>
-          ← {t("languages")}
-        </button>
-        <button
-          type="button"
-          className="hud-btn"
-          data-lang-mode="mobile"
-          title="Открыть MyLingoStar Mobile плавающим окном"
-          onClick={() => useMobileModule.getState().openModule()}
-        >
-          📱 Мобильный модуль
-        </button>
         <Suspense fallback={<p className="muted">…</p>}>
-          <EnglishPanel />
+          <EnglishPanel lead={lead} />
         </Suspense>
       </div>
     );
@@ -318,49 +358,24 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
 
   return (
     <div className="languages" data-lang-page={page} data-testid="lang-panel">
-      <LanguagesModeChooser />
       <div className="lang-nav-row">
-        <div className="bridge-actions lang-nav">
-          {currentLang ? (
-            <>
-              <button
-                type="button"
-                className="hud-btn"
-                onClick={backToGrid}
-                data-lang-nav="grid"
-              >
-                ← {t("languages")}
-              </button>
-              {PAGES.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  data-lang-nav={p.id}
-                  className={`hud-btn ${page === p.id ? "amber" : ""}`}
-                  onClick={() => go(p.id)}
-                >
-                  {navLabel(p.id, t(p.labelKey))}
-                </button>
-              ))}
-            </>
-          ) : (
+        {currentLang ? (
+          <PageGroups
+            attr="lang"
+            ids={LANGUAGES_PAGES}
+            page={page}
+            due={dueCount}
+            label={(id) => navLabel(id as LangPage, t(LANG_LABEL[id as LangPage]))}
+            onGo={(id) => go(id as LangPage)}
+            lead={lead}
+          />
+        ) : (
+          <>
             <span className="muted">{t("choose_language")}</span>
-          )}
-        <div className="lang-mode-switch" role="group" aria-label="Режим раздела Языки">
-          <button type="button" className="hud-btn amber" data-lang-mode="standard" title="Обычный интерфейс раздела «Языки»">
-            🖥 Стандартный вариант
-          </button>
-          <button
-            type="button"
-            className="hud-btn"
-            data-lang-mode="mobile"
-            title="Открыть MyLingoStar Mobile плавающим окном"
-            onClick={() => useMobileModule.getState().openModule()}
-          >
-            📱 Мобильный модуль
-          </button>
-        </div>
-        </div>
+            {mobile}
+            <TasksLink />
+          </>
+        )}
         {currentLang && (
           <form
             className="lang-scan-form"
@@ -373,11 +388,12 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
               className="lang-scan-input"
               value={scanQ}
               onChange={(e) => setScanQ(e.target.value)}
-              placeholder={t("scan_placeholder")}
+              placeholder={t("scan_placeholder").replace("{0}", profile.native_name || (currentLang ?? "").toUpperCase())}
               aria-label={t("scan")}
             />
           </form>
         )}
+        {currentLang && <SettingsGear attr="lang" page={page} onGo={(id) => go(id as LangPage)} />}
       </div>
 
       {!currentLang && (
@@ -403,6 +419,14 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
           onScanWord={(w) => openScanner(w, "overview")}
           onBack={backToGrid}
         />
+      )}
+
+      {currentLang && page === "path" && (
+        <PathPage key={currentLang} code={currentLang} onDrill={openDrill} onDuck={onDuck} />
+      )}
+
+      {currentLang && page === "drills" && (
+        <DrillsPage key={currentLang} code={currentLang} launch={drill} onDuck={onDuck} />
       )}
 
       {currentLang && page === "sets" && (langProfile || STUB_PROG) && (

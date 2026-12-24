@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isTextEditTarget } from "../shell/keyboardNav";
 import { DONE, ERROR, TypingEngine } from "../typing/engine";
 import { FINGER_COLORS, HOME_BUMPS, keyForChar, MOD_FINGER, ROWS } from "../typing/layouts";
 import { t, onLangChange, getLang } from "../i18n";
@@ -9,13 +10,14 @@ import {
   saveCargoBoard,
   type CargoBoard,
 } from "../cargo/processText";
+import { noteBook } from "../achievements/api";
 import { useReadingPos } from "../reading/positionStore";
 import { playClick, playError, playFinish } from "../fx/sounds";
 import { useRadio } from "../radio/radioStore";
-import { getTrStore } from "../speedread/trCache";
+import { getTrStore, uplinkDst } from "../speedread/trCache";
 import Heatmap, { type KeyRate } from "./Heatmap";
 import { wordAt, wordCursor } from "./uplink";
-import { buildUplinkSegments, uplinkSourceAt, type UplinkSeg } from "./uplinkSegments";
+import { buildUplinkSegments, uplinkSegIndexAt, uplinkSourceAt, type UplinkSeg } from "./uplinkSegments";
 import AccRing from "./AccRing";
 import SpeedGauge from "./SpeedGauge";
 import RhythmBar from "./RhythmBar";
@@ -130,6 +132,8 @@ export default function BridgeScreen() {
   const showKeyboard = useCabin((s) => s.keyboard);
   const showZones = useCabin((s) => s.zones);
   const showTranslator = useCabin((s) => s.translator);
+  const uplinkTarget = useCabin((s) => s.uplinkTarget);
+  const uiLang = getLang();
   const sightOn = useCabin((s) => s.sight);
   const now = () => performance.now() / 1000;
 
@@ -205,6 +209,9 @@ export default function BridgeScreen() {
       if (debrief || zen) return;
       const target = e.target as HTMLElement | null;
       const inGhost = target?.classList?.contains("ghost-input");
+      /* Поле ввода или окно поверх мостика («Вход в кабину»): клавиши его, а не паузы.
+         Иначе пробел в «George Orwell» снимал паузу и уводил курсор из поля. */
+      if (!inGhost && (isTextEditTarget(target) || document.querySelector('[role="dialog"][aria-modal="true"]'))) return;
       /* Esc / Del: toggle паузы; если событие уже на ghost-input — там свой onKey */
       if (e.key === "Escape" || e.key === "Delete") {
         if (inGhost) return;
@@ -672,9 +679,18 @@ export default function BridgeScreen() {
       sentAbortRef.current = null;
       return;
     }
-    const store = getTrStore();
+    const lang = uplinkSegs[0]?.lang || "en";
+    const dst = uplinkDst(lang);
+    const store = getTrStore(lang, dst);
+    wordSrcRef.current = "";
+    sentSrcRef.current = "";
 
-    const fetchSentence = (src: string) => {
+    const fetchSentence = (src: string, ready?: string) => {
+      if (ready) {
+        sentAbortRef.current?.abort();
+        setSentTr(ready);
+        return;
+      }
       const q = src.slice(0, 900);
       /* Как desktop Translator.cached — сначала диск/LS, без «…» при hit. */
       const hit = store.cached(q) || store.get(q);
@@ -689,7 +705,7 @@ export default function BridgeScreen() {
       void (async () => {
         try {
           const r = await fetch(
-            `/api/reader/word-tr?q=${encodeURIComponent(q)}&src=en&dst=ru`,
+            `/api/reader/word-tr?q=${encodeURIComponent(q)}&src=${lang}&dst=${dst}`,
             { credentials: "include", signal: ac.signal },
           );
           if (!r.ok) {
@@ -698,9 +714,9 @@ export default function BridgeScreen() {
           }
           const j = (await r.json()) as { tr?: string };
           const tr = (j.tr || "").trim();
-          if (tr && !tr.startsWith("[ru]")) store.put(q, tr);
+          if (tr && !tr.startsWith(`[${dst}]`)) store.put(q, tr);
           if (!ac.signal.aborted && sentSrcRef.current === src) {
-            setSentTr(tr && !tr.startsWith("[ru]") ? tr : "?");
+            setSentTr(tr && !tr.startsWith(`[${dst}]`) ? tr : "?");
           }
         } catch {
           if (!ac.signal.aborted && sentSrcRef.current === src) setSentTr("?");
@@ -714,6 +730,8 @@ export default function BridgeScreen() {
       const segs = uplinkSegsRef.current;
       const w = wordAt(text, idx);
       const sentSrc = uplinkSourceAt(segs, idx).trim();
+      const seg = segs[uplinkSegIndexAt(segs, idx)];
+      const ready = seg?.trLang === dst ? seg.tr : undefined;
 
       if (w !== wordSrcRef.current) {
         wordSrcRef.current = w;
@@ -732,11 +750,11 @@ export default function BridgeScreen() {
       if (sentSrc !== sentSrcRef.current) {
         sentSrcRef.current = sentSrc;
         if (!sentSrc) setSentTr("");
-        else fetchSentence(sentSrc);
-      } else if (sentSrc) {
+        else fetchSentence(sentSrc, ready);
+      } else if (sentSrc && !ready) {
         const hit = store.cached(sentSrc.slice(0, 900));
         if (hit) setSentTr(hit);
-      } else {
+      } else if (!sentSrc) {
         setSentTr("");
       }
     };
@@ -746,7 +764,7 @@ export default function BridgeScreen() {
       clearInterval(id);
       /* не abort здесь — иначе каждый remount/смена deps рвёт перевод */
     };
-  }, [uplinkOn, uplinkSegs]);
+  }, [uplinkOn, uplinkSegs, uplinkTarget, uiLang]);
 
   /* Автосохранение сессии груза — порт bridge.persist (session.json + cargo). */
   useEffect(() => {
@@ -766,6 +784,10 @@ export default function BridgeScreen() {
     }, 400);
     return () => clearTimeout(tmr);
   }, [activeDrill, engine.index, engine.typed, engine.errors, engine.text, engine.finished, cargoOriginal, textId]);
+
+  useEffect(() => {
+    if (!activeDrill && engine.text && engine.text !== DEFAULT_DRAFT) noteBook(engine.index, engine.text.length);
+  }, [activeDrill, engine.index, engine.text]);
 
   /* Перед закрытием вкладки — force persist, как leave_current. */
   useEffect(() => {
@@ -803,6 +825,7 @@ export default function BridgeScreen() {
         <ZenPortal
           text={engine.text}
           index={engine.index}
+          lang={lang.slice(0, 2)}
           onAdvance={onZenAdvance}
           onExit={() => {
             setZen(false);

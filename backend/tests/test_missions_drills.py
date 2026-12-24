@@ -56,3 +56,19 @@ def test_drills_flow() -> None:
     repair = client.post("/api/missions/repair/start", json={"lang": "en"})
     assert repair.status_code == 200
     assert len(repair.json()["text"]) > 10
+
+
+def test_developer_has_every_drill_open(monkeypatch) -> None:
+    import uuid
+
+    from app.config import settings
+
+    c = TestClient(app)
+    name = "Dev" + uuid.uuid4().hex[:6]
+    c.post("/api/pilots/register", json={"callsign": name, "pin": "1234"})
+    monkeypatch.setattr(settings, "dev_pilots", "")
+    assert [d["num"] for d in c.get("/api/missions/drills?lang=en").json() if d["unlocked"]] == [1]
+    monkeypatch.setattr(settings, "dev_pilots", name)
+    drills = c.get("/api/missions/drills?lang=en").json()
+    assert len(drills) > 1 and all(d["unlocked"] for d in drills)
+    assert c.post(f"/api/missions/drills/{drills[-1]['id']}/start").status_code == 200

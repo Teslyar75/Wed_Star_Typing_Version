@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+import secrets
+
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api_english import PracticeTask, _practice_view
-from app.auth_deps import get_current_pilot
+from app import limits
+from app.accounts import CODE_CHARS, CODE_LEN, clean_code
+from app.api_english import PracticeTask, _practice_views
+from app.auth_deps import client_ip, get_current_pilot
+from app.config import settings
 from app.db import get_db
 from app.pilots import Pilot
 from app.teacher_access import (
@@ -20,6 +25,8 @@ from app.teacher_access import (
     teacher_group_ids_for_students,
     teacher_student_ids,
 )
+
+from app.teacher_cabinet import give_current
 
 router = APIRouter(prefix="/api/teacher", tags=["teacher"])
 
@@ -68,6 +75,7 @@ def _group_card(db: Session, group: TeacherGroup) -> dict:
     return {
         "id": group.id,
         "name": group.name,
+        "join_code": group.join_code or "",
         "student_count": student_count,
         "task_count": _group_task_count(db, group.teacher_id, group.id),
     }
@@ -196,6 +204,9 @@ def add_group_member(
     teacher: Pilot = Depends(require_teacher),
 ) -> dict:
     group = get_owned_group(db, group_id, teacher)
+    if settings.is_public():
+        # В интернете ученик вступает сам, по коду: без его согласия добавить нельзя.
+        raise HTTPException(403, {"code": "use_join_code"})
     student = db.get(Pilot, body.pilot_id)
     if student is None:
         raise HTTPException(404, "pilot not found")
@@ -210,6 +221,7 @@ def add_group_member(
     if exists is None:
         db.add(TeacherGroupMember(group_id=group.id, pilot_id=student.id))
         db.commit()
+        give_current(db, group, student.id)
     sids = group_student_ids(db, group.id)
     return {"ok": True, "students": _students_for_ids(db, sids)}
 
@@ -226,6 +238,86 @@ def remove_group_member(
         TeacherGroupMember.group_id == group.id,
         TeacherGroupMember.pilot_id == pilot_id,
     ).delete()
+    db.commit()
+    return {"ok": True}
+
+
+# ------------------------------------------------- вступление по коду, выход
+def _join_view(db: Session, group: TeacherGroup) -> dict:
+    teacher = db.get(Pilot, group.teacher_id)
+    return {"id": group.id, "name": group.name,
+            "teacher": (teacher.display_name or teacher.callsign) if teacher else ""}
+
+
+@router.post("/groups/{group_id}/code")
+def new_join_code(group_id: int, db: Session = Depends(get_db), teacher: Pilot = Depends(require_teacher)) -> dict:
+    """Новый код группы; прежний перестаёт действовать."""
+    group = get_owned_group(db, group_id, teacher)
+    code = ""
+    while not code or db.query(TeacherGroup).filter(TeacherGroup.join_code == code).first():
+        code = "".join(secrets.choice(CODE_CHARS) for _ in range(CODE_LEN))
+    group.join_code = code
+    db.commit()
+    return {"join_code": code}
+
+
+@router.get("/mine")
+def my_groups(db: Session = Depends(get_db), pilot: Pilot = Depends(get_current_pilot)) -> dict:
+    """Группы, где пилот — ученик."""
+    rows = (db.query(TeacherGroup, TeacherGroupMember)
+            .join(TeacherGroupMember, TeacherGroupMember.group_id == TeacherGroup.id)
+            .filter(TeacherGroupMember.pilot_id == pilot.id).order_by(TeacherGroup.id).all())
+    return {"groups": [{**_join_view(db, g), "share_activity": bool(m.share_activity)} for g, m in rows]}
+
+
+class ShareIn(BaseModel):
+    on: bool
+
+
+@router.post("/groups/{group_id}/share")
+def share_activity(group_id: int, body: ShareIn, db: Session = Depends(get_db),
+                   pilot: Pilot = Depends(get_current_pilot)) -> dict:
+    """Ученик открывает или закрывает учителю свои занятия вне заданий."""
+    row = db.query(TeacherGroupMember).filter_by(group_id=group_id, pilot_id=pilot.id).first()
+    if row is None:
+        raise HTTPException(404, "group not found")
+    row.share_activity = body.on
+    db.commit()
+    return {"share_activity": body.on}
+
+
+class JoinIn(BaseModel):
+    code: str = Field(min_length=4, max_length=32)
+    agree: bool = False
+
+
+@router.post("/join")
+def join_group(body: JoinIn, request: Request, db: Session = Depends(get_db),
+               pilot: Pilot = Depends(get_current_pilot)) -> dict:
+    """Без `agree` — только показать, чья это группа; с ним — вступить."""
+    limits.hit(f"join:{pilot.id}", 20, 900)
+    limits.hit(f"join-ip:{client_ip(request)}", 60, 900)
+    code = clean_code(body.code)
+    group = db.query(TeacherGroup).filter(TeacherGroup.join_code == code).first() if code else None
+    if group is None:
+        raise HTTPException(404, {"code": "bad_code"})
+    if group.teacher_id == pilot.id:
+        raise HTTPException(400, {"code": "own_group"})
+    if pilot.is_guest:
+        raise HTTPException(403, {"code": "guest"})
+    joined = db.query(TeacherGroupMember).filter_by(group_id=group.id, pilot_id=pilot.id).first() is not None
+    if body.agree and not joined:
+        db.add(TeacherGroupMember(group_id=group.id, pilot_id=pilot.id))
+        db.commit()
+        give_current(db, group, pilot.id)
+        joined = True
+    return {**_join_view(db, group), "joined": joined}
+
+
+@router.post("/groups/{group_id}/leave")
+def leave_group(group_id: int, db: Session = Depends(get_db), pilot: Pilot = Depends(get_current_pilot)) -> dict:
+    """Выйти. Задания остаются у ученика, учитель их больше не видит."""
+    db.query(TeacherGroupMember).filter_by(group_id=group_id, pilot_id=pilot.id).delete()
     db.commit()
     return {"ok": True}
 
@@ -257,8 +349,7 @@ def _teacher_tasks(db: Session, teacher: Pilot, group_id: int | None) -> list[di
     }
     group_map = teacher_group_ids_for_students(db, teacher.id, student_ids)
     out = []
-    for task in rows:
-        view = _practice_view(db, task, teacher.id)
+    for task, view in zip(rows, _practice_views(db, rows, teacher.id)):
         view["student"] = students.get(task.pilot_id, {
             "id": task.pilot_id,
             "callsign": f"#{task.pilot_id}",

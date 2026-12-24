@@ -1,17 +1,21 @@
-/** Отсек Терраформер: Ангар 12 роботов + Изометрическая стратегия. */
-import { useEffect, useState } from "react";
+/** Терраформер: отсек (ангар) и тренажёр. Тренажёр грузится отдельным файлом — только при высадке. */
+import { lazy, Suspense, useEffect, useState } from "react";
+import { calmBackground } from "../fx/pacer";
 import { t } from "../i18n";
 import { registerGoHandler, setDeepRoute } from "../shell/routeStore";
-import { loadSelectedRobotId, saveSelectedRobotId } from "./robots";
 import { TerraformerBay } from "./TerraformerBay";
-import { TerraformerStrategy } from "./TerraformerStrategy";
+
 import "./terraformer.css";
+
+const TerraformerStrategy = lazy(() => import("./TerraformerStrategy").then((m) => ({ default: m.TerraformerStrategy })));
 
 type Sub = "bay" | "trainer";
 
 export function TerraformerPanel() {
   const [sub, setSub] = useState<Sub>("bay");
-  const [robotId, setRobotId] = useState<string>(() => loadSelectedRobotId());
+
+  // Пока открыт терраформер, живой фон стоит: процессор — игре.
+  useEffect(() => calmBackground(), []);
 
   useEffect(() => {
     if (sub === "trainer") {
@@ -33,48 +37,17 @@ export function TerraformerPanel() {
     return () => registerGoHandler(null);
   }, []);
 
-  const handleSelectRobot = (id: string) => {
-    setRobotId(id);
-    saveSelectedRobotId(id);
-  };
-
   return (
     <section className="tf-shell">
-      <div className="card tf-head">
-        <div>
-          <h2 style={{ margin: 0 }}>{t("terraformer")}</h2>
-          <span className="muted" style={{ fontSize: "0.82rem" }}>
-            {sub === "bay"
-              ? "Ангар · 12 моделей роботов (CEFR + S-серия)"
-              : "Изометрическая стратегия · добыча, платформы и озеленение"}
-          </span>
-        </div>
-        <div className="tf-head-actions">
-          <button
-            type="button"
-            className={`btn ${sub === "bay" ? "primary" : ""}`}
-            onClick={() => setSub("bay")}
-          >
-            🤖 {t("terraformer_bay")}
-          </button>
-          <button
-            type="button"
-            className={`btn ${sub === "trainer" ? "primary" : ""}`}
-            onClick={() => setSub("trainer")}
-          >
-            🌍 {t("terraformer_trainer")}
-          </button>
-        </div>
-      </div>
-
       {sub === "bay" ? (
-        <TerraformerBay
-          selectedId={robotId}
-          onSelectRobot={handleSelectRobot}
-          onLaunchStrategy={() => setSub("trainer")}
-        />
+        <>
+          <h2 className="tf-title">{t("terraformer")}</h2>
+          <TerraformerBay onLaunch={() => setSub("trainer")} />
+        </>
       ) : (
-        <TerraformerStrategy robotId={robotId} onBackToBay={() => setSub("bay")} />
+        <Suspense fallback={<div className="card tf-loading">…</div>}>
+          <TerraformerStrategy onBackToBay={() => setSub("bay")} />
+        </Suspense>
       )}
     </section>
   );

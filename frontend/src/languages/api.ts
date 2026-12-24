@@ -178,12 +178,13 @@ export async function fetchLanguageSets(
 export async function fetchLanguageSetWords(
   code: string,
   setId: string,
-  params?: { q?: string; offset?: number; limit?: number },
+  params?: { q?: string; offset?: number; limit?: number; mark?: string },
 ): Promise<LanguageSetWordsResponse> {
   const sp = new URLSearchParams();
   if (params?.q) sp.set("q", params.q);
   if (params?.offset) sp.set("offset", String(params.offset));
   if (params?.limit) sp.set("limit", String(params.limit));
+  if (params?.mark) sp.set("mark", params.mark);
   const res = await fetch(`${BASE}/${code}/sets/${setId}?${sp}`, {
     credentials: "include",
   });
@@ -202,12 +203,13 @@ export async function fetchLanguageCefrLevels(
 export async function fetchLanguageCefrWords(
   code: string,
   level: string,
-  params?: { q?: string; page?: number; page_size?: number },
+  params?: { q?: string; page?: number; page_size?: number; mark?: string },
 ): Promise<LanguageCefrWordsResponse> {
   const sp = new URLSearchParams();
   if (params?.q) sp.set("q", params.q);
   if (params?.page) sp.set("page", String(params.page));
   if (params?.page_size) sp.set("page_size", String(params.page_size));
+  if (params?.mark) sp.set("mark", params.mark);
   const res = await fetch(`${BASE}/${code}/cefr/${level}?${sp}`, {
     credentials: "include",
   });
@@ -235,6 +237,17 @@ export async function fetchLanguageWord(
   });
   if (!res.ok) throw new Error("Word not found");
   return res.json();
+}
+
+/** Быстрая сортировка: known | unknown | "" (в конец основного списка). */
+export async function postLanguageMark(code: string, slug: string, mark: "" | "known" | "unknown"): Promise<void> {
+  const res = await fetch(`${BASE}/${code}/mark`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slug, mark }),
+  });
+  if (!res.ok) throw new Error("Failed to update mark");
 }
 
 export async function postLanguageKnown(

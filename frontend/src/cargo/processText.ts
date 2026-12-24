@@ -1,7 +1,7 @@
 /** Порт stamina/text_processing.py — опции подготовки груза. */
 
 const PUNCT = new Set(
-  `!"#$%&()*+,-./:;<=>?@[\\]^_\`{|}~«»“”„‟‹›—–−…·•№§¶©®™`.split(""),
+  `!"#$%&()*+,-./:;<=>?@[\\]^_\`{|}~«»“”„‟‹›—–−…·•№§¶©®™¿¡`.split(""),
 );
 
 const TYPO: Record<string, string> = {
@@ -61,6 +61,17 @@ export const DEFAULT_CARGO_OPTS: CargoOpts = {
   translit: false,
   glue: true,
 };
+
+/** Опции обработки, выбранные в «Своём тексте». */
+export function loadCargoOpts(): CargoOpts {
+  try {
+    const raw = localStorage.getItem("st_cargo_opts");
+    if (!raw) return { ...DEFAULT_CARGO_OPTS };
+    return { ...DEFAULT_CARGO_OPTS, ...JSON.parse(raw) };
+  } catch {
+    return { ...DEFAULT_CARGO_OPTS };
+  }
+}
 
 const UK_APOS = /(?<=[А-Яа-яЁёІіЇїЄєҐґ])['’ʼ](?=[А-Яа-яЁёІіЇїЄєҐґ])/g;
 

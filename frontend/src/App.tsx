@@ -41,7 +41,11 @@ import { COMM_UNREAD_EVENT } from "./comm/commApi";
 import RadioMinibar from "./radio/RadioMinibar";
 import RadioAudioHost from "./radio/RadioAudioHost";
 import MobileModuleWidget from "./mobileModule/MobileModuleWidget";
-import { useMobileModule } from "./mobileModule/mobileModuleStore";
+import AchievementToast from "./achievements/AchievementToast";
+import TaskNews from "./teacher/TaskNews";
+import { OPEN_LOG } from "./teacher/api";
+import type { LogPage } from "./flightlog/FlightLogPanel";
+import { PROGRESS_EVENT } from "./mobileModule/moduleBridge";
 import { useCabin } from "./settings/cabinStore";
 import { installStageFit } from "./shell/stageFit";
 import TabErrorBoundary from "./shell/TabErrorBoundary";
@@ -102,6 +106,8 @@ export default function App() {
   const [pilot, setPilot] = useState<PilotChip | null>(null);
   const [commUnread, setCommUnread] = useState(0);
   const [crewOpen, setCrewOpen] = useState(false);
+  const [showAch, setShowAch] = useState(0);
+  const [logPage, setLogPage] = useState<{ page: LogPage; n: number }>();
   const [, bump] = useState(0);
   const skin = useSkin((s) => s.skin);
   const uiVariant = useUiVariant((s) => s.variant);
@@ -135,10 +141,6 @@ export default function App() {
       setLangFocus("en");
       next = "languages";
     }
-    /* Вход в отсек «Языки» — явный выбор «Стандартный вариант» / «Мобильный модуль». */
-    if (next === "languages" && zoneOf(tabRef.current) !== "languages") {
-      useMobileModule.getState().showChooser();
-    }
     setTabState((cur) => {
       if (cur !== next) {
         prevTabRef.current = cur;
@@ -160,6 +162,15 @@ export default function App() {
       useZenith.getState().openXpWork();
     }
   }, []);
+
+  useEffect(() => {
+    const open = (e: Event) => {
+      setLogPage((old) => ({ page: (e as CustomEvent<LogPage>).detail, n: (old?.n ?? 0) + 1 }));
+      setTab("log");
+    };
+    window.addEventListener(OPEN_LOG, open);
+    return () => window.removeEventListener(OPEN_LOG, open);
+  }, [setTab]);
 
   const setZone = useCallback(
     (zone: ZoneId) => {
@@ -276,6 +287,7 @@ export default function App() {
           });
           return true;
         }
+        setPilot(null); // вышли (в том числе из «Мобильного модуля») или вход истёк
       }
     } catch {
       /* guest */
@@ -592,7 +604,12 @@ export default function App() {
         </div>
       ) : null}
       <RadioAudioHost />
-      <MobileModuleWidget />
+      <MobileModuleWidget
+        callsign={pilotName ?? null}
+        onPilotChanged={() => {
+          void refreshPilot().then(() => window.dispatchEvent(new Event(PROGRESS_EVENT)));
+        }}
+      />
 
       {isBridgeZone(tab) && !alt && !experienced ? (
         <nav
@@ -639,13 +656,14 @@ export default function App() {
           <CargoPanel onOpenBridge={() => setTab("bridge")} />
         </LazyTab>
         <LazyTab when={tab === "log"}>
-          <FlightLogPanel onOpenBridge={() => setTab("bridge")} onOpenHonor={() => setTab("settings")} />
+          <FlightLogPanel onOpenBridge={() => setTab("bridge")} onOpenHonor={() => setTab("settings")} achievements={showAch} open={logPage} />
         </LazyTab>
         <LazyTab when={tab === "bridgeSettings"}>
           <BridgeSettingsPage />
         </LazyTab>
         <LazyTab when={tab === "languages"}>
-          <LanguagesPanel initialLang={langFocus === "en" ? "en" : langFocus as "de" | "en" | "fr" | "es" | "it" | null} />
+          {/* новый язык интерфейса — карточки перечитываются с переводом на нём */}
+          <LanguagesPanel key={lang} initialLang={langFocus === "en" ? "en" : langFocus as "de" | "en" | "fr" | "es" | "it" | null} />
         </LazyTab>
         <LazyTab when={tab === "speedread"}>
           <SpeedReadPanel onOpenBridge={() => setTab("bridge")} />
@@ -692,6 +710,15 @@ export default function App() {
         onFullHelp={() => setTab("settings")}
       />
       {escHint ? <div className="zenith-esc-toast" role="status">{escHint}</div> : null}
+      <AchievementToast
+        pilot={pilotName}
+        tab={tab}
+        onOpen={() => {
+          setShowAch((n) => n + 1);
+          setTab("log");
+        }}
+      />
+      <TaskNews pilot={pilotName} />
       <IdleSlideshow />
             <GuideDialog />
       <GuideEvents />

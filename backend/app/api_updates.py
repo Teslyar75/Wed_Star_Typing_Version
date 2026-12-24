@@ -35,7 +35,9 @@ def update_status() -> dict:
 
 
 @router.post("/apply")
-def update_apply(_pilot: Pilot = Depends(get_current_pilot)) -> dict:
+def update_apply(pilot: Pilot = Depends(get_current_pilot)) -> dict:
+    if settings.is_public() and not pilot.is_developer:
+        raise HTTPException(status_code=403, detail="developer access required")
     try:
         with httpx.Client(timeout=max(settings.web_update_timeout, 600.0)) as client:
             r = client.post(f"{_base()}/apply", headers=_headers(), json={})

@@ -64,19 +64,27 @@ def init_db() -> None:
     from app import api_library as _lib  # noqa: F401
     from app import api_radio as _radio  # noqa: F401
     from app import api_lounge as _lounge  # noqa: F401
+    from app import api_terraformer as _tf  # noqa: F401
     from app import api_import as _imp  # noqa: F401
+    from app import api_integration as _integ  # noqa: F401 — «Путь» пилота
     from app import api_portal as _portal  # noqa: F401
     from app import api_docs as _docs  # noqa: F401
+    from app import api_slides as _slides  # noqa: F401 — свои фото для слайдшоу
     from app import api_comm as _comm  # noqa: F401
     from app import api_monkeytype as _mt  # noqa: F401
     from app import teacher_access as _teacher  # noqa: F401
+    from app import teacher_cabinet as _cabinet  # noqa: F401 — письма-сводки учителю
     from app import course_progress as _course  # noqa: F401
     from app import api_orion as _orion  # noqa: F401 — orion_* таблицы нужны _ensure_columns
     from app import content_models as _content  # noqa: F401 — общая база контента
+    from app import study_log as _journal  # журнал занятий: итоги дня, отчёты, достижения
+    from app import api_achievements as _achievements  # noqa: F401 — счётчики достижений
+    from app import github_rights as _github  # noqa: F401 — начатый вход через GitHub
     from app import accounts_models as _accounts  # noqa: F401 — аккаунты, успехи, рейтинг
     from app import book_cards as _book_cards  # noqa: F401 — карточки предложений из книг
     from app.lounge_sim import engine as _term_eng  # noqa: F401 — терминальные тренажёры
 
+    _journal.install()
     Base.metadata.create_all(bind=engine)
     _ensure_columns()
 
@@ -89,6 +97,13 @@ def _ensure_columns() -> None:
         ("pilots", "avatar_data", "TEXT DEFAULT ''"),
         ("pilots", "is_guest", "BOOLEAN DEFAULT FALSE" if not _engine_url().startswith("sqlite") else "BOOLEAN DEFAULT 0"),
         ("pilots", "is_teacher", "BOOLEAN DEFAULT FALSE" if not _engine_url().startswith("sqlite") else "BOOLEAN DEFAULT 0"),
+        ("pilots", "in_rating", "BOOLEAN DEFAULT FALSE"),
+        ("pilots", "auth_epoch", "INTEGER DEFAULT 0"),
+        ("pilots", "github_login", "VARCHAR(64) DEFAULT ''"),
+        ("pilots", "github_ok", "BOOLEAN DEFAULT FALSE"),
+        ("pilots", "github_checked", "INTEGER DEFAULT 0"),
+        ("accounts", "age_consent", "VARCHAR(16) DEFAULT ''"),
+        ("teacher_groups", "join_code", "VARCHAR(16) DEFAULT ''"),
         ("pilots", "learning_language", "VARCHAR(16) DEFAULT ''"),
         ("pilots", "interface_language", "VARCHAR(16) DEFAULT 'uk'"),
         ("texts", "prepared", "TEXT DEFAULT ''"),
@@ -100,11 +115,17 @@ def _ensure_columns() -> None:
         ("card_progress", "known", "INTEGER DEFAULT 0"),
         ("card_progress", "my_tr", "VARCHAR(256) DEFAULT ''"),
         ("card_progress", "mark", "VARCHAR(16) DEFAULT ''"),
+        ("card_progress", "returned_at", "BIGINT DEFAULT 0"),
+        ("language_word_progress", "mark", "VARCHAR(16) DEFAULT ''"),
+        ("language_word_progress", "returned_at", "BIGINT DEFAULT 0"),
+        ("verb_marks", "returned_at", "BIGINT DEFAULT 0"),
         ("card_progress", "wh_state", "VARCHAR(16) DEFAULT ''"),
         ("card_progress", "wh_runs", "INTEGER DEFAULT 0"),
         ("card_progress", "wh_goal", "INTEGER DEFAULT 2"),
         ("card_progress", "wh_stars", "INTEGER DEFAULT 0"),
         ("orion_prefs", "active_agent", "VARCHAR(40) DEFAULT ''"),
+        ("orion_prefs", "auto_switch", "BOOLEAN DEFAULT TRUE"),
+        ("orion_agents", "fallback", "VARCHAR(40) DEFAULT ''"),
         ("orion_agents", "note", "VARCHAR(200) DEFAULT ''"),
         ("orion_agents", "voice", "VARCHAR(16) DEFAULT 'ship'"),
         ("card_progress", "wh_run", "TEXT DEFAULT ''"),
@@ -116,6 +137,17 @@ def _ensure_columns() -> None:
         ("orion_messages", "clip_id", "VARCHAR(40) DEFAULT ''"),
         ("practice_tasks", "items", "TEXT DEFAULT '[]'"),
         ("practice_reps", "item_key", "VARCHAR(48) DEFAULT ''"),
+        ("practice_reps", "checked", "INTEGER DEFAULT 0"),
+        ("practice_reps", "misses", "INTEGER DEFAULT 0"),
+        ("practice_reps", "streak", "INTEGER DEFAULT 0"),
+        ("practice_tasks", "lang", "VARCHAR(8) DEFAULT 'en'"),
+        ("practice_tasks", "group_id", "INTEGER DEFAULT 0"),
+        ("practice_tasks", "batch", "VARCHAR(32) DEFAULT ''"),
+        ("practice_tasks", "review", "VARCHAR(12) DEFAULT ''"),
+        ("practice_tasks", "review_note", "VARCHAR(400) DEFAULT ''"),
+        ("practice_task_events", "done_at", "TIMESTAMP"),
+        ("practice_task_events", "day", "VARCHAR(10) DEFAULT ''"),
+        ("teacher_group_members", "share_activity", "BOOLEAN DEFAULT FALSE"),
     ]
     url = _engine_url()
     with engine.begin() as conn:
@@ -183,6 +215,7 @@ def _ensure_practice_rep_index(conn, *, sqlite: bool) -> None:
         # Старый UNIQUE(task,pilot,word) жил прямо в CREATE TABLE как autoindex —
         # его нельзя снять DROP INDEX, поэтому пересобираем маленькую таблицу.
         if any(str(name).startswith("sqlite_autoindex_practice_reps_") for name in names):
+            new = ", ".join(c if c in cols else "0" for c in ("checked", "misses", "streak"))
             conn.execute(text("ALTER TABLE practice_reps RENAME TO practice_reps_old"))
             conn.execute(
                 text(
@@ -190,6 +223,7 @@ def _ensure_practice_rep_index(conn, *, sqlite: bool) -> None:
                     "id INTEGER PRIMARY KEY AUTOINCREMENT, "
                     "task_id INTEGER, pilot_id INTEGER, word_id INTEGER DEFAULT 0, "
                     "item_key VARCHAR(64) DEFAULT '', good INTEGER DEFAULT 0, "
+                    "checked INTEGER DEFAULT 0, misses INTEGER DEFAULT 0, streak INTEGER DEFAULT 0, "
                     "attempts INTEGER DEFAULT 0, last_score INTEGER DEFAULT 0, "
                     "updated_at DATETIME)"
                 )
@@ -197,10 +231,10 @@ def _ensure_practice_rep_index(conn, *, sqlite: bool) -> None:
             conn.execute(
                 text(
                     "INSERT INTO practice_reps "
-                    "(id, task_id, pilot_id, word_id, item_key, good, attempts, last_score, updated_at) "
+                    "(id, task_id, pilot_id, word_id, item_key, good, checked, misses, streak, attempts, last_score, updated_at) "
                     "SELECT id, task_id, pilot_id, word_id, "
                     "COALESCE(NULLIF(item_key, ''), 'w:' || word_id), "
-                    "good, attempts, last_score, updated_at FROM practice_reps_old"
+                    f"good, {new}, attempts, last_score, updated_at FROM practice_reps_old"
                 )
             )
             conn.execute(text("DROP TABLE practice_reps_old"))

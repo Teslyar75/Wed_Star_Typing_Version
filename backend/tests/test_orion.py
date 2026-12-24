@@ -230,3 +230,57 @@ def test_agent_health_states(monkeypatch) -> None:
     api_orion._HEALTH_CACHE.clear()
     h = c.get("/api/orion/health", params={"agent_id": "orion", "refresh": True}).json()
     assert h["available"] is False and h["state"] == "off" and h["reason"] == "agent_off"
+
+
+def _crew(c, *names) -> None:
+    for n in names:
+        r = c.post("/api/orion/agents", json={"agent_id": n, "name": n.upper(), "kind": "openai_compat",
+                                              "base_url": f"https://{n}.example.com/v1", "model": "m"})
+        assert r.status_code == 200
+
+
+def test_auto_switch(monkeypatch) -> None:
+    import json as _json
+    c, _ = _pilot()
+    _crew(c, "one", "two", "three")
+    down, asked = {"one"}, []
+
+    def fake(provider, base, model, key, history, text, images, vision, check_url):
+        n = base.split("//")[1].split(".")[0]
+        asked.append((n, key))
+        if n in down:
+            raise api_orion.ProviderError("provider_error")
+        return "я " + n
+
+    monkeypatch.setattr(api_orion, "call_provider", fake)
+    h = {"X-Orion-Key": "k1", "X-Orion-Spare-Keys": _json.dumps({"two": "k2", "three": "k3"})}
+
+    def ask(**kw):
+        return c.post("/api/orion/chat", json={"text": "привет", "agent_id": "one"}, headers=h, **kw).json()
+
+    r = ask()      # Орион (мост закрыт) не ответил, следующий — two
+    assert r["reply"] == "я two" and r["agent_id"] == "two" and r["agent"] == "TWO"
+    assert r["switched_from"] == "ONE" and r["reason"] == "provider_error" and r["mode_used"] == "byo"
+    assert ("one", "k1") in asked and ("two", "k2") in asked
+    # одна пара реплик, а не по паре на каждую попытку; ключи нигде не остались
+    items = c.get("/api/orion/messages").json()["items"]
+    assert len(items) == 2 and "k2" not in _json.dumps(items)
+    assert c.get("/api/orion/agents").json()["active"] == "one"    # выбор пилота не тронут
+
+    assert c.put("/api/orion/agents/one/spare", json={"spare": "three"}).json()["fallback"] == "three"
+    assert ask()["agent_id"] == "three"
+    assert c.put("/api/orion/agents/one/spare", json={"spare": "one"}).status_code == 400
+    assert c.put("/api/orion/agents/one/spare", json={"spare": "nope"}).status_code == 404
+
+    down.update({"two", "three"})
+    r = ask()
+    assert r["mode_used"] == "guide" and set(r["tried"]) >= {"TWO", "THREE"} and r["switched_from"] == ""
+
+    down.clear()
+    assert ask()["agent_id"] == "one"
+
+    down.add("one")
+    c.put("/api/orion/agents/one/spare", json={"spare": ""})
+    assert c.put("/api/orion/auto-switch", json={"on": False}).json() == {"auto_switch": False}
+    assert c.get("/api/orion/agents").json()["auto_switch"] is False
+    assert ask()["mode_used"] == "guide"

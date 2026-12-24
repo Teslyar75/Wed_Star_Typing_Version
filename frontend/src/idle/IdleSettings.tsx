@@ -1,7 +1,9 @@
-/** Блок настроек простоя (Настройки → Дополнительно). */
+/** Блок настроек простоя (Настройки → Слайды). */
 import { useEffect, useState } from "react";
 import { IDLE_MINUTES, useIdle, type IdleProvider } from "./idleStore";
 import { ti } from "./idleI18n";
+import MySlides from "./MySlides";
+import { PHOTO_MODES } from "./slidesApi";
 import { IDLE_OPEN_EVENT } from "./IdleSlideshow";
 
 type Prov = {
@@ -27,6 +29,14 @@ export default function IdleSettings({ Row }: { Row: (p: { title: string; desc: 
   ];
   return (
     <>
+      <Row title={ti("photos")} desc={ti("photos_desc")}>
+        {PHOTO_MODES.map((m) => (
+          <button key={m} type="button" className={`hud-btn ${s.photos === m ? "amber" : ""}`} aria-pressed={s.photos === m} data-photos={m} onClick={() => s.set("photos", m)}>
+            {ti(`photos_${m}`)}
+          </button>
+        ))}
+      </Row>
+      <MySlides />
       <Row title={ti("title")} desc={ti("desc")}>
         {IDLE_MINUTES.map((m) => (
           <button

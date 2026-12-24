@@ -14,6 +14,7 @@ from app.db import Base
 
 JWT_ALG = "HS256"
 JWT_TTL_H = 72
+SESSION_TTL_DAYS = 90
 
 
 class Pilot(Base):
@@ -33,16 +34,31 @@ class Pilot(Base):
     # поэтому переживает выход из приложения и одинаков на телефоне и в вебе.
     learning_language: Mapped[str] = mapped_column(String(16), default="")
     interface_language: Mapped[str] = mapped_column(String(16), default="uk")
+    # Показывать в общем рейтинге — только если пилот сам включил.
+    in_rating: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Растёт при смене пароля аккаунта: все выданные раньше токены перестают действовать.
+    auth_epoch: Mapped[int] = mapped_column(Integer, default=0)
+    # Кем вошёл в GitHub и соавтор ли он My_Stamina (app/github_rights.py).
+    github_login: Mapped[str] = mapped_column(String(64), default="")
+    github_ok: Mapped[bool] = mapped_column(Boolean, default=False)
+    github_checked: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     @property
     def is_developer(self) -> bool:
         """Право открывать все разделы сразу проверяет сервер, не клиент."""
-        return developer_callsign(self.callsign, self.id)
+        from app.github_rights import granted
+
+        return developer_callsign(self.callsign, self.id) or granted(self)
 
 
 def developer_callsign(callsign: str, pilot_id: int | None = None) -> bool:
-    """DEV_PILOTS: callsign или id через запятую. Пусто — режим разработчика выключен."""
+    """DEV_PILOTS: callsign или id через запятую. Пусто — режим разработчика выключен.
+
+    В интернете позывной может занять кто угодно, поэтому там действуют только номера.
+    """
+    if settings.is_public():
+        callsign = ""
     names = {x.strip().lower() for x in settings.dev_pilots.split(",") if x.strip()}
     return bool(names) and (
         (callsign or "").strip().lower() in names
@@ -52,7 +68,8 @@ def developer_callsign(callsign: str, pilot_id: int | None = None) -> bool:
 
 def is_developer(pilot: "Pilot | None") -> bool:
     """Единая проверка прав на сервере: из JWT-пилота, не из клиента."""
-    return bool(pilot and developer_callsign(pilot.callsign, pilot.id))
+    return bool(pilot and pilot.is_developer)
+
 
 def is_teacher(pilot: "Pilot | None") -> bool:
     """Teacher access: explicit flag or developer."""
@@ -98,18 +115,20 @@ def verify_pin(pin: str, hashed: str) -> bool:
         return False
 
 
-def make_token(pilot_id: int) -> str:
-    payload = {
-        "sub": str(pilot_id),
-        "exp": datetime.now(timezone.utc) + timedelta(hours=JWT_TTL_H),
-    }
+def make_token(pilot: "Pilot", sid: str = "") -> str:
+    """Токен пилота. С `sid` он живёт, пока жива сессия аккаунта, без него — 72 часа."""
+    ttl = timedelta(days=SESSION_TTL_DAYS) if sid else timedelta(hours=JWT_TTL_H)
+    payload = {"sub": str(pilot.id), "ep": int(pilot.auth_epoch or 0), "exp": datetime.now(timezone.utc) + ttl}
+    if sid:
+        payload["sid"] = sid
     return jwt.encode(payload, settings.secret_key, algorithm=JWT_ALG)
 
 
-def decode_token(token: str) -> int | None:
+def read_token(token: str | None) -> dict | None:
+    """{"pid", "ep", "sid"} или None. Отозван ли токен, решает `auth_deps.resolve`."""
     try:
-        data = jwt.decode(token, settings.secret_key, algorithms=[JWT_ALG])
-        return int(data["sub"])
+        data = jwt.decode(token or "", settings.secret_key, algorithms=[JWT_ALG])
+        return {"pid": int(data["sub"]), "ep": int(data.get("ep") or 0), "sid": str(data.get("sid") or "")}
     except (jwt.PyJWTError, KeyError, TypeError, ValueError):
         return None
 

@@ -1,4 +1,5 @@
 /** Строки Ориона (ru / en / uk / de). */
+import { SWITCH_DICTS } from "./switchI18n";
 import { getLang } from "../i18n";
 
 type D = Record<string, string>;
@@ -861,7 +862,7 @@ const EXTRA: Record<string, D> = {
 };
 
 export function ot(key: string, ...args: (string | number)[]): string {
-  const pack = { ...(ORION_DICTS[getLang()] || EN), ...(EXTRA[getLang()] || EXTRA.en) };
+  const pack = { ...(ORION_DICTS[getLang()] || EN), ...(EXTRA[getLang()] || EXTRA.en), ...(SWITCH_DICTS[getLang()] || SWITCH_DICTS.en) };
   let s = pack[key] ?? EN[key] ?? EXTRA.en[key] ?? key;
   args.forEach((a, i) => (s = s.replace(`{${i}}`, String(a))));
   return s;

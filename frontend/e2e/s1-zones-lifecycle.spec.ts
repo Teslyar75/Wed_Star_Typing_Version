@@ -40,6 +40,8 @@ test("S1 English: скрытая подстраница не остаётся в
   await expect(page.locator(".en-overview-grid")).toBeVisible();
   await expect(page.locator(".en-starmaps")).toHaveCount(0);
 
+  // вкладки собраны в группы: «Наборы» — в «Словах», «Обзор» — в «Сегодня»
+  await page.locator('[data-lang-group="words"]').click();
   await page.locator('[data-en-nav="sets"]').click();
   await expect(panel).toHaveAttribute("data-en-page", "sets");
   await expect(page.locator(".en-starmaps")).toBeVisible();
@@ -49,6 +51,7 @@ test("S1 English: скрытая подстраница не остаётся в
   await expect(page.locator('[data-en-nav="scanner"]')).toHaveCount(0);
   await expect(page.locator('[data-testid="sets-scanner-split"]')).toBeVisible();
 
+  await page.locator('[data-lang-group="today"]').click();
   await page.locator('[data-en-nav="overview"]').click();
   await expect(page.locator(".en-overview-grid")).toBeVisible();
   await expect(page.locator('[data-testid="sets-scanner-split"]')).toHaveCount(0);

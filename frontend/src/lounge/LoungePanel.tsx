@@ -1,5 +1,5 @@
 /** Комната отдыха — лобби как stamina/lounge/screen.LoungeScreen (игры + Vim + терминалы). */
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { t } from "../i18n";
 import { registerGoHandler, setDeepRoute } from "../shell/routeStore";
 import SnakeGame from "./SnakeGame";
@@ -7,9 +7,10 @@ import TetrisGame from "./TetrisGame";
 import BreakoutGame from "./BreakoutGame";
 import VimGame from "./vim/VimGame";
 import TerminalTrainer from "./TerminalTrainer";
-import { TerraformerStrategy } from "../terraformer/TerraformerStrategy";
-import { loadSelectedRobotId } from "../terraformer/robots";
 import { tt, type TerminalKind } from "./terminalI18n";
+
+// Тренажёр грузится отдельным файлом — только когда его открыли.
+const TerraformerStrategy = lazy(() => import("../terraformer/TerraformerStrategy").then((m) => ({ default: m.TerraformerStrategy })));
 
 type GameId = "tetris" | "snake" | "breakout" | "terraformer" | "vim" | TerminalKind;
 
@@ -292,12 +293,13 @@ export default function LoungePanel() {
           <BreakoutGame record={records.breakout} onLobby={backToLobby} onScore={onScore} />
         )}
         {active === "terraformer" && (
-          <TerraformerStrategy
-            robotId={loadSelectedRobotId()}
-            onBackToBay={backToLobby}
-            backLabel={t("lounge_back_lobby")}
-            embedded
-          />
+          <Suspense fallback={<div className="muted">…</div>}>
+            <TerraformerStrategy
+              onBackToBay={backToLobby}
+              backLabel={t("lounge_back_lobby")}
+              embedded
+            />
+          </Suspense>
         )}
         {active === "vim" && (
           <VimGame onLobby={backToLobby} onScore={onScore} />

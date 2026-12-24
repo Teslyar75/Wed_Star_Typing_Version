@@ -18,9 +18,10 @@ import time
 from datetime import date, timedelta
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import BigInteger, Boolean, DateTime, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
+from app import study_log, word_sort
 from app.db import Base
 
 #: Настройки по умолчанию — зеркало stamina/languages/core/progress.py.
@@ -76,6 +77,9 @@ class LanguageWordProgress(Base):
     language: Mapped[str] = mapped_column(String(8), nullable=False)
     slug: Mapped[str] = mapped_column(String(256), nullable=False)
     known: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Быстрая сортировка «Знаю / Не знаю» и время возврата в основной список (app/word_sort.py).
+    mark: Mapped[str] = mapped_column(String(16), default="")
+    returned_at: Mapped[int] = mapped_column(BigInteger, default=0)
     updated_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
@@ -117,16 +121,29 @@ def known_slugs(db: Session, pilot_id: int | None, language: str) -> set[str]:
     return {row[0] for row in rows}
 
 
+def sort_rows(db: Session, pilot_id: int | None, language: str) -> dict[str, LanguageWordProgress]:
+    if not pilot_id:
+        return {}
+    return {r.slug: r for r in db.query(LanguageWordProgress).filter_by(
+        pilot_id=int(pilot_id), language=language).all()}
+
+
 def set_known(db: Session, pilot_id: int, language: str, slug: str, known: bool) -> bool:
+    return set_mark(db, pilot_id, language, slug, "known" if known else "")
+
+
+def set_mark(db: Session, pilot_id: int, language: str, slug: str, mark: str) -> bool:
     row = (
         db.query(LanguageWordProgress)
         .filter_by(pilot_id=int(pilot_id), language=language, slug=slug)
         .first()
     )
     if row is None:
-        row = LanguageWordProgress(pilot_id=int(pilot_id), language=language, slug=slug)
+        row = LanguageWordProgress(pilot_id=int(pilot_id), language=language, slug=slug, known=False, mark="",
+                                   returned_at=0)
         db.add(row)
-    row.known = bool(known)
+    if word_sort.mark_of(row) != mark:
+        word_sort.place(row, mark)
     db.commit()
     return bool(row.known)
 
@@ -427,6 +444,8 @@ class Progress:
                 "quality": quality,
             }
         )
+        study_log.add(self.db, self.pilot_id, section=mode or "practice", lang=self.lang_code, ref=slug,
+                      ok=bool(correct))
         if correct:
             self.add_xp(1, f"attempt:{mode}")
         self.save()

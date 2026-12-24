@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { loadAgentKey, maskKey, orionApi, saveAgentKey, type CrewAgent, type OrionConfig } from "./orionApi";
+import { loadAgentKey, maskKey, orionApi, saveAgentKey, sparesOf, type CrewAgent, type OrionConfig } from "./orionApi";
 import OrionLinkIndicator from "./OrionLinkIndicator";
 import { listLinkTone, reasonLabelKey, reasonTipKey, type LinkView } from "./orionLink";
 import { ot } from "./orionI18n";
@@ -59,11 +59,18 @@ function saveBind(pilot: string, id: string, b: Bind) {
   localStorage.setItem(CODE_KEY(pilot, id), b.code);
 }
 
+/** Токены убранного агента в браузере не остаются. */
+function forgetBind(pilot: string, id: string) {
+  localStorage.removeItem(BIND_KEY(pilot, id));
+  localStorage.removeItem(CODE_KEY(pilot, id));
+}
+
 type Props = { cfg: OrionConfig; replicaCount?: number; onChange?: () => void; connectOpen?: boolean };
 
 export default function AgentsPage({ cfg, replicaCount = 0, onChange }: Props) {
   const [items, setItems] = useState<CrewAgent[]>([]);
   const [active, setActive] = useState("");
+  const [autoSwitch, setAutoSwitch] = useState(true);
   const [sel, setSel] = useState<string>("");
   const [draft, setDraft] = useState<Partial<CrewAgent>>({});
   const [isNew, setIsNew] = useState(false);
@@ -77,6 +84,7 @@ export default function AgentsPage({ cfg, replicaCount = 0, onChange }: Props) {
       const r = await orionApi.agents();
       setItems(r.items);
       setActive(r.active);
+      setAutoSwitch(r.auto_switch !== false);
       setSel((s) => s || r.active || r.items[0]?.agent_id || "");
     } catch (e) {
       setNote(ot("error", (e as Error).message));
@@ -97,7 +105,7 @@ export default function AgentsPage({ cfg, replicaCount = 0, onChange }: Props) {
   }, [rec, isNew, cfg.pilot]);
 
   const blank = (): Partial<CrewAgent> => ({
-    name: "Орион",
+    name: "",
     kind: "openai_compat",
     access: "crew",
     enabled: true,
@@ -118,6 +126,7 @@ export default function AgentsPage({ cfg, replicaCount = 0, onChange }: Props) {
 
   const save = async () => {
     setNote("");
+    if (!(draft.name || "").trim()) { setNote(ot("need_name")); return; }
     try {
       if (isNew) {
         const a = await orionApi.createAgent(draft);
@@ -145,9 +154,28 @@ export default function AgentsPage({ cfg, replicaCount = 0, onChange }: Props) {
     onChange?.();
   };
 
+  const makeSpare = async () => {
+    if (!rec) return;
+    const main = items.find((x) => x.agent_id === active);
+    if (!main || rec.agent_id === active) { setNote(ot("spare_is_main")); return; }
+    const off = main.fallback === rec.agent_id;
+    await orionApi.setSpare(active, off ? "" : rec.agent_id);
+    await reload();
+    setNote(off ? ot("spare_off", rec.name) : ot("spare_set", rec.name, main.name));
+  };
+
+  const toggleAuto = async () => {
+    const r = await orionApi.setAutoSwitch(!autoSwitch);
+    setAutoSwitch(r.auto_switch);
+    setNote(ot(r.auto_switch ? "auto_on_note" : "auto_off_note"));
+  };
+
   const dismiss = async (id: string) => {
+    // как на десктопе: убрать с борта — только после подтверждения
+    if (!window.confirm(ot("remove_confirm", items.find((x) => x.agent_id === id)?.name || id))) return;
     await orionApi.deleteAgent(id);
     saveAgentKey(cfg.pilot, id, "");
+    forgetBind(cfg.pilot, id);
     await reload();
     onChange?.();
   };
@@ -155,6 +183,21 @@ export default function AgentsPage({ cfg, replicaCount = 0, onChange }: Props) {
   const evo = evoOf(replicaCount);
   const hasKey = rec ? loadAgentKey(cfg.pilot, rec.agent_id) || bind.oc : bind.oc;
   const link = useOrionLink({ cfg, agent: isNew ? null : rec });
+
+  const spareId = sparesOf(items, active, autoSwitch, (id) => !!loadAgentKey(cfg.pilot, id))[0]?.agent_id || "";
+
+  /** Настоящая проверка: ключ из поля, запрос к провайдеру, итог словами. */
+  const checkBind = async () => {
+    if (!rec || isNew) { setNote(ot(hasKey ? "bind_ok" : "bind_no")); return; }
+    setNote(ot("link_checking"));
+    const key = bind.oc || loadAgentKey(cfg.pilot, rec.agent_id);
+    try {
+      const h = await orionApi.health(rec.agent_id, key, true);
+      setNote(h.available ? ot("link_ok") : `${ot(reasonLabelKey(h.reason))}. ${ot(reasonTipKey(h.reason))}`);
+    } catch (e) {
+      setNote(ot("error", (e as Error).message));
+    }
+  };
 
   const listView = (a: CrewAgent): LinkView => {
     if (a.agent_id === rec?.agent_id && !isNew) return link.view;
@@ -190,6 +233,7 @@ export default function AgentsPage({ cfg, replicaCount = 0, onChange }: Props) {
                 />
                 <b>{a.name}</b>
                 {a.agent_id === active ? <span className="orion-tag">{ot("crew_active")}</span> : null}
+                {a.agent_id === spareId ? <span className="orion-tag" data-testid="orion-spare-tag">{ot("spare_tag")}</span> : null}
                 {a.agent_id !== "orion" ? (
                   <span className="orion-pass-x" onClick={(e) => { e.stopPropagation(); void dismiss(a.agent_id); }}>✕</span>
                 ) : null}
@@ -199,6 +243,9 @@ export default function AgentsPage({ cfg, replicaCount = 0, onChange }: Props) {
             </button>
           ))}
           <div className="muted" style={{ fontSize: "0.78rem" }}>{ot("executor")}</div>
+          <button type="button" className={"hud-btn" + (autoSwitch ? " amber" : "")} aria-pressed={autoSwitch} data-testid="orion-auto-switch" onClick={() => void toggleAuto()}>
+            {ot(autoSwitch ? "auto_on" : "auto_off")}
+          </button>
           <button type="button" className="hud-btn amber" onClick={() => { setIsNew(true); setDraft(blank()); setBind({ oc: "", gh: "", code: boardingCode() }); }}>
             {ot("new_agent")}
           </button>
@@ -252,6 +299,7 @@ export default function AgentsPage({ cfg, replicaCount = 0, onChange }: Props) {
               <div className="orion-card-actions">
                 <button type="button" className="hud-btn amber" onClick={() => void save()}>{ot("save")}</button>
                 <button type="button" className="hud-btn" disabled={isNew || !rec} onClick={() => void activate()}>{ot("make_active")}</button>
+                <button type="button" className="hud-btn" data-testid="orion-make-spare" disabled={isNew || !rec} onClick={() => void makeSpare()}>{ot("make_spare")}</button>
                 <button type="button" className="hud-btn danger" disabled={isNew || rec?.agent_id === "orion"} onClick={() => rec && void dismiss(rec.agent_id)}>{ot("remove")}</button>
               </div>
             </section>
@@ -293,7 +341,7 @@ export default function AgentsPage({ cfg, replicaCount = 0, onChange }: Props) {
                 </label>
               </div>
               <div className="orion-card-actions">
-                <button type="button" className="hud-btn" onClick={() => setNote(hasKey ? ot("bind_ok") : ot("bind_no"))}>{ot("check_bind")}</button>
+                <button type="button" className="hud-btn" data-testid="orion-check-bind" onClick={() => void checkBind()}>{ot("check_bind")}</button>
                 <button type="button" className="hud-btn amber" onClick={() => void save()}>{ot("save_bind")}</button>
                 <button type="button" className="hud-btn danger" onClick={() => {
                   setBind({ oc: "", gh: "", code: bind.code });

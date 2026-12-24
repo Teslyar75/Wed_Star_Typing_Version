@@ -1,9 +1,12 @@
 /** Наборы и сканер в одном окне: слева слова набора, справа весь сканер. */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
+import { PROGRESS_EVENT } from "../mobileModule/moduleBridge";
 import { CHUNK, nearBottom } from "./lazyChunk";
 import ScannerPage from "./ScannerPage";
+import { ensureId, toList } from "./toList";
 import type { EnWord } from "./types";
+import { EMPTY_COUNTS, movedCounts, SortActions, SortTabs, type SortCounts, type SortMark, type SortView } from "./SortViews";
 
 type SetInfo = { id: string; code: string; name: string; unlocked?: boolean; hint?: string };
 
@@ -38,9 +41,6 @@ function levelOf(setId: string): string {
   if (parts.length === 2 && /^\d+$/.test(parts[1])) return `${parts[0].toUpperCase()}.${parts[1]}`;
   return tail.toUpperCase();
 }
-
-/** Сервер отдаёт страницу CEFR не больше 24 слов — добираем в буфер и выдаём порциями по CHUNK. */
-const CEFR_PAGE = 24;
 
 const POS_SHORT: Record<string, string> = {
   noun: "NOUN",
@@ -85,8 +85,8 @@ export default function SetsScannerSplit({
   const [total, setTotal] = useState(0);
   const [word, setWord] = useState(initialWord);
   const [flipped, setFlipped] = useState<Record<string, boolean>>({});
-  const cefrCursor = useRef({ block: 0, page: 0, done: false });
-  const cefrBuf = useRef<EnWord[]>([]);
+  const [view, setView] = useState<SortView>("main");
+  const [counts, setCounts] = useState<SortCounts>(EMPTY_COUNTS);
   const [focus, setFocus] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -136,87 +136,17 @@ export default function SetsScannerSplit({
       setBusy(true);
       setErr("");
       try {
-        if (source === "cefr") {
-          if (replace) {
-            cefrCursor.current = { block: 0, page: 0, done: false };
-            cefrBuf.current = [];
-          }
-          const needle = query.trim().toLowerCase();
-          let totalN = 0;
-          let guard = 0;
-          while (cefrBuf.current.length < CHUNK && !cefrCursor.current.done && guard < 8) {
-            guard += 1;
-            const { block, page } = cefrCursor.current;
-            const r = await fetch(
-              `/api/english/cefr/${encodeURIComponent(setId)}?block=${block}&page=${page}&page_size=${CEFR_PAGE}`,
-              { credentials: "include" },
-            );
-            if (my !== genRef.current) return;
-            if (!r.ok) throw new Error(await r.text());
-            const j = (await r.json()) as {
-              unlocked?: boolean;
-              hint?: string;
-              words?: (EnWord & { known?: boolean; ru?: string })[];
-              total?: number;
-              block?: number;
-              blocks?: number;
-              page?: number;
-              pages?: number;
-            };
-            if (j.unlocked === false) {
-              setErr(j.hint || "");
-              cefrCursor.current.done = true;
-              if (replace) {
-                setItems([]);
-                setTotal(0);
-                setWord("");
-              }
-              return;
-            }
-            totalN = j.total || totalN;
-            const chunk = (j.words || [])
-              .filter((w) => !w.known)
-              .filter((w) => {
-                if (!needle) return true;
-                const bag = `${w.word} ${w.translation || ""} ${w.ru || ""}`.toLowerCase();
-                return bag.includes(needle);
-              })
-              .map((w) => ({ ...w, translation: w.translation || w.ru || "" }));
-            cefrBuf.current.push(...chunk);
-            const pages = Math.max(1, j.pages || 1);
-            const blocks = Math.max(1, j.blocks || 1);
-            let nb = j.block || 0;
-            let np = (j.page || 0) + 1;
-            if (np >= pages) {
-              nb += 1;
-              np = 0;
-            }
-            if (nb >= blocks) cefrCursor.current = { block: nb, page: 0, done: true };
-            else cefrCursor.current = { block: nb, page: np, done: false };
-          }
-          if (my !== genRef.current) return;
-          const acc = cefrBuf.current.splice(0, CHUNK);
-          setTotal(totalN);
-          setItems((prev) => (replace ? acc : prev.concat(acc)));
-          if (replace) {
-            setWord((cur) => {
-              if (pickedRef.current && cur) return cur;
-              if (cur && acc.some((w) => w.word === cur)) return cur;
-              return acc[0]?.word || initialWord || cur || "";
-            });
-          }
-          return;
-        }
         const params = new URLSearchParams({
           limit: String(CHUNK),
           offset: String(offset),
           sort: "freq",
-          status: "unknown",
           length: "all",
           seed: "1",
+          mark: view,
         });
         if (query.trim()) params.set("q", query.trim());
-        const r = await fetch(`/api/english/set/${encodeURIComponent(setId)}?${params}`, {
+        const path = source === "cefr" ? "cefr" : "set";
+        const r = await fetch(`/api/english/${path}/${encodeURIComponent(setId)}?${params}`, {
           credentials: "include",
         });
         if (r.status === 403) {
@@ -230,9 +160,28 @@ export default function SetsScannerSplit({
         }
         if (my !== genRef.current) return;
         if (!r.ok) throw new Error(await r.text());
-        const j = (await r.json()) as { items: EnWord[]; total: number };
+        const j = (await r.json()) as {
+          items?: EnWord[];
+          words?: (EnWord & { ru?: string })[];
+          total?: number;
+          marks?: SortCounts;
+          unlocked?: boolean;
+          hint?: string;
+        };
         if (my !== genRef.current) return;
-        const next = j.items || [];
+        if (j.unlocked === false) {
+          setErr(j.hint || "");
+          if (replace) {
+            setItems([]);
+            setTotal(0);
+            setCounts(EMPTY_COUNTS);
+            setWord("");
+          }
+          return;
+        }
+        const next: EnWord[] =
+          j.items || (j.words || []).map((w) => ({ ...w, translation: w.translation || w.ru || "" }));
+        if (j.marks) setCounts(j.marks);
         offsetRef.current = offset + next.length;
         setTotal(j.total || 0);
         setItems((prev) => (replace ? next : prev.concat(next)));
@@ -250,7 +199,7 @@ export default function SetsScannerSplit({
         setBusy(false);
       }
     },
-    [setId, query, initialWord, source],
+    [setId, query, initialWord, source, view],
   );
 
   useEffect(() => {
@@ -261,11 +210,7 @@ export default function SetsScannerSplit({
   const onListScroll = () => {
     const el = listRef.current;
     if (!el || busy) return;
-    if (source === "cefr") {
-      if (cefrCursor.current.done && cefrBuf.current.length === 0) return;
-    } else if (items.length >= total) {
-      return;
-    }
+    if (items.length >= total) return;
     if (nearBottom(el)) {
       void load(offsetRef.current, false);
     }
@@ -280,62 +225,42 @@ export default function SetsScannerSplit({
 
   const wordKey = (w: EnWord) => w.slug || `${w.id}:${w.word}:${w.rank || 0}`;
 
-  const ensureId = async (w: EnWord): Promise<number> => {
-    if (w.id) return w.id;
-    const r = await fetch("/api/english/ensure-word", {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        word: w.word,
-        slug: w.slug || w.word.toLowerCase(),
-        pos: w.pos || "",
-        translation: w.translation || "",
-        definition: w.definition || "",
-        ipa: w.ipa || "",
-        difficulty: w.difficulty || "",
-      }),
-    });
-    if (!r.ok) return 0;
-    const j = (await r.json()) as { id?: number };
-    return j.id || 0;
-  };
-
   const pickWord = (next: string) => {
     pickedRef.current = true;
     setWord(next);
   };
 
-  const markKnown = async (w: EnWord) => {
+  /** Переложить слово в другой раздел: из показанного списка оно уходит, сканер открывает соседнее. */
+  const markWord = async (w: EnWord, mark: SortMark) => {
     const id = await ensureId(w);
     if (!id) return;
-    const r = await fetch("/api/english/known", {
+    const r = await fetch("/api/english/mark", {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ word_id: id, known: true }),
+      body: JSON.stringify({ word_id: id, mark }),
     });
     if (!r.ok) return;
     const key = wordKey(w);
+    const at = items.findIndex((x) => wordKey(x) === key);
     const rest = items.filter((x) => wordKey(x) !== key);
-    setItems(rest);
+    setItems((prev) => prev.filter((x) => wordKey(x) !== key));
+    offsetRef.current = Math.max(0, offsetRef.current - 1);
     setTotal((n) => Math.max(0, n - 1));
-    if (word === w.word) pickWord(rest[0]?.word || "");
+    setCounts((c) => movedCounts(c, view, mark));
+    if (word === w.word) pickWord(rest[Math.min(Math.max(0, at), rest.length - 1)]?.word || "");
+    if (rest.length < CHUNK / 2 && rest.length < total - 1) void load(offsetRef.current, false);
   };
 
-  const toList = async (w: EnWord) => {
-    const id = await ensureId(w);
-    if (!id) return;
-    const lists = await (await fetch("/api/english/lists", { credentials: "include" })).json();
-    const fav = Array.isArray(lists) ? lists.find((x: { kind: string }) => x.kind === "favorite") || lists[0] : null;
-    if (!fav) return;
-    await fetch(`/api/english/lists/${fav.id}/words`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ word_id: id }),
-    });
-  };
+  // Отметили в сканере или в «Мобильном модуле»: перечитать раздел, слово в сканере оставить.
+  const resync = useCallback(() => {
+    pickedRef.current = true;
+    void load(0, true);
+  }, [load]);
+  useEffect(() => {
+    window.addEventListener(PROGRESS_EVENT, resync);
+    return () => window.removeEventListener(PROGRESS_EVENT, resync);
+  }, [resync]);
 
   const scanSet = source === "cefr" ? cefrKey(setId) : setId;
 
@@ -355,6 +280,7 @@ export default function SetsScannerSplit({
             </button>
           ))}
         </div>
+        <SortTabs view={view} counts={counts} onView={setView} />
         <form
           className="en-sets-split-search"
           onSubmit={(e) => {
@@ -406,11 +332,9 @@ export default function SetsScannerSplit({
                   )}
                 </button>
                 <div className="en-sm-tile-foot">
-                  <button type="button" className="en-sm-act" onClick={() => void markKnown(w)}>
-                    ✓ знаю
-                  </button>
+                  <SortActions view={view} className="en-sm-act" onMark={(m) => void markWord(w, m)} />
                   <button type="button" className="en-sm-act list" onClick={() => void toList(w)}>
-                    ⊞ в отсек
+                    {t("⊞ В ОТСЕК")}
                   </button>
                 </div>
               </article>
@@ -431,6 +355,7 @@ export default function SetsScannerSplit({
             ttsRate={ttsRate}
             onBack={onBack}
             onNeighborWord={pickWord}
+            onSorted={resync}
             onStartMission={onStartMission}
           />
         ) : (

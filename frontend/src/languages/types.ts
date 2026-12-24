@@ -4,6 +4,8 @@ export type LangCode = "de" | "en" | "fr" | "es" | "it";
 
 export type LangPage =
   | "overview"
+  | "path"
+  | "drills"
   | "sets"
   | "practice"
   | "reading"
@@ -106,6 +108,8 @@ export interface LanguageSetSummary {
 }
 
 export interface LanguageSetWordsResponse {
+  /** Счётчики разделов «Основной список / Знаю / Не знаю» (запрос с mark). */
+  marks?: { main: number; known: number; unknown: number };
   set_id: string;
   total: number;
   offset: number;
@@ -128,6 +132,8 @@ export interface LanguageCefrLevel {
 }
 
 export interface LanguageCefrWordsResponse {
+  /** Счётчики разделов «Основной список / Знаю / Не знаю» (запрос с mark). */
+  marks?: { main: number; known: number; unknown: number };
   level: string;
   title: string;
   total: number;

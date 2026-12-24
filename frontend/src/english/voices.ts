@@ -1,7 +1,8 @@
 /** Выбор голоса: HD (нейроголоса через /api/tts) + запасной Web Speech API. */
 
 export type TtsEngine = "hd" | "browser";
-export type TtsLang = "en" | "ru" | "uk" | "de";
+export type TtsLang = "en" | "ru" | "uk" | "de" | "es" | "fr" | "it";
+export const TTS_LANGS: TtsLang[] = ["en", "ru", "uk", "de", "es", "fr", "it"];
 
 export type HdVoice = { id: string; lang: string; accent: string; gender: "F" | "M"; name: string };
 
@@ -19,6 +20,18 @@ export const HD_DEFAULTS: Record<TtsLang, string> = {
   ru: "ru-RU-SvetlanaNeural",
   uk: "uk-UA-PolinaNeural",
   de: "de-DE-KatjaNeural",
+  es: "es-ES-ElviraNeural",
+  fr: "fr-FR-DeniseNeural",
+  it: "it-IT-ElsaNeural",
+};
+
+/** Разные дикторы одного языка: похожие звуки учат различать не по одному голосу (десктоп — tts_edge.CAST). */
+export const CAST: Record<string, string[]> = {
+  en: ["en-US-AriaNeural", "en-US-GuyNeural", "en-US-JennyNeural", "en-US-AndrewNeural", "en-GB-SoniaNeural", "en-GB-RyanNeural"],
+  de: ["de-DE-KatjaNeural", "de-DE-ConradNeural", "de-DE-AmalaNeural"],
+  es: ["es-ES-ElviraNeural", "es-ES-AlvaroNeural"],
+  fr: ["fr-FR-DeniseNeural", "fr-FR-HenriNeural"],
+  it: ["it-IT-ElsaNeural", "it-IT-IsabellaNeural", "it-IT-DiegoNeural"],
 };
 
 const KEY = "st_tts_voice";
@@ -45,7 +58,7 @@ export function onPrefsChange(f: () => void): () => void {
 
 export function langOf(code: string): TtsLang {
   const p = (code || "en").slice(0, 2).toLowerCase();
-  return (["en", "ru", "uk", "de"].includes(p) ? p : "en") as TtsLang;
+  return ((TTS_LANGS as string[]).includes(p) ? p : "en") as TtsLang;
 }
 
 /** Определить язык фразы: кириллица → ru (с ґєії → uk), умлауты → de, иначе en. */
@@ -149,4 +162,7 @@ export const SAMPLE: Record<TtsLang, string> = {
   ru: "Канал навигации на связи. Съешь же ещё этих мягких французских булок.",
   uk: "Канал навігації на зв'язку. Чуєш їх, доцю, га? Кумедна ж ти, прощайся без ґольфів!",
   de: "Navigationskanal online. Zwölf Boxkämpfer jagen Viktor quer über den großen Sylter Deich.",
+  es: "Canal de navegación en línea. El perro corre por la playa, pero el niño duerme.",
+  fr: "Canal de navigation en ligne. Un bon vin blanc dans le vent du printemps.",
+  it: "Canale di navigazione attivo. La nonna prende la palla rossa e chiama il cane.",
 };

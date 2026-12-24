@@ -1,254 +1,99 @@
-/** Ангар Терраформера: 12 роботов (8 CEFR + 4 частотных), шкала освоения, голограмма. */
-import { useEffect, useState } from "react";
-import {
-  ROBOTS,
-  hasDeepPlatformUnlocked,
-  isRobotUnlocked,
-  robotById,
-  type RobotLine,
-  type RobotSpec,
-} from "./robots";
+/** Отсек «Терраформер»: ангар с одним роботом крупно. На экране всегда одна картинка
+ *  (10–19 КБ); кадры поворота приезжают, только когда робота начали крутить. */
+import { useEffect, useRef, useState, type PointerEvent as RPointer } from "react";
+import { ROBOTS, robotLock, robotsOf, type RobotLine } from "./robots";
+import { chooseRobot, loadTerra, localChoice, type TerraState } from "./store";
+import { tt, useTerraTexts } from "./terraI18n";
 
-type CefrLevelItem = {
-  code?: string;
-  level?: string;
-  pct?: number;
-  known?: number;
-  total?: number;
-};
+const FRAMES = 16;
+const BASE = `${import.meta.env.BASE_URL}terraformer/`;
 
-function RobotHologram({ robot, yaw }: { robot: RobotSpec; yaw: number }) {
-  const skew = Math.sin((yaw * Math.PI) / 180) * 14;
-  const scaleX = 0.86 + Math.cos((yaw * Math.PI) / 180) * 0.14;
-  return (
-    <svg
-      viewBox="0 0 240 175"
-      width="240"
-      height="175"
-      role="img"
-      aria-label={`Модель робота ${robot.name}`}
-    >
-      {/* Платформа-пьедестал */}
-      <ellipse cx="120" cy="148" rx="76" ry="16" fill="none" stroke={robot.accent} strokeOpacity="0.45" strokeWidth="1.5" />
-      <ellipse cx="120" cy="148" rx="54" ry="10" fill={robot.accent} fillOpacity="0.12" />
-
-      <g transform={`translate(${120 + skew}, 92) scale(${scaleX}, 1)`}>
-        {/* Ходовая часть по классу шасси */}
-        {robot.chassis === "rover" && (
-          <g>
-            <circle cx="-30" cy="40" r="11" fill="#2f353d" stroke={robot.accent} strokeWidth="2" />
-            <circle cx="0" cy="43" r="11" fill="#2f353d" stroke={robot.accent} strokeWidth="2" />
-            <circle cx="30" cy="40" r="11" fill="#2f353d" stroke={robot.accent} strokeWidth="2" />
-          </g>
-        )}
-        {(robot.chassis === "tracked" || robot.chassis === "heavy" || robot.chassis === "mega") && (
-          <g>
-            <rect x="-46" y="30" width="92" height="18" rx="9" fill="#2f353d" stroke={robot.accent} strokeWidth="2" />
-            <circle cx="-32" cy="39" r="5" fill={robot.core} />
-            <circle cx="0" cy="39" r="5" fill={robot.core} />
-            <circle cx="32" cy="39" r="5" fill={robot.core} />
-          </g>
-        )}
-        {(robot.chassis === "walker" || robot.chassis === "quad" || robot.chassis === "spider") && (
-          <g stroke={robot.accent} strokeWidth="4" strokeLinecap="round">
-            <line x1="-22" y1="18" x2="-42" y2="46" />
-            <line x1="22" y1="18" x2="42" y2="46" />
-            {(robot.chassis === "quad" || robot.chassis === "spider") && (
-              <>
-                <line x1="-10" y1="20" x2="-22" y2="50" />
-                <line x1="10" y1="20" x2="22" y2="50" />
-              </>
-            )}
-          </g>
-        )}
-        {(robot.chassis === "drone" || robot.chassis === "crane" || robot.chassis === "station") && (
-          <g>
-            <ellipse cx="0" cy="38" rx="36" ry="6" fill={robot.core} fillOpacity="0.35" />
-            <line x1="-42" y1="-10" x2="-62" y2="-22" stroke={robot.accent} strokeWidth="3" />
-            <line x1="42" y1="-10" x2="62" y2="-22" stroke={robot.accent} strokeWidth="3" />
-          </g>
-        )}
-
-        {/* Основной корпус */}
-        <polygon
-          points="-36,-16 0,-34 36,-16 32,24 -32,24"
-          fill={robot.body}
-          stroke={robot.accent}
-          strokeWidth="2"
-        />
-        {/* Ядро / оптика */}
-        <rect x="-18" y="-12" width="36" height="14" rx="5" fill="#14202b" stroke={robot.core} strokeWidth="1.5" />
-        <circle cx="-6" cy="-5" r="3.5" fill={robot.core} />
-        <circle cx="6" cy="-5" r="3.5" fill={robot.core} />
-
-        {/* Антенна / биокупол для старших уровней */}
-        {robot.level >= 4 && (
-          <path d="M -22 -24 Q 0 -54 22 -24" fill={robot.core} fillOpacity="0.25" stroke={robot.core} strokeWidth="1.5" />
-        )}
-        <line x1="0" y1="-34" x2="0" y2="-52" stroke={robot.accent} strokeWidth="2" />
-        <circle cx="0" cy="-55" r="4" fill={robot.core} />
-      </g>
-    </svg>
-  );
-}
-
-export function TerraformerBay({
-  selectedId,
-  onSelectRobot,
-  onLaunchStrategy,
-}: {
-  selectedId: string;
-  onSelectRobot: (id: string) => void;
-  onLaunchStrategy: () => void;
-}) {
-  const [line, setLine] = useState<RobotLine>(() => robotById(selectedId).line);
-  const [cefrPct, setCefrPct] = useState<Record<string, number>>({});
-  const [yaw, setYaw] = useState(20);
-  const deepPlatform = hasDeepPlatformUnlocked();
+export function TerraformerBay({ onLaunch }: { onLaunch: () => void }) {
+  const texts = useTerraTexts();
+  const [st, setSt] = useState<TerraState | null>(null);
+  const [line, setLine] = useState<RobotLine>("cefr");
+  const [at, setAt] = useState({ cefr: 0, freq: 0 });
+  const [turn, setTurn] = useState(0);
+  const [zoom, setZoom] = useState(1);
+  const [sheet, setSheet] = useState("");
+  const [, repaint] = useState(0);
+  const drag = useRef<{ x: number; turn: number } | null>(null);
+  const stage = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    fetch("/api/english/cefr/levels", { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : { levels: [] }))
-      .then((res: { levels?: CefrLevelItem[] }) => {
-        const map: Record<string, number> = {};
-        for (const lv of res.levels ?? []) {
-          const key = (lv.code || lv.level || "").toUpperCase();
-          if (!key) continue;
-          const pct =
-            typeof lv.pct === "number"
-              ? Math.round(lv.pct)
-              : lv.total
-                ? Math.round(((lv.known ?? 0) / lv.total) * 100)
-                : 0;
-          map[key] = pct;
-        }
-        setCefrPct(map);
-      })
-      .catch(() => {
-        /* офлайн/неавторизованный режим: A1 и S-1000 всегда открыты */
-      });
+    void loadTerra(true).then((d) => {
+      if (d.pilot === null) d.choice = localChoice();
+      setAt({ cefr: Math.max(0, robotsOf("cefr").findIndex((r) => r.id === d.choice.cefr)), freq: Math.max(0, robotsOf("freq").findIndex((r) => r.id === d.choice.freq)) });
+      setSt(d);
+    });
   }, []);
+  const list = robotsOf(line), robot = list[at[line]] ?? ROBOTS[0]!;
+  const show = (i: number) => { setAt((a) => ({ ...a, [line]: (i + list.length) % list.length })); setTurn(0); setZoom(1); };
+  const step = useRef<(d: number) => void>(() => undefined);
+  useEffect(() => { step.current = (d) => show(at[line] + d); });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.altKey || e.metaKey || (e.target instanceof HTMLElement && e.target.closest("input, textarea, select"))) return;
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      step.current(e.key === "ArrowLeft" ? -1 : 1);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+  useEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    const wheel = (e: WheelEvent) => { if (!e.ctrlKey) return; e.preventDefault(); setZoom((z) => Math.max(0.6, Math.min(2.5, z * (e.deltaY < 0 ? 1.12 : 1 / 1.12)))); };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  }, [st, texts]);
 
-  const lineRobots = ROBOTS.filter((r) => r.line === line);
-  const current = robotById(selectedId);
-  const unlocked = isRobotUnlocked(current, cefrPct, deepPlatform);
+  if (!texts || !st) return <div className="card tf-loading">{tt("Загрузка…")}</div>;
+  const lock = robotLock(robot.id, st), chosen = st.choice[line] === robot.id;
+  const needSheet = () => {
+    if (sheet === robot.id) return;
+    const im = new Image();
+    im.onload = () => setSheet(robot.id);
+    im.src = `${BASE}${robot.id}_turn.webp`;
+  };
+  const down = (e: RPointer) => { needSheet(); drag.current = { x: e.clientX, turn }; e.currentTarget.setPointerCapture?.(e.pointerId); };
+  const move = (e: RPointer) => { const d = drag.current; if (d) setTurn((((d.turn + Math.round((e.clientX - d.x) / 24)) % FRAMES) + FRAMES) % FRAMES); };
+  const spinning = turn !== 0 && sheet === robot.id;
 
   return (
-    <div className="tf-bay-grid">
-      <div className="card tf-bay-list">
-        <div className="tf-line-tabs">
-          <button
-            type="button"
-            className={`btn ${line === "cefr" ? "primary" : ""}`}
-            onClick={() => setLine("cefr")}
-          >
-            Линейка CEFR (8)
-          </button>
-          <button
-            type="button"
-            className={`btn ${line === "freq" ? "primary" : ""}`}
-            onClick={() => setLine("freq")}
-          >
-            Частотные S-серии (4)
-          </button>
-        </div>
-
-        <div className="tf-cefr-bar" aria-label="Прогресс CEFR">
-          {["A1", "A2", "B1", "B2", "C1", "C2"].map((code) => {
-            const p = cefrPct[code] ?? 0;
-            return (
-              <div key={code} className={`tf-cefr-seg ${p >= 60 ? "ok" : ""}`}>
-                <span>{code}</span>
-                <strong>{p}%</strong>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="tf-robot-cards">
-          {lineRobots.map((r) => {
-            const ok = isRobotUnlocked(r, cefrPct, deepPlatform);
-            const active = r.id === selectedId;
-            return (
-              <button
-                key={r.id}
-                type="button"
-                className={`tf-robot-card ${active ? "active" : ""} ${ok ? "" : "locked"}`}
-                onClick={() => onSelectRobot(r.id)}
-              >
-                <div className="tf-robot-card-top">
-                  <span>{r.name}</span>
-                  <span>{ok ? "✓" : "🔒"}</span>
-                </div>
-                <span className="tf-robot-caption">{r.caption}</span>
-              </button>
-            );
-          })}
-        </div>
+    <div className="tf-bay">
+      <div className="tf-tabs" role="tablist">
+        {([["cefr", "CEFR"], ["freq", tt("ЧАСТОТНЫЙ КУРС")]] as [RobotLine, string][]).map(([l, label]) => (
+          <button type="button" key={l} role="tab" aria-selected={line === l} className={`btn ${line === l ? "primary" : ""}`} onClick={() => { setLine(l); setTurn(0); setZoom(1); }}>{label}</button>
+        ))}
+        <span className="muted">{tt("{0} из {1}", at[line] + 1, list.length)}</span>
       </div>
-
-      <div className="card tf-bay-stage">
-        <div className="tf-hologram">
-          <RobotHologram robot={current} yaw={yaw} />
-          <label className="muted" style={{ fontSize: "0.78rem", display: "flex", gap: "0.5rem", alignItems: "center" }}>
-            Осмотр модели:
-            <input
-              type="range"
-              min={-80}
-              max={80}
-              value={yaw}
-              onChange={(e) => setYaw(Number(e.target.value))}
-              aria-label="Поворот голограммы робота"
-            />
-          </label>
+      <div ref={stage} className={`tf-hangar ${line} ${lock.open ? "" : "locked"}`} onPointerDown={down} onPointerMove={move} onPointerUp={() => { drag.current = null; }}
+        onPointerCancel={() => { drag.current = null; }} onDoubleClick={() => { setTurn(0); setZoom(1); }}>
+        <div className="tf-pad" aria-hidden />
+        <div className="tf-robot" style={{ transform: `scale(${zoom})` }}>
+          {spinning
+            ? <div className="tf-spin" role="img" aria-label={robot.name} style={{ backgroundImage: `url(${BASE}${robot.id}_turn.webp)`, backgroundPosition: `${((turn % 4) / 3) * 100}% ${(Math.floor(turn / 4) / 3) * 100}%` }} />
+            : <img key={robot.id} src={`${BASE}${robot.id}.webp`} alt={robot.name} width={480} height={480} decoding="async" draggable={false} />}
         </div>
-
-        <div>
-          <h3 style={{ margin: "0 0 0.2rem" }}>
-            Робот {current.name} {unlocked ? "· готов к высадке" : "· заблокирован"}
-          </h3>
-          <p className="muted" style={{ margin: 0, fontSize: "0.86rem" }}>
-            {current.caption}
-          </p>
-        </div>
-
-        <div className="tf-stats">
-          <div className="tf-stat">
-            <span>Обзор</span>
-            <strong>{current.sight} кл.</strong>
-          </div>
-          <div className="tf-stat">
-            <span>Скорость</span>
-            <strong>×{current.speed.toFixed(2)}</strong>
-          </div>
-          <div className="tf-stat">
-            <span>Бурение</span>
-            <strong>×{current.work.toFixed(2)}</strong>
-          </div>
-          <div className="tf-stat">
-            <span>Трюм</span>
-            <strong>{current.holdCap} ед.</strong>
-          </div>
-        </div>
-
-        {!unlocked && (
-          <p className="muted" style={{ margin: 0, fontSize: "0.8rem" }}>
-            {current.id === "a2"
-              ? "Откроется при 60% уровня A1 в Английском или сразу после постройки первой Железной платформы в Стратегии."
-              : "Откроется по мере освоения предыдущего уровня в отсеке Английский (60%+). В Стратегию можно высадиться любым открытым роботом."}
-          </p>
-        )}
-
-        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginTop: "auto" }}>
-          <button type="button" className="btn primary" onClick={onLaunchStrategy}>
-            ▶ Высадка на планету (Стратегия)
+        {!lock.open && <div className="tf-lock"><b>{tt("🔒 ЗАКРЫТ")}</b><span>{lock.hint}</span></div>}
+      </div>
+      <div className="tf-choose">
+        <button type="button" className="btn" onClick={() => show(at[line] - 1)} aria-label={tt("Предыдущий")}>◀</button>
+        <div className="tf-name"><strong>{robot.name}</strong> · {tt(robot.caption)}
+          <small className={chosen ? "ok" : "muted"}>{chosen ? tt("Выбран: {0}", robot.name) : lock.hint || (st.developer ? tt("Капитан — открыты все уровни") : tt("Уровень открыт"))}</small></div>
+        <button type="button" className="btn" onClick={() => show(at[line] + 1)} aria-label={tt("Следующий")}>▶</button>
+        <button type="button" className="btn" disabled={!lock.open || chosen} onClick={() => { void chooseRobot(line, robot.id, st); repaint((n) => n + 1); }}>{chosen ? tt("ВЫБРАН") : tt("ВЫБРАТЬ")}</button>
+        <button type="button" className="btn primary" data-testid="terraformer-launch" onClick={onLaunch}>{tt("Высадка на планету")} →</button>
+      </div>
+      <div className="tf-thumbs">
+        {list.map((r, i) => (
+          <button type="button" key={r.id} className={`${i === at[line] ? "on" : ""} ${robotLock(r.id, st).open ? "" : "off"}`} onClick={() => show(i)} aria-label={r.name}>
+            <img src={`${BASE}${r.id}_map.webp`} alt="" loading="lazy" decoding="async" /><span>{r.name}{st.choice[line] === r.id ? " ✓" : ""}</span>
           </button>
-          {!unlocked && (
-            <button type="button" className="btn" onClick={() => onSelectRobot("a1")}>
-              Выбрать A1
-            </button>
-          )}
-        </div>
+        ))}
       </div>
     </div>
   );

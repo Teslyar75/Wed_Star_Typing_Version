@@ -11,7 +11,7 @@
 }
 .zen-root button, .zen-embed button { font: inherit; background: none; border: 0; color: var(--sub); cursor: pointer; padding: 0 .4em; transition: color .12s; }
 .zen-root button:hover, .zen-embed button:hover { color: var(--text); }
-.zen-inner { max-width: 1280px; min-height: 100vh; margin: 0 auto; padding: 2rem 2.5rem 1rem; display: grid; grid-template-rows: auto 1fr auto; box-sizing: border-box; }
+.zen-inner { max-width: 1280px; min-height: 100vh; margin: 0 auto; padding: 2rem 2.5rem 1rem; display: grid; grid-template: auto 1fr auto / minmax(0, 1fr); box-sizing: border-box; }
 .zen-top { display: flex; align-items: center; gap: .6rem; height: 3rem; }
 .zen-logo { display: flex; align-items: center; gap: .5rem; color: var(--main); }
 .zen-logo svg { width: 2rem; height: 2rem; fill: var(--main); }
@@ -26,14 +26,15 @@
 .zen-top:hover .zen-back, .zen-back:focus { opacity: 1; color: var(--main) !important; }
 .zen-root.typing .zen-icons, .zen-root.typing .zen-user, .zen-root.typing .zen-config, .zen-root.typing .zen-foot, .zen-root.typing .zen-lang { opacity: 0; transition: opacity .15s; }
 .zen-test { display: flex; flex-direction: column; justify-content: center; }
-.zen-config { align-self: center; display: flex; align-items: center; gap: .1rem; background: var(--subalt); border-radius: 8px; padding: .5rem .9rem; font-size: .75rem; margin-bottom: 3rem; }
+.zen-config { align-self: center; display: flex; align-items: center; gap: .1rem; background: var(--subalt); border-radius: 8px; padding: .5rem .9rem; font-size: .75rem; margin-bottom: 3rem; flex-wrap: wrap; justify-content: center; max-width: 100%; }
 .zen-config button.on { color: var(--main); }
 .zen-sep { width: 4px; height: 1.3rem; background: var(--bg); border-radius: 2px; margin: 0 .4rem; }
 .zen-lang { text-align: center; color: var(--sub); font-size: .9rem; margin-bottom: 1rem; }
 .zen-counter { color: var(--main); font-size: 1.6rem; height: 2.2rem; }
-.zen-words-wrap { height: calc(3 * (2rem * 1.5 + 4px)); overflow: hidden; position: relative; }
-.zen-words { display: flex; flex-wrap: wrap; position: relative; font-size: 2rem; line-height: 1.5; transition: transform .12s; }
-.zen-word { margin: 0 .5ch 4px; color: var(--sub); border-bottom: 2px solid transparent; }
+/* Ровно три строки: высота и шаг строки считаются от одного размера шрифта. */
+.zen-words-wrap { --zen-size: 2rem; height: calc(3 * (var(--zen-size) * 1.5 + 6px)); overflow: hidden; position: relative; }
+.zen-words { display: flex; flex-wrap: wrap; position: relative; font-size: var(--zen-size); line-height: 1.5; transition: transform .12s; }
+.zen-word { max-width: calc(100% - 1ch); overflow-wrap: anywhere; margin: 0 .5ch 4px; color: var(--sub); border-bottom: 2px solid transparent; }
 .zen-word.error { border-bottom-color: var(--err); }
 .zen-l.ok { color: var(--text); }
 .zen-l.bad { color: var(--err); }
@@ -124,3 +125,48 @@ section.flog.flog-scroll > * { flex-shrink: 0 !important; }
 section.flog.flog-scroll > .flog-bottom { flex: 0 0 auto !important; min-height: 0 !important; }
 .zen-act-tip.r { transform: translate(-100%, calc(-100% - 6px)); }
 .zen-act-tip.l { transform: translate(0, calc(-100% - 6px)); }
+@media (max-width: 640px) {
+  .zen-inner { padding: 1rem; }
+  .zen-words-wrap { --zen-size: 1.4rem; }
+  .zen-logo span { font-size: 1.2rem; white-space: nowrap; }
+  .zen-top { flex-wrap: wrap; height: auto; }
+  .zen-icons { display: flex; order: 1; }
+  .zen-back { opacity: 1; order: 1; white-space: nowrap; }
+  .zen-user { max-width: 45%; overflow: hidden; }
+  .zen-config { margin-bottom: 1rem; }
+  .zen-hints, .zen-links { flex-wrap: wrap; gap: .5rem 1rem; }
+}
+
+/* Настройки тренировки */
+.zen-settings { padding: .5rem 0 1.5rem; font-size: .9rem; }
+.zen-settings h2, .zen-settings h3 { font: inherit; margin: 0; color: var(--text); }
+.zen-settings h2 { font-size: 1.1rem; }
+.zen-settings h3 { color: var(--main); border-bottom: 1px solid var(--subalt); padding-bottom: .3rem; }
+.zen-settings p { margin: 0; color: color-mix(in srgb, var(--text) 72%, var(--bg)); font-size: .8rem; line-height: 1.4; }
+.zen-settings small { color: var(--sub); }
+.zen-set-head { display: flex; justify-content: space-between; align-items: baseline; }
+.zen-set-programs { display: grid; gap: .4rem; margin: .8rem 0 1.1rem; }
+.zen-set-choices { display: flex; flex-wrap: wrap; gap: .3rem; }
+.zen-settings .zen-set-choices button { background: var(--subalt); color: var(--text); border-radius: 6px; padding: .2rem .55rem; }
+.zen-settings .zen-set-choices button:hover { color: var(--main); }
+.zen-settings .zen-set-choices button[aria-pressed="true"] { background: var(--main); color: var(--bg); }
+.zen-root button:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+.zen-set-groups { columns: 2 22rem; column-gap: 2.5rem; }
+.zen-set-groups section { margin-bottom: 1rem; break-inside: avoid; }
+.zen-set-row { display: grid; grid-template-columns: 1fr auto; gap: .3rem .8rem; align-items: center; margin-top: .75rem; break-inside: avoid; }
+.zen-set-row b { font-weight: 400; color: var(--text); }
+.zen-set-row p { grid-column: 1 / -1; }
+.zen-note { color: var(--err); margin: 0; font-size: .95rem; white-space: pre-wrap; }
+.zen-counter span { margin-left: 1.5rem; }
+.zen-counter .zen-warn { color: var(--err); font-size: 1rem; }
+.zen-lang button { font-size: inherit; margin-left: 1rem; }
+.zen-caret.pace { background: var(--sub); border-radius: 1px; margin-left: -1px; }
+.zen-keys { --k: clamp(1.1rem, 4.2vh, 2.1rem); align-self: center; width: min(100%, calc(var(--k) * 15)); margin-top: 1rem; display: grid; gap: 3px; }
+.zen-keys div { display: flex; gap: 3px; }
+.zen-keys span { flex: 1 1 0; min-width: 0; height: var(--k); display: grid; place-items: center; background: var(--subalt); color: var(--text); border: 1px solid transparent; border-radius: 4px; font-size: calc(var(--k) * .42); overflow: hidden; position: relative; }
+.zen-keys .bump::after { content: ""; position: absolute; bottom: 3px; width: 30%; height: 2px; background: currentColor; }
+.zen-keys .next { background: var(--main); color: var(--bg); }
+.zen-keys .miss { background: var(--err); color: var(--text); }
+@media (max-width: 640px) { .zen-set-row { grid-template-columns: 1fr; } }
+.zen-test:has(.zen-keys) .zen-config { margin-bottom: 1.2rem; }
+.zen-test:has(.zen-keys) .zen-restart { margin-top: .8rem; }

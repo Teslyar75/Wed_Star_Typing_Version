@@ -7,6 +7,7 @@ test("scanner visual parity", async ({ page }) => {
   await openEnglish(page);
   
   // Сканер на одном экране с наборами (отдельной вкладки больше нет)
+  await page.locator('[data-lang-group="words"]').click();
   await page.locator('[data-en-nav="sets"]').click();
   await expect(page.locator(".en-scanner")).toBeVisible();
   

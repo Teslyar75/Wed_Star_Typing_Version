@@ -10,12 +10,12 @@ import re
 import shutil
 import subprocess
 import threading
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
-from sqlalchemy import Date, DateTime, Float, Integer, String, Text, UniqueConstraint, and_, case, func, or_
+from sqlalchemy import BigInteger, Date, DateTime, Float, Integer, String, Text, UniqueConstraint, and_, case, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column, Session
 
@@ -28,6 +28,7 @@ from app import english_quality as qeng
 from app import grammar_data as gdata
 from app import book_cards
 from app import course_progress as course
+from app import study_log, word_sort
 
 router = APIRouter(prefix="/api/english", tags=["english"])
 
@@ -151,6 +152,8 @@ class CardProgress(Base):
     # Быстрая сортировка набора свайпом: "" | known | unknown.
     # Пустая метка — слово лежит в основном списке набора.
     mark: Mapped[str] = mapped_column(String(16), default="")
+    # Когда слово вернули в основной список (мс): такие слова идут в конец (app/word_sort.py).
+    returned_at: Mapped[int] = mapped_column(BigInteger, default=0)
     # Склад карточек (WAREHOUSE_CARDS.md): shelf | away | done | ""
     wh_state: Mapped[str] = mapped_column(String(16), default="")
     wh_runs: Mapped[int] = mapped_column(Integer, default=0)
@@ -1079,7 +1082,7 @@ def review(
     card.english_xp = (card.english_xp or 0) + gain
     if body.grade >= 4 and card.reps >= 3:
         card.bin = "learned"
-        card.known = 1
+        word_sort.place(card, "known")
     # Склад: выученное (interval≥21) с примерами → shelf
     if card.interval >= 21 and (card.wh_state or "") not in ("away", "done"):
         meta = _parse_meta(w.meta)
@@ -1101,12 +1104,14 @@ def review(
 
 
 def _record_speech_attempt(
-    db: Session, pilot: Pilot | None, word_id: int, mode: str, score: int
+    db: Session, pilot: Pilot | None, word_id: int, mode: str, score: int, checked: bool = False
 ) -> tuple[bool, int]:
     """One attempt row and XP, shared by /attempt and /asr."""
     pid = pilot.id if pilot else 0
     ok = 1 if score >= 60 else 0
-    db.add(SpeechAttempt(pilot_id=pid, word_id=word_id, mode=mode, score=score, ok=ok))
+    row = SpeechAttempt(pilot_id=pid, word_id=word_id, mode=mode, score=score, ok=ok)
+    row.study_checked = checked       # для журнала: оценку поставил сервер
+    db.add(row)
     # XP as desktop scanner speaking: 5 / 3 / 0
     xp = 5 if score >= 85 else (3 if score >= 60 else 0)
     if xp and word_id:
@@ -1209,7 +1214,7 @@ async def english_asr(
         score, marks, heard = score_best(expected, alts, target)
 
     label, color = verdict(score)
-    _record_speech_attempt(db, pilot, word_id, 'speaking', score)
+    _record_speech_attempt(db, pilot, word_id, 'speaking', score, checked=True)
     return {
         "ok": True,
         "engine": "vosk-server",
@@ -1626,10 +1631,18 @@ def _ordered_set_page(
     limit: int,
     db: Session,
     worked_ids: set[int] | None = None,
+    returned_last: bool = False,
 ) -> tuple[int, list[VocabWord]]:
+    """`returned_last` — слова, возвращённые из «Знаю / Не знаю», идут в конец в порядке возврата."""
+    back = func.coalesce(CardProgress.returned_at, 0)
     if sort == "random":
-        ids = [row[0] for row in query.with_entities(VocabWord.id).all()]
-        random.Random(max(1, int(seed) or 1)).shuffle(ids)
+        if returned_last:
+            pairs = [(i, int(at or 0)) for i, at in query.with_entities(VocabWord.id, back).order_by(VocabWord.id)]
+            random.Random(max(1, int(seed) or 1)).shuffle(pairs)
+            ids = [i for i, _at in sorted(pairs, key=lambda p: p[1])]
+        else:
+            ids = [row[0] for row in query.with_entities(VocabWord.id).all()]
+            random.Random(max(1, int(seed) or 1)).shuffle(ids)
         page_ids = ids[offset : offset + limit]
         if not page_ids:
             return len(ids), []
@@ -1639,6 +1652,8 @@ def _ordered_set_page(
     total = query.count()
     diff_expr = func.lower(_meta_text("difficulty"))
     diff_rank = case((diff_expr == "easy", 0), (diff_expr == "tricky", 2), else_=1)
+    if returned_last:
+        query = query.order_by(back)
     if sort == "alpha":
         query = query.order_by(func.lower(VocabWord.word), VocabWord.id)
     elif sort == "difficulty":
@@ -1707,7 +1722,8 @@ def words_in_set(
     )
     worked_words = course.worked_keys(db, pid, "en", "word")
     worked_ids = {int(k[2:]) for k in worked_words if k.startswith("w:") and k[2:].isdigit()}
-    total, rows = _ordered_set_page(query, sort_n, seed, offset, limit, db, worked_ids)
+    total, rows = _ordered_set_page(
+        query, sort_n, seed, offset, limit, db, worked_ids, returned_last=mark_n == "main")
     ids = [r.id for r in rows]
     cards = {}
     if pid and ids:
@@ -1761,8 +1777,7 @@ def set_mark(
         raise HTTPException(404, "word not found")
     pid = pilot.id if pilot else 0
     card = _card(db, pid, w.id)
-    card.mark = body.mark
-    card.known = 1 if body.mark == "known" else 0
+    word_sort.place(card, body.mark)
     db.commit()
     return {"ok": True, "word_id": w.id, "mark": card.mark, "known": bool(card.known)}
 
@@ -1778,7 +1793,8 @@ def mark_known(
         raise HTTPException(404, "word not found")
     pid = pilot.id if pilot else 0
     card = _card(db, pid, body.word_id)
-    card.known = 1 if body.known else 0
+    if bool(body.known) != (word_sort.mark_of(card) == "known"):
+        word_sort.place(card, "known" if body.known else "")
     if body.my_tr.strip():
         card.my_tr = body.my_tr.strip()[:240]
     meta = _parse_meta(w.meta)
@@ -1787,6 +1803,46 @@ def mark_known(
             card.wh_state = "shelf"
     db.commit()
     return {"ok": True, "known": bool(card.known), "wh_state": card.wh_state}
+
+
+class WordIdIn(BaseModel):
+    word_id: int
+
+
+class MyTrIn(BaseModel):
+    word_id: int
+    my_tr: str = ""
+
+
+@router.post("/word/my-tr")
+def word_my_tr(
+    body: MyTrIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """«Мой перевод» в сканере — Progress.set_my_tr на десктопе; пустая строка убирает свой перевод."""
+    if db.get(VocabWord, body.word_id) is None:
+        raise HTTPException(404, "word not found")
+    card = _card(db, pilot.id if pilot else 0, body.word_id)
+    card.my_tr = body.my_tr.strip()[:240]
+    db.commit()
+    return {"ok": True, "my_tr": card.my_tr}
+
+
+@router.post("/word/to-review")
+def word_to_review(
+    body: WordIdIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """«В проверку» в сканере: завести карточку слова, как Progress.add_card на десктопе."""
+    if db.get(VocabWord, body.word_id) is None:
+        raise HTTPException(404, "word not found")
+    card = _card(db, pilot.id if pilot else 0, body.word_id)
+    if not card.reps:
+        card.due = date.today()
+    db.commit()
+    return {"ok": True}
 
 
 @router.get("/warehouse/cards")
@@ -1886,7 +1942,7 @@ def warehouse_move(
         card.wh_runs = 0
         card.wh_stars = 0
         card.wh_avg = 0
-        card.known = 1
+        word_sort.place(card, "known")
         if prev == "done":
             settings = _settings(db, pid)
             qp, slug = _qp_from_card(card, settings)
@@ -1899,7 +1955,7 @@ def warehouse_move(
         card.due = date.today()
     elif body.state == "set":
         card.wh_state = "set"
-        card.known = 0
+        word_sort.place(card, "")
     else:
         card.wh_state = "done"
     db.commit()
@@ -2467,43 +2523,16 @@ def english_journal(
         w = db.get(VocabWord, r.word_id)
         mistakes.append({"word_id": r.word_id, "word": w.word if w else "?", "grade": r.grade})
 
-    known_cnt = int(prog.get("learned") or 0) + sum(
-        1
-        for c in db.query(CardProgress).filter_by(pilot_id=pid).all()
-        if c.known and c.bin != "learned"
-    )
-    speak_ok = sum(1 for a in attempts if a.mode == "speaking" and a.score >= 85)
-    st = max(int(prog.get("streak_days") or 0), int(prog.get("best_streak") or 0))
-    set_1000 = next((s for s in set_mastery if s["id"] == "top-1000"), None)
-    set_1000_done = bool(set_1000 and set_1000["known"] >= set_1000["total"] >= 1000)
+    # Знаки отличия — из общих достижений: одни и те же даты на сайте, десктопе и в телефоне.
+    from app import api_achievements, achievements as ach_rules
 
-    # ACHIEVEMENTS как stamina/english/progress.py
-    badge_defs = [
-        ("first_step", "Первый шаг", "первое выполненное задание", 10, tot_n >= 1 or int(prog.get("xp") or 0) >= 1),
-        ("known_10", "Словарный запас I", "10 слов «знаю» или выучено", 20, known_cnt >= 10),
-        ("known_100", "Словарный запас II", "100 слов", 50, known_cnt >= 100),
-        ("known_500", "Словарный запас III", "500 слов", 100, known_cnt >= 500),
-        ("known_1000", "Словарный запас IV", "1000 слов", 200, known_cnt >= 1000),
-        ("streak_3", "Серия 3", "3 дня подряд с дневной целью", 20, st >= 3),
-        ("streak_7", "Серия 7", "7 дней подряд", 50, st >= 7),
-        ("streak_30", "Серия 30", "30 дней подряд", 200, st >= 30),
-        ("perfect_session", "Без ошибок", "миссия ≥ 10 заданий без ошибок", 30, False),
-        ("speaker", "Голос", "50 ответов голосом с баллом ≥ 85", 50, speak_ok >= 50),
-        ("reviewer", "Без долгов", "очередь проверки систем пройдена 7 дней подряд", 50, False),
-        ("set_1000", "Фундамент", "все слова top-1000 «знаю» или выучены", 300, set_1000_done),
-    ]
+    got = api_achievements.earned(db, pilot) if pilot else {}
     badges = []
-    for bid, title, desc, bonus, ok in badge_defs:
-        badges.append(
-            {
-                "id": bid,
-                "title": title,
-                "desc": desc,
-                "bonus": bonus,
-                "ok": bool(ok),
-                "date": today.isoformat() if ok else None,
-            }
-        )
+    for x in ach_rules.view({k: v for k, v in got.items() if k.startswith("en:")}, {}, ("en",)):
+        if x["lang"] == "en":
+            title, desc = ach_rules.TEXT[x["text"]]
+            badges.append({"id": x["id"], "title": title.format(x["arg"], x["need"]),
+                           "desc": desc.format(x["arg"], x["need"]), "ok": x["earned"], "date": x["day"] or None})
 
     return {
         **prog,
@@ -2918,6 +2947,7 @@ def word_formation_rep(
     if counted:
         reps[eid] = int(reps.get(eid) or 0) + 1
     data["wf_reps"] = reps
+    study_log.add(db, pid, section="formation", lang="en", ref=f"wf:{eid}", score=score, ok=counted)
     row = db.query(EnglishSettings).filter_by(pilot_id=pid).first()
     if row is None:
         row = EnglishSettings(pilot_id=pid, data=json.dumps(data, ensure_ascii=False))
@@ -3065,6 +3095,10 @@ def grammar_check_en(
     correct, answers = gdata.answer_verdict(ex, body.answer, allow_index=(src == "murphy"))
     lesson_id = str(data.get("id") or body.lesson_id).lower()
     drill_id = body.drill_id.lower()
+    if pilot:
+        study_log.add(db, pilot.id, section="grammar", lang="en", ref=f"{lesson_id}:{drill_id}", ok=correct,
+                      checked=True)
+        db.commit()
     if correct and pilot:
         course.mark_worked(
             db, pilot.id, "en", "exercise", course.exercise_key(lesson_id, drill_id)
@@ -3157,6 +3191,7 @@ def cefr_level(
     offset: int | None = Query(None),
     limit: int | None = Query(None),
     mark: str = "",
+    q: str = "",
     db: Session = Depends(get_db),
     pilot: Pilot | None = Depends(get_optional_pilot),
 ) -> dict:
@@ -3192,7 +3227,16 @@ def cefr_level(
         by_id = _card_marks(db, pid or 0, [int(w["id"]) for w in all_words if w.get("id")])
         keys = [by_id.get(int(w.get("id") or 0), "") for w in all_words]
         want = "" if mark_n == "main" else mark_n
+        needle = q.strip().lower()
+        if needle:
+            both = [(w, v) for w, v in zip(all_words, keys)
+                    if needle in f"{w.get('word') or ''} {w.get('ru') or ''}".lower()]
+            all_words, keys = [w for w, _v in both], [v for _w, v in both]
         picked = [w for w, value in zip(all_words, keys) if value == want]
+        if mark_n == "main":
+            back = {wid: int(at or 0) for wid, at in db.query(CardProgress.word_id, CardProgress.returned_at)
+                    .filter(CardProgress.pilot_id == (pid or 0), CardProgress.returned_at > 0)}
+            picked.sort(key=lambda w: back.get(int(w.get("id") or 0), 0))
         counts = {
             name: sum(1 for value in keys if value == ("" if name == "main" else name))
             for name in ("main", "known", "unknown")
@@ -3250,10 +3294,23 @@ def cefr_level(
 def verbs_list(
     q: str = "",
     limit: int = 80,
+    view: str = Query("", pattern="^(main|known|unknown)?$"),
+    kind: str = Query("", pattern="^(irregular|regular)?$"),
+    status: str = Query("", max_length=16),
+    level: str = Query("", max_length=4),
+    offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
     pilot: Pilot | None = Depends(get_optional_pilot),
 ) -> dict:
-    """Глаголы: непроработанные первыми, отмеченные уходят в конец списка."""
+    """Глаголы: непроработанные первыми, отмеченные уходят в конец списка.
+
+    С `view` — раздел вкладки «Глаголы» (app/verb_deck.py): возвращённые в основной список стоят в конце.
+    """
+    if view:
+        from app.verb_deck import VerbDeck
+
+        return VerbDeck(db, pilot).view(offset, max(1, min(int(limit), 200)), view=view, kind=kind, status=status,
+                                        level=level.upper(), q=q)
     pid = pilot.id if pilot else 0
     worked = course.worked_keys(db, pid, "en", "verb")
     rows = packs.search_verbs(q, max(1, min(int(limit), 200)))
@@ -3314,7 +3371,17 @@ class VerbMark(Base):
     pilot_id: Mapped[int] = mapped_column(Integer, index=True)
     lemma: Mapped[str] = mapped_column(String(64), index=True)
     mark: Mapped[str] = mapped_column(String(16), default="")
+    # Когда глагол вернули в основной список (мс), как у слов: app/word_sort.py.
+    returned_at: Mapped[int] = mapped_column(BigInteger, default=0)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+    @property
+    def known(self) -> bool:
+        return self.mark == "known"
+
+    @known.setter
+    def known(self, _value) -> None:
+        """Отдельной галочки у глагола нет, раздел хранит mark."""
 
 
 class VerbMarkIn(BaseModel):
@@ -3330,6 +3397,19 @@ def _get_verb_marks_map(db: Session, pilot_id: int) -> dict[str, str]:
     _ensure_verb_marks_table(db)
     rows = db.query(VerbMark).filter_by(pilot_id=pilot_id).all()
     return {r.lemma: r.mark for r in rows if r.mark in ("known", "unknown")}
+
+
+def place_verb(db: Session, pid: int, lemma: str, mark: str) -> None:
+    """Положить глагол в раздел; без commit."""
+    _ensure_verb_marks_table(db)
+    row = db.query(VerbMark).filter_by(pilot_id=pid, lemma=lemma).first()
+    if row is None:
+        if not mark:
+            return
+        row = VerbMark(pilot_id=pid, lemma=lemma, mark="", returned_at=0)
+        db.add(row)
+    word_sort.place(row, mark)
+    row.updated_at = datetime.utcnow()
 
 
 @router.get("/verbs/marks")
@@ -3356,19 +3436,12 @@ def verbs_mark_set(
     if not lemma:
         raise HTTPException(status_code=422, detail="lemma required")
     pid = pilot.id if pilot else 0
-    _ensure_verb_marks_table(db)
-    existing = db.query(VerbMark).filter_by(pilot_id=pid, lemma=lemma).first()
-    if not mark:
-        if existing is not None:
-            db.delete(existing)
-            db.commit()
-    else:
-        if existing is None:
-            db.add(VerbMark(pilot_id=pid, lemma=lemma, mark=mark, updated_at=datetime.utcnow()))
-        else:
-            existing.mark = mark
-            existing.updated_at = datetime.utcnow()
-        db.commit()
+    place_verb(db, pid, lemma, mark)
+    if pid and packs.find_verb(lemma):
+        from app.verb_deck import VerbDeck
+
+        VerbDeck(db, pilot).sort(lemma, mark)
+    db.commit()
     return {"lemma": lemma, "mark": mark, "marks": _get_verb_marks_map(db, pid)}
 
 
@@ -3550,6 +3623,7 @@ def phrasal_verbs_reps_record(
     eid = body.entry_id.strip()
     row = db.query(PhrasalRep).filter_by(pilot_id=pid, entry_id=eid).first()
     incremented = int(body.score) > PHRASAL_REP_THRESHOLD
+    study_log.add(db, pid, section="phrasal", lang="en", ref=f"pv:{eid}", score=int(body.score), ok=incremented)
     if incremented:
         if row is None:
             row = PhrasalRep(pilot_id=pid, entry_id=eid, count=1)
@@ -3557,7 +3631,7 @@ def phrasal_verbs_reps_record(
         else:
             row.count = int(row.count or 0) + 1
             row.updated_at = datetime.utcnow()
-        db.commit()
+    db.commit()
     count = int(row.count or 0) if row is not None else 0
     target = _get_phrasal_rep_target(db, pid)
     return {
@@ -3626,10 +3700,48 @@ def verbs_save_score(
         row.best_score = max(int(row.best_score or 0), sc)
         row.updated_at = datetime.utcnow()
     passed = sc >= 80
+    study_log.add(db, pid, section="verbs", lang="en", ref=f"v:{key}", score=sc, ok=passed)
     if passed and pid:
         course.mark_worked(db, pid, "en", "verb", course.verb_key(lemma))
     db.commit()
     return {"score_key": key, "best_score": int(row.best_score), "passed": passed}
+
+
+class VerbProgressIn(BaseModel):
+    lemma: str = Field(min_length=1, max_length=64)
+    #: номер времени; пусто — сам глагол
+    step: int | None = Field(default=None, ge=0, le=11)
+    score: int | None = Field(default=None, ge=0, le=100)
+    mark: str | None = Field(default=None, pattern="^(known|review)?$")
+
+
+@router.post("/verbs/progress")
+def verbs_progress(
+    body: VerbProgressIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Оценка речи или отметка одного времени — общая с «Путём» и мобильным модулем."""
+    from app.verb_deck import VerbDeck
+
+    if (body.score is None) == (body.mark is None) or (body.step is None and body.score is None):
+        raise HTTPException(422, "score or mark")
+    verb = packs.find_verb(body.lemma)
+    if not verb:
+        raise HTTPException(404, "verb not found")
+    lemma = str(verb["lemma"]).lower()
+    saved = {}
+    if body.score is not None and body.step is not None:
+        saved = verbs_save_score(
+            VerbScoreIn(lemma=lemma, tense=packs.VERB_TENSES[body.step][0], score=body.score), db, pilot)
+    deck = VerbDeck(db, pilot)
+    if pilot:
+        deck.record(lemma, body.step, score=body.score, mark=body.mark or "")
+        if body.score is not None and body.step is None:
+            study_log.add(db, pilot.id, section="verbs", lang="en", ref=f"v:{lemma}", score=body.score,
+                          ok=body.score >= 80)
+        db.commit()
+    return {**saved, "item": deck.item(verb)}
 
 
 @router.get("/verbs/{lemma}/conjugation")
@@ -3668,11 +3780,20 @@ def verb_conjugation(lemma: str) -> dict:
 
 
 @router.get("/verbs/{lemma}")
-def verb_detail(lemma: str) -> dict:
+def verb_detail(
+    lemma: str, db: Session = Depends(get_db), pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    from app import english_conjugation as cj
+    from app.verb_deck import VerbDeck
+
     v = packs.find_verb(lemma)
     if v is None:
         raise HTTPException(404, "verb")
-    return {"verb": packs.summarize_verb(v), "tenses": packs.verb_tenses(v)}
+    tables = {m: cj.table(v["lemma"], mode=m, v2=v.get("v2") or None, v3=v.get("v3") or None)
+              for m in ("affirmative", "negative", "question")}
+    tenses = [{**t, "forms": {m: list(dict.fromkeys((tables[m].get(t["key"]) or {}).values())) for m in tables}}
+              for t in packs.verb_tenses(v)]
+    return {"verb": packs.summarize_verb(v), "tenses": tenses, "item": VerbDeck(db, pilot).item(v)}
 
 
 # ---------------------------------------------------------------------------
@@ -3697,6 +3818,13 @@ class PracticeTask(Base):
     # Универсальные пункты задания: слово, пример предложения, урок, карточка и т.д.
     items: Mapped[str] = mapped_column(Text, default="[]")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    lang: Mapped[str] = mapped_column(String(8), default="en")
+    # Выдано группе одним действием: у каждого ученика своё задание, `batch` у них общий.
+    group_id: Mapped[int] = mapped_column(Integer, default=0, index=True)
+    batch: Mapped[str] = mapped_column(String(32), default="", index=True)
+    # Решение учителя: "" | accepted | returned
+    review: Mapped[str] = mapped_column(String(12), default="")
+    review_note: Mapped[str] = mapped_column(String(400), default="")
 
 
 class PracticeRep(Base):
@@ -3711,6 +3839,10 @@ class PracticeRep(Base):
     word_id: Mapped[int] = mapped_column(Integer, index=True, default=0)
     item_key: Mapped[str] = mapped_column(String(64), default="", index=True)
     good: Mapped[int] = mapped_column(Integer, default=0)
+    # Сколько из них проверил сам сервер; остальное — «оценка с устройства».
+    checked: Mapped[int] = mapped_column(Integer, default=0)
+    misses: Mapped[int] = mapped_column(Integer, default=0)      # неудач всего
+    streak: Mapped[int] = mapped_column(Integer, default=0)      # неудач подряд: ученик застрял
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     last_score: Mapped[int] = mapped_column(Integer, default=0)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
@@ -3721,7 +3853,8 @@ class PracticeTaskEvent(Base):
 
     Один аккаунт и одна база: события пишутся рядом с заданием, а не в копии
     данных преподавателя. Уникальность по (задание, ученик, статус) делает
-    повторные записи при пересмотре прогресса безопасными.
+    повторные записи при пересмотре прогресса безопасными. После возврата задание
+    сдают снова — такой статус записан с номером круга: `completed#2`.
     """
 
     __tablename__ = "practice_task_events"
@@ -3736,6 +3869,9 @@ class PracticeTaskEvent(Base):
     kind: Mapped[str] = mapped_column(String(16), index=True)
     detail: Mapped[str] = mapped_column(String(200), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)
+    # Когда ученик это сделал и какой у него был день: без сети ответ доходит позже (created_at).
+    done_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    day: Mapped[str] = mapped_column(String(10), default="")
 
 
 def _task_event(
@@ -3745,6 +3881,8 @@ def _task_event(
     *,
     actor_id: int | None = None,
     detail: str = "",
+    done_at: datetime | None = None,
+    day: str = "",
 ) -> PracticeTaskEvent:
     """Одно событие на статус: повторные запросы не создают дубликатов."""
     row = (
@@ -3759,10 +3897,22 @@ def _task_event(
             actor_id=actor_id,
             kind=kind,
             detail=(detail or "")[:200],
+            done_at=done_at,
+            day=day,
         )
         db.add(row)
         db.commit()
     return row
+
+
+def _round(db: Session, task: PracticeTask) -> int:
+    """Который раз задание сдают: 1 — впервые, после каждого возврата на один больше."""
+    return 1 + db.query(PracticeTaskEvent).filter(
+        PracticeTaskEvent.task_id == task.id, PracticeTaskEvent.kind.like("returned%")).count()
+
+
+def round_kind(kind: str, n: int) -> str:
+    return kind if n <= 1 else f"{kind}#{n}"
 
 
 class PracticeItemIn(BaseModel):
@@ -3786,13 +3936,20 @@ class PracticeTaskIn(BaseModel):
     items: list[PracticeItemIn] = Field(default_factory=list, max_length=100)
     goal: int = Field(default=2, ge=1, le=20)
     deadline: str = Field(default="", max_length=10)
+    lang: str = Field(default="en", max_length=8)
 
 
 class PracticeAttemptIn(BaseModel):
     word_id: int | None = None
     item_key: str | None = Field(default=None, max_length=64)
     sentence_index: int | None = None
-    score: int = Field(ge=0, le=100)
+    # Произношение оценивает устройство; письменный ответ (`answers`) — сервер.
+    score: int = Field(default=0, ge=0, le=100)
+    answers: dict[str, str] | None = Field(default=None, max_length=60)
+    # Сделано без сети: номер ответа (повторная отправка не засчитается дважды), время и день ученика.
+    event_id: str = Field(default="", max_length=60, pattern=r"^[\w.:-]*$")
+    done_at: datetime | None = None
+    day: str = Field(default="", pattern=r"^(\d{4}-\d\d-\d\d)?$")
 
 
 _PRACTICE_TYPES = {"word", "sentence", "cefr", "grammar", "warehouse", "verb"}
@@ -3815,7 +3972,7 @@ def _practice_item_key(item: dict) -> str:
     src = str(item.get("source_id") or "").strip()
     label = str(item.get("label") or "").strip()
     if typ == "word":
-        base = f"w:{wid}"
+        base = f"w:{wid or src}"
     elif typ == "sentence":
         base = f"s:{wid}:{int(item.get('sentence_index') or 0)}"
     elif typ == "cefr":
@@ -3874,6 +4031,11 @@ def _practice_task_in(
         ]
     if len(raw_items) > 100:
         raise HTTPException(400, "too many items")
+    from app import practice_check
+
+    lang = body.lang
+    if lang not in practice_check.LANGS:
+        raise HTTPException(400, "bad language")
 
     wids = {int(r["word_id"]) for r in raw_items if int(r.get("word_id") or 0) > 0}
     words_by_id = {}
@@ -3910,13 +4072,15 @@ def _practice_task_in(
         src = str(raw.get("source_id") or "").strip()
         if typ == "sentence" and (not wid or idx is None):
             raise HTTPException(400, "sentence needs word_id and sentence_index")
+        if lang != "en" and (wid or not practice_check.valid(lang, {**raw, "type": typ})):
+            raise HTTPException(400, "item not found")
         if typ == "cefr":
             if src not in [row[0] for row in packs.LEVELS]:
                 raise HTTPException(400, "bad cefr level")
             info = (levels or {}).get(src) or {}
             if not info.get("unlocked"):
                 raise HTTPException(403, info.get("hint") or "level is locked")
-        if typ == "grammar" and lessons is not None and src and src not in lessons:
+        if lang == "en" and typ == "grammar" and lessons is not None and src and src not in lessons:
             raise HTTPException(400, "lesson not found")
         if typ == "verb" and verbs is not None and src.lower() not in verbs:
             raise HTTPException(400, "verb not found")
@@ -3953,14 +4117,77 @@ def _practice_task_in(
     return ids[:50], items, target
 
 
+def _iso(at: datetime | None) -> str:
+    return at.isoformat(timespec="seconds") + "Z" if at else ""
+
+
 def _practice_view(db: Session, task: PracticeTask, me: int) -> dict:
-    items = _practice_items(db, task)
-    reps = {
-        str(r.item_key or f"w:{r.word_id}"): r
-        for r in db.query(PracticeRep)
-        .filter_by(task_id=task.id, pilot_id=task.pilot_id)
-        .all()
+    return _practice_views(db, [task], me)[0]
+
+
+def _practice_views(db: Session, tasks: list[PracticeTask], me: int) -> list[dict]:
+    """Карточки заданий; попытки, даты и имена берутся разом на весь список."""
+    from app.teacher_access import TeacherGroup
+
+    ids = [t.id for t in tasks]
+    reps: dict[int, dict] = {}
+    marks: dict[int, dict] = {}
+    for i in range(0, len(ids), 500):
+        part = ids[i : i + 500]
+        for r in db.query(PracticeRep).filter(PracticeRep.task_id.in_(part)):
+            reps.setdefault(r.task_id, {})[(r.pilot_id, str(r.item_key or f"w:{r.word_id}"))] = r
+        for e in db.query(PracticeTaskEvent).filter(PracticeTaskEvent.task_id.in_(part)).order_by(PracticeTaskEvent.id):
+            kind = e.kind.split("#")[0]
+            row = marks.setdefault(e.task_id, {})
+            if kind == "returned":
+                row.pop("completed", None)
+            row[kind] = e
+    people = {t.creator_id for t in tasks if t.creator_id != t.pilot_id}
+    names = {p.id: p.display_name or p.callsign for p in db.query(Pilot).filter(Pilot.id.in_(people))} if people else {}
+    gids = {t.group_id for t in tasks if t.group_id}
+    groups = {g.id: g.name for g in db.query(TeacherGroup).filter(TeacherGroup.id.in_(gids))} if gids else {}
+    today = date.today().isoformat()
+    out = []
+    for t in tasks:
+        mine = {key: r for (pid, key), r in reps.get(t.id, {}).items() if pid == t.pilot_id}
+        view = _task_view(db, t, me, mine)
+        view.update(_task_state(t, view, mine, marks.get(t.id, {}), today))
+        view["teacher"] = names.get(t.creator_id, "")
+        view["group"] = groups.get(t.group_id or 0, "")
+        out.append(view)
+    return out
+
+
+def _task_state(task: PracticeTask, view: dict, reps: dict, marks: dict, today: str) -> dict:
+    """Состояние: new | progress | overdue | returned | done | accepted. Срок — по дню ученика."""
+    done = marks.get("completed") if view["complete"] else None
+    done_at = (done.done_at or done.created_at) if done else None
+    if view["complete"] and done is None and reps:
+        done_at = max(r.updated_at for r in reps.values())
+    day = (done.day if done else "") or (done_at.date().isoformat() if done_at else "")
+    late = bool(task.deadline and day and day > task.deadline)
+    if task.review == "accepted":
+        state = "accepted"
+    elif view["complete"]:
+        state = "done"
+    elif task.deadline and task.deadline < today:
+        state = "overdue"
+    elif task.review == "returned":
+        state = "returned"
+    else:
+        state = "progress" if any(i["attempts"] for i in view["items"]) else "new"
+    return {
+        "state": state, "late": late, "done_at": _iso(done_at),
+        "received_at": _iso(done.created_at) if done else _iso(done_at),
+        "review": task.review or "", "review_note": task.review_note or "",
+        "group_id": int(task.group_id or 0), "batch": task.batch or "",
+        # Есть зачёты, которые поставило само устройство ученика (произношение).
+        "device": any(i["good"] > i["checked"] for i in view["items"]),
     }
+
+
+def _task_view(db: Session, task: PracticeTask, me: int, reps: dict) -> dict:
+    items = _practice_items(db, task)
     goal = max(1, int(task.goal or 1))
     view_items = []
     for item in items:
@@ -3971,6 +4198,11 @@ def _practice_view(db: Session, task: PracticeTask, me: int) -> dict:
                 **item,
                 "good": good,
                 "attempts": int(rep.attempts or 0) if rep else 0,
+                "checked": min(good, int(rep.checked or 0)) if rep else 0,
+                "last_score": int(rep.last_score or 0) if rep else 0,
+                # старые записи без счётчика неудач — по разнице, если задание не возвращали
+                "misses": int(rep.misses or (0 if task.review else max(0, int(rep.attempts or 0) - good))) if rep else 0,
+                "streak": int(rep.streak or 0) if rep else 0,
                 "done": good >= goal,
             }
         )
@@ -4014,6 +4246,7 @@ def _practice_view(db: Session, task: PracticeTask, me: int) -> dict:
         "pilot_id": task.pilot_id,
         "creator_id": task.creator_id,
         "goal": goal,
+        "lang": task.lang or "en",
         "deadline": task.deadline,
         "role": role,
         "created_at": task.created_at.isoformat() if task.created_at else None,
@@ -4039,6 +4272,23 @@ def _practice_task(db: Session, task_id: int, pilot: Pilot) -> PracticeTask:
     return task
 
 
+def _check_target(db: Session, author: Pilot, target_id: int) -> None:
+    """Задание — себе или своему ученику. Есть ли пилот с таким номером, посторонним не говорим."""
+    if target_id == author.id:
+        return
+    from app.pilots import is_teacher
+    from app.teacher_access import teacher_student_ids
+
+    if not is_teacher(author) or target_id not in teacher_student_ids(db, author.id):
+        raise HTTPException(403, "target is not in your students")
+
+
+def _seen_by_author(db: Session, author_id: int) -> set[int]:
+    from app.teacher_access import teacher_student_ids
+
+    return teacher_student_ids(db, author_id) | {author_id}
+
+
 @router.post("/practice/tasks")
 def practice_task_create(
     body: PracticeTaskIn,
@@ -4048,13 +4298,7 @@ def practice_task_create(
     """Собрать корзину заданий: себе или ученику — одни и те же поля."""
     ids, items, target = _practice_task_in(db, body, pilot)
     target_id = target or pilot.id
-    if target and db.get(Pilot, target) is None:
-        raise HTTPException(404, "pilot not found")
-    from app.pilots import is_teacher as _is_teacher
-    if _is_teacher(pilot) and target_id != pilot.id:
-        from app.teacher_access import teacher_student_ids
-        if target_id not in teacher_student_ids(db, pilot.id):
-            raise HTTPException(403, "target is not in your students")
+    _check_target(db, pilot, target_id)
     task = PracticeTask(
         creator_id=pilot.id,
         pilot_id=target_id,
@@ -4065,6 +4309,7 @@ def practice_task_create(
         deadline=body.deadline.strip(),
         word_ids=json.dumps(ids),
         items=json.dumps(items, ensure_ascii=False),
+        lang=body.lang,
     )
     db.add(task)
     db.commit()
@@ -4093,7 +4338,47 @@ def practice_tasks_list(
         .limit(100)
         .all()
     )
-    return {"tasks": [_practice_view(db, t, pilot.id) for t in rows]}
+    mine = _seen_by_author(db, pilot.id)
+    return {"tasks": _practice_views(db, [t for t in rows if t.pilot_id in mine], pilot.id)}
+
+
+@router.get("/practice/count")
+def practice_count(db: Session = Depends(get_db), pilot: Pilot = Depends(get_current_pilot)) -> dict:
+    """Сколько заданий учителя ждёт и номер последней новости: выдано или возвращено."""
+    rows = db.query(PracticeTask).filter(
+        PracticeTask.pilot_id == pilot.id, PracticeTask.creator_id != pilot.id, PracticeTask.review != "accepted").all()
+    open_ = [v["id"] for v in _practice_views(db, rows, pilot.id) if v["state"] != "done"]
+    latest = db.query(func.max(PracticeTaskEvent.id)).filter(
+        PracticeTaskEvent.task_id.in_(open_),
+        or_(PracticeTaskEvent.kind == "assigned", PracticeTaskEvent.kind.like("returned%"))).scalar() if open_ else 0
+    return {"open": len(open_), "latest": int(latest or 0)}
+
+
+@router.get("/practice/pack")
+def practice_pack(db: Session = Depends(get_db), pilot: Pilot = Depends(get_current_pilot)) -> dict:
+    """Мои незакрытые задания вместе с упражнениями — чтобы работать без сети."""
+    from app import practice_check
+
+    rows = (db.query(PracticeTask).filter(PracticeTask.pilot_id == pilot.id)
+            .order_by(PracticeTask.created_at.desc()).limit(100).all())
+    views = _practice_views(db, rows, pilot.id)
+    for view in views:
+        open_ = view["state"] not in ("done", "accepted")
+        view["exercises"] = [practice_check.exercise(db, view["lang"], i) for i in view["items"]] if open_ else []
+    return {"tasks": views}
+
+
+@router.get("/practice/tasks/{task_id}/exercise")
+def practice_exercise(task_id: int, key: str = Query(max_length=64), db: Session = Depends(get_db),
+                      pilot: Pilot = Depends(get_current_pilot)) -> dict:
+    """Один пункт задания для показа: слово, предложение, глагол или упражнения урока."""
+    from app import practice_check
+
+    task = _practice_task(db, task_id, pilot)
+    item = next((i for i in _practice_items(db, task) if i["key"] == key), None)
+    if item is None:
+        raise HTTPException(404, "item is not in this task")
+    return practice_check.exercise(db, task.lang or "en", item)
 
 
 @router.get("/practice/tasks/{task_id}")
@@ -4102,7 +4387,10 @@ def practice_task_detail(
     db: Session = Depends(get_db),
     pilot: Pilot = Depends(get_current_pilot),
 ) -> dict:
-    return _practice_view(db, _practice_task(db, task_id, pilot), pilot.id)
+    task = _practice_task(db, task_id, pilot)
+    if task.pilot_id not in _seen_by_author(db, pilot.id):
+        raise HTTPException(403, "forbidden")        # ученик вышел из группы
+    return _practice_view(db, task, pilot.id)
 
 
 @router.put("/practice/tasks/{task_id}")
@@ -4117,13 +4405,7 @@ def practice_task_update(
         raise HTTPException(403, "only the author can edit")
     ids, items, target = _practice_task_in(db, body, pilot)
     target_id = target or pilot.id
-    if target and db.get(Pilot, target) is None:
-        raise HTTPException(404, "pilot not found")
-    from app.pilots import is_teacher as _is_teacher
-    if _is_teacher(pilot) and target_id != pilot.id:
-        from app.teacher_access import teacher_student_ids
-        if target_id not in teacher_student_ids(db, pilot.id):
-            raise HTTPException(403, "target is not in your students")
+    _check_target(db, pilot, target_id)
     task.title = body.title.strip()
     task.note = body.note.strip()
     task.set_id = body.set_id.strip()
@@ -4132,6 +4414,7 @@ def practice_task_update(
     task.pilot_id = target_id
     task.word_ids = json.dumps(ids)
     task.items = json.dumps(items, ensure_ascii=False)
+    task.lang = body.lang
     db.commit()
     db.refresh(task)
     return _practice_view(db, task, pilot.id)
@@ -4151,6 +4434,34 @@ def practice_task_delete(
     db.delete(task)
     db.commit()
     return {"ok": True}
+
+
+def _practice_log(db: Session, pilot: Pilot, task: PracticeTask, item: dict, body: PracticeAttemptIn,
+                  score: int, counted: bool, parts: list[dict], at: datetime | None, day: str) -> None:
+    """Попытка — в журнал занятий. Вслух по-английски — ещё и в журнал речи, как раньше."""
+    lang = task.lang or "en"
+    client = db.info.get("client", "web")
+    common = dict(lang=lang, task_id=task.id, at=at, day=day, client=client)
+    refs = [p for p in parts if p.get("ref")]
+    if refs:                                          # урок: каждое упражнение отдельно — видны трудные темы
+        for i, p in enumerate(refs):
+            eid = (body.event_id if i == 0 else f"{body.event_id}#{i}") if body.event_id else ""
+            study_log.add(db, pilot.id, section="grammar", ref=p["ref"], ok=p["ok"], checked=True,
+                          event_id=eid, seconds=None if i == 0 else 0, **common)
+    elif body.answers is not None or lang != "en":
+        ref = f"w:{item['word_id']}" if item.get("word_id") else str(item.get("source_id") or item.get("label") or "")
+        study_log.add(db, pilot.id, section="practice", ref=ref, ok=counted, score=None if body.answers is not None else score,
+                      checked=body.answers is not None, event_id=body.event_id, **common)
+    else:
+        row = SpeechAttempt(pilot_id=pilot.id, word_id=int(item.get("word_id") or 0), mode="practice",
+                            score=score, ok=1 if counted else 0)
+        if at:
+            row.created_at = at
+        row.study_task = task.id                      # для журнала: чьё это задание
+        row.study_event = body.event_id
+        row.study_client = client
+        db.add(row)
+        db.flush()
 
 
 @router.post("/practice/tasks/{task_id}/attempt")
@@ -4191,6 +4502,26 @@ def practice_attempt(
         raise HTTPException(400, "item is not in this task")
 
     item_key = str(chosen["key"])
+    lang = task.lang or "en"
+    now = datetime.utcnow()
+    done_at = study_log._utc(body.done_at) if body.done_at else now
+    if done_at > now or done_at < now - timedelta(days=60):
+        done_at = now
+    day = body.day if body.day and abs((date.fromisoformat(body.day) - done_at.date()).days) <= 1 else ""
+    if not day:
+        day = done_at.replace(tzinfo=timezone.utc).astimezone().date().isoformat()
+    again = bool(body.event_id) and study_log.exists(db, pilot.id, body.event_id)
+
+    score, parts, checked = int(body.score), [], False
+    if body.answers is not None:
+        from app import practice_check
+
+        verdict = practice_check.check(db, lang, chosen, body.answers)
+        if verdict is None:
+            raise HTTPException(400, "item has no written check")
+        score, parts = verdict
+        checked = True
+
     rep = (
         db.query(PracticeRep)
         .filter_by(task_id=task.id, pilot_id=pilot.id, item_key=item_key)
@@ -4204,21 +4535,19 @@ def practice_attempt(
             word_id=int(chosen.get("word_id") or 0),
         )
         db.add(rep)
-    rep.attempts = int(rep.attempts or 0) + 1
-    rep.last_score = int(body.score)
-    counted = int(body.score) >= whm.FLIP_OK
-    if counted:
-        rep.good = int(rep.good or 0) + 1
-    rep.updated_at = datetime.utcnow()
-    db.add(
-        SpeechAttempt(
-            pilot_id=pilot.id,
-            word_id=int(chosen.get("word_id") or 0),
-            mode="practice",
-            score=int(body.score),
-            ok=1 if counted else 0,
-        )
-    )
+    counted = score >= whm.FLIP_OK
+    if not again:
+        rep.attempts = int(rep.attempts or 0) + 1
+        rep.last_score = score
+        if counted:
+            rep.good = int(rep.good or 0) + 1
+            rep.checked = int(rep.checked or 0) + (1 if checked else 0)
+            rep.streak = 0
+        else:
+            rep.misses = int(rep.misses or 0) + 1
+            rep.streak = int(rep.streak or 0) + 1
+        rep.updated_at = done_at
+        _practice_log(db, pilot, task, chosen, body, score, counted, parts, done_at if body.done_at else None, day)
     db.commit()
     view = _practice_view(db, task, pilot.id)
     row = next(i for i in view["items"] if i["key"] == item_key)
@@ -4231,9 +4560,9 @@ def practice_attempt(
                 continue
             typ = str(item.get("type") or "word")
             if typ in {"word", "sentence", "cefr", "warehouse"}:
-                ref = item.get("word_id") or item.get("label")
+                ref = item.get("word_id") or (item.get("source_id") if lang != "en" else "") or item.get("label")
                 course.mark_worked(
-                    db, pilot.id, "en", "word", course.word_key(ref),
+                    db, pilot.id, lang, "word", course.word_key(ref),
                     progress=int(item.get("good") or 0), total=goal,
                 )
             elif typ == "verb":
@@ -4244,18 +4573,24 @@ def practice_attempt(
                 )
             elif typ == "grammar":
                 course.mark_worked(
-                    db, pilot.id, "en", "lesson",
+                    db, pilot.id, lang, "lesson",
                     course.lesson_key(str(item.get("source_id") or item.get("label") or "")),
                     progress=int(item.get("good") or 0), total=goal,
                 )
         if rep.attempts == 1:
-            _task_event(db, task, "started", actor_id=pilot.id)
+            _task_event(db, task, "started", actor_id=pilot.id, done_at=done_at, day=day)
         if view["complete"]:
-            _task_event(db, task, "completed", actor_id=pilot.id)
+            if task.review == "returned":     # сдано заново — снова ждёт решения учителя
+                task.review = ""
+                db.commit()
+            _task_event(db, task, round_kind("completed", _round(db, task)), actor_id=pilot.id,
+                        done_at=done_at, day=day)
 
     return {
         "ok": True,
         "counted": counted,
+        "score": score,
+        "parts": [{k: p[k] for k in ("id", "ok", "answer", "why")} for p in parts],
         "need": whm.FLIP_OK,
         "goal": view["goal"],
         "item_key": item_key,
@@ -4283,6 +4618,8 @@ def practice_task_events(
 ) -> dict:
     """История статусов задания: автор и ученик видят одну и ту же ленту."""
     task = _practice_task(db, task_id, pilot)
+    if task.pilot_id not in _seen_by_author(db, pilot.id):
+        raise HTTPException(403, "forbidden")
     rows = (
         db.query(PracticeTaskEvent)
         .filter_by(task_id=task.id)
@@ -4294,7 +4631,7 @@ def practice_task_events(
         "task_id": task.id,
         "events": [
             {
-                "kind": r.kind,
+                "kind": r.kind.split("#")[0],
                 "actor_id": r.actor_id,
                 "detail": r.detail,
                 "created_at": r.created_at.isoformat() if r.created_at else "",

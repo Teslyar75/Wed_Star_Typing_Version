@@ -4,7 +4,7 @@ import { create } from "zustand";
 export type FontSize = "S" | "M" | "L" | "XL" | "XXL";
 export type UiScale = "S" | "M" | "L" | "XL" | "XXL";
 export type GlowLevel = "off" | "low" | "med" | "high";
-export type UplinkTarget = "" | "ru" | "uk" | "en" | "de";
+export type UplinkTarget = "" | "ru" | "uk" | "en" | "de" | "es" | "fr" | "it";
 export type TypingFace = "mono" | "sans" | "serif" | "system";
 /** Мигание целевой буквы в строке набора. */
 export type CursorBlink = "off" | "on" | "fast";

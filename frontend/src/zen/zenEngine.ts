@@ -5,6 +5,15 @@
 export type ZenMode = "time" | "words" | "quote" | "zen" | "custom";
 export const COUNTS: Record<"time" | "words", number[]> = { time: [15, 30, 60, 120], words: [10, 25, 50, 100] };
 
+/** Настройки тренировки — тот же список, что stamina/zen_options.py (тексты и программы — zenOptions.json). */
+export type ZenOpts = {
+  stop: "off" | "letter" | "word"; confidence: "off" | "on" | "max"; difficulty: "normal" | "expert" | "master"; min_acc: number;
+  keymap: "off" | "next" | "react"; blind: boolean; typos: "expected" | "typed"; opp_shift: boolean;
+  pace: "off" | "average" | "plus" | "best" | "last"; min_wpm: number; live: "off" | "wpm" | "acc" | "both";
+  sound: "off" | "errors" | "all"; caret: "underline" | "line" | "block"; hard: boolean; save: boolean;
+};
+export type ZenFail = "" | "word" | "key" | "acc" | "wpm";
+
 export type SrcWord = { word: string; end: number };
 
 const PUNCT = /[^\p{L}\p{N}_'’-]+/gu;
@@ -86,11 +95,18 @@ export class PortalTest {
   correctKeys = 0;
   totalKeys = 0;
   samples: { wpm: number; raw: number; err: number }[] = [];
+  opts: Partial<ZenOpts>;
+  /** Чем прерван тест; подсказка к последней клавише; слова, где была хоть одна ошибка. */
+  failed: ZenFail = "";
+  note: "" | "shift" | "word" = "";
+  lastOk = true;
+  errWords: number[] = [];
   private secKeys = 0;
   private secErr = 0;
   private secNext = 0;
 
-  constructor(words: string[], mode: ZenMode = "words", limit = 0) {
+  constructor(words: string[], mode: ZenMode = "words", limit = 0, opts: Partial<ZenOpts> = {}) {
+    this.opts = opts;
     this.words = words.length ? [...words] : ["…"];
     this.mode = mode;
     this.limit = limit;
@@ -116,16 +132,30 @@ export class PortalTest {
     if (ok) this.correctKeys++;
     this.secKeys++;
     if (!ok) this.secErr++;
+    this.lastOk = ok;
+    if (!ok && !this.errWords.includes(this.wi)) this.errWords.push(this.wi);
     this.tick(now);
   }
 
-  typeChar(ch: string, now = now0()) {
+  private fail(why: ZenFail, now: number) {
+    if (this.finished) return;
+    this.failed = why;
+    this.finish(now);
+  }
+
+  /** shiftOk=false — прописная набрана не тем Shift (настройка opp_shift). */
+  typeChar(ch: string, now = now0(), shiftOk = true) {
     if (this.finished || !ch) return;
+    const hard = this.opts.difficulty ?? "normal", stop = this.opts.stop ?? "off";
+    this.note = "";
     if (ch === " ") {
       const cur = this.inputs[this.wi]!;
       if (!cur) return;
       this.begin(now);
-      this.key(cur === this.words[this.wi], now);
+      const right = cur === this.words[this.wi];
+      this.key(right, now);
+      if (!right && hard !== "normal") { this.fail("word", now); return; }
+      if (!right && stop !== "off") { this.note = "word"; return; }
       if (this.wi + 1 >= this.words.length) { this.finish(now); return; }
       this.wi++;
       if (this.inputs.length <= this.wi) this.inputs.push("");
@@ -136,17 +166,20 @@ export class PortalTest {
     const cur = this.inputs[this.wi]!;
     const target = this.words[this.wi]!;
     if (cur.length >= target.length + 20) return;
-    const ok = cur.length < target.length && target[cur.length] === ch;
-    this.inputs[this.wi] = cur + ch;
+    const ok = shiftOk && cur.length < target.length && target[cur.length] === ch;
+    if (!shiftOk) this.note = "shift";
+    if (shiftOk && (ok || stop !== "letter")) this.inputs[this.wi] = cur + ch;
     this.key(ok, now);
+    if (!ok && hard === "master") { this.fail("key", now); return; }
     if (this.wi === this.words.length - 1 && this.inputs[this.wi] === target) this.finish(now);
   }
 
   backspace(word = false) {
-    if (this.finished) return;
+    const conf = this.opts.confidence ?? "off";
+    if (this.finished || conf === "max") return;
     const cur = this.inputs[this.wi]!;
     if (cur) { this.inputs[this.wi] = word ? "" : cur.slice(0, -1); return; }
-    if (this.wi > 0 && !this.wordOk(this.wi - 1)) {
+    if (conf === "off" && this.wi > 0 && !this.wordOk(this.wi - 1)) {
       this.inputs.pop();
       this.wi--;
       if (word) this.inputs[this.wi] = "";
@@ -161,8 +194,32 @@ export class PortalTest {
       this.samples.push({ wpm: this.wpm(el), raw: (this.secKeys * 60) / 5, err: this.secErr });
       this.secKeys = this.secErr = 0;
       this.secNext += 1;
+      const why = this.wi >= 3 ? this.below(el) : ""; // первые слова — разгон
+      if (why) { this.fail(why, this.secNext - 1); return; }
     }
     this.checkEnd(now);
+  }
+
+  /** Порог, ниже которого опустился набор. */
+  private below(el: number): ZenFail {
+    if (this.acc() < (this.opts.min_acc || 0)) return "acc";
+    return this.wpm(el) < (this.opts.min_wpm || 0) ? "wpm" : "";
+  }
+
+  /** Где сейчас каретка темпа: [слово, буква]; null — темп выключен или уже закончил. */
+  paceAt(wpm: number, now?: number): [number, number] | null {
+    if (!wpm || !this.started) return null;
+    let n = Math.floor((wpm * 5 / 60) * this.elapsed(now) + 1e-9);
+    for (let k = 0; k < this.words.length; k++) {
+      const len = this.words[k]!.length;
+      if (n <= len) return [k, n];
+      n -= len + 1;
+    }
+    return null;
+  }
+
+  wrongWords(): string[] {
+    return [...new Set(this.errWords.map((k) => this.words[k]!).filter(Boolean))];
   }
 
   private checkEnd(now: number) {
@@ -173,6 +230,7 @@ export class PortalTest {
     if (this.finished) return;
     if (this.t0 === null) this.t0 = now;
     this.tEnd = now;
+    if (!this.failed) this.failed = this.below(this.elapsed());
   }
 
   chars() {

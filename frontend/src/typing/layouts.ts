@@ -54,11 +54,31 @@ const PUNCT_RU: Record<string, [string, boolean]> = {
   "?": ["7", true], "*": ["8", true], "(": ["9", true], ")": ["0", true],
 };
 
+/* QWERTZ и украинская ЙЦУКЕН — отличия от основных раскладок (stamina/layouts.py). */
+const DE_LABELS: Record<string, string> = { y: "Z", z: "Y", ";": "Ö", "'": "Ä", "[": "Ü", "]": "+", "-": "ß", "=": "´", "/": "-", "`": "^", "\\": "#" };
+const DE_KEYS: Record<string, string> = { z: "y", y: "z", ö: ";", ä: "'", ü: "[", ß: "-", "+": "]", "#": "\\", "-": "/", ",": ",", ".": "." };
+const SHIFTED_DE: Record<string, string> = {
+  "!": "1", '"': "2", "§": "3", $: "4", "%": "5", "&": "6", "/": "7", "(": "8", ")": "9",
+  "=": "0", "?": "-", "*": "]", "'": "\\", ";": ",", ":": ".", _: "/", "°": "`",
+};
+const UK_LABELS: Record<string, string> = { s: "І", "'": "Є", "]": "Ї", "`": "'", "\\": "Ґ" };
+const UK_KEYS: Record<string, string> = { і: "s", є: "'", ї: "]", ґ: "\\", "'": "`", "’": "`", ʼ: "`" };
+
+/** Подпись клавиши для раскладки языка текста. */
+export function keyLabel(kid: string, en: string, ru: string, lang: string): string {
+  if (lang === "uk") return UK_LABELS[kid] ?? ru;
+  if (lang === "ru") return ru;
+  return lang === "de" ? DE_LABELS[kid] ?? en : en;
+}
+
 export function keyForChar(char: string | null, lang = "en"): string | null {
   if (!char) return null;
+  const low = char.toLowerCase();
+  if (lang === "de") return SHIFTED_DE[char] ?? DE_KEYS[low] ?? CHAR_TO_KEY[low] ?? null;
+  if (lang === "uk") return UK_KEYS[low] ?? PUNCT_RU[char]?.[0] ?? CHAR_TO_KEY[low] ?? null;
   if (lang === "ru" && char in PUNCT_RU) return PUNCT_RU[char]![0];
   if (char in SHIFTED_EN) return SHIFTED_EN[char]!;
-  return CHAR_TO_KEY[char.toLowerCase()] ?? null;
+  return CHAR_TO_KEY[low] ?? null;
 }
 
 /** Cyrillic letter — для подсказки смены раскладки при ошибке. */

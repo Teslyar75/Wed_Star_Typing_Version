@@ -45,6 +45,8 @@ describe("S1 zone contract", () => {
   it("EN_PAGES совпадает с активными подстраницами English", () => {
     expect([...EN_PAGES]).toEqual([
       "overview",
+      "path",
+      "drills",
       "sets",
       "practice",
       "review",

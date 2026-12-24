@@ -13,6 +13,7 @@ import { holdStageFit, pauseStageFit } from "../shell/stageFit";
 import { useIdle } from "./idleStore";
 import { ti } from "./idleI18n";
 import { dedupeStations, fadeVolume, isIdle, orderStations, stationGenre } from "./idleLogic";
+import { listSlides, mixDeck, needsWhole, slideUrl } from "./slidesApi";
 import "./idle.css";
 
 type Img = {
@@ -25,6 +26,8 @@ type Img = {
   source_url?: string;
   title?: string;
   download_location?: string;
+  /** своё фото, которое показываем целиком */
+  whole?: boolean;
 };
 
 type SkinExtra = {
@@ -61,7 +64,7 @@ function saveStation(skinId: string, name: string) {
 
 export default function IdleSlideshow() {
   const skin = useSkin((s) => s.skin);
-  const { minutes, radio, after, provider } = useIdle();
+  const { minutes, radio, after, provider, photos } = useIdle();
   const [open, setOpen] = useState(false);
   const [imgs, setImgs] = useState<Img[]>([]);
   const [idx, setIdx] = useState(0);
@@ -189,15 +192,34 @@ export default function IdleSlideshow() {
     const fallback: Img[] = [
       { provider: "skin", url: `/skins/${skin.id}/bg1.jpg`, source: "Star Typing", title: skin.id },
     ];
+    void loadStations();
+    /* свои фото — сразу: сеть за снимками скина может отвечать долго */
+    let own: Img[] = [];
+    if (photos !== "skin") {
+      try {
+        own = (await listSlides()).items.filter((s) => s.on).map((s) => ({
+          provider: "mine",
+          url: slideUrl(s, "image"),
+          title: s.name,
+          whole: needsWhole(s.w, s.h, window.innerWidth, window.innerHeight),
+        }));
+      } catch {
+        /* не вошли или нет связи — показываем скин */
+      }
+      if (own.length) setImgs(own);
+      if (own.length && photos === "mine") return;
+    }
+    let pics = fallback;
     try {
       const r = await fetch(`/api/slideshow/images?skin=${encodeURIComponent(skin.id)}&provider=${provider}`);
       const j = r.ok ? await r.json() : null;
-      setImgs(j?.items?.length ? j.items : fallback);
+      if (j?.items?.length) pics = j.items;
     } catch {
-      setImgs(fallback);
+      /* остаётся fallback */
     }
-    void loadStations();
-  }, [skin.id, provider, loadStations]);
+    if (own.length) setIdx((i) => (i % own.length) * 2); // своё фото, что сейчас на экране, не сбиваем
+    setImgs(mixDeck(own, pics, photos));
+  }, [skin.id, provider, photos, loadStations]);
 
   const close = useCallback(() => {
     setOpen(false);
@@ -353,8 +375,12 @@ export default function IdleSlideshow() {
       {imgs.map((im, i) => (
         <div
           key={im.url + i}
-          className={`idle-slide ${i === idx ? "on" : ""}`}
-          style={{ backgroundImage: i === idx || i === (idx + 1) % imgs.length ? `url("${im.url}")` : undefined }}
+          className={`idle-slide ${i === idx ? "on" : ""} ${im.whole ? "whole" : ""}`}
+          style={
+            i === idx || i === (idx + 1) % imgs.length
+              ? ({ [im.whole ? "--own" : "backgroundImage"]: `url("${im.url}")` } as React.CSSProperties)
+              : undefined
+          }
         />
       ))}
       <div className="idle-vignette" />

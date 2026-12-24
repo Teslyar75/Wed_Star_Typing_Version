@@ -1,12 +1,17 @@
 /**
  * АНГЛИЙСКИЙ — 11 подвкладок + хаб-связи (см. docs/web/ENGLISH_LINK_MAP.md).
  */
-import { useEffect, useRef, useState } from "react";
+import { PROGRESS_EVENT } from "../mobileModule/moduleBridge";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "../i18n";
 import { useRadio } from "../radio/radioStore";
 import { useReadingPos } from "../reading/positionStore";
 import { registerGoHandler, setDeepRoute, setZoneScreens } from "../shell/routeStore";
 import { isAbortError } from "../shell/requestEpoch";
+import type { DrillLaunch } from "../languages/DrillsPage";
+import PageGroups, { SettingsGear } from "../languages/PageGroups";
+import PathPage from "../languages/PathPage";
+import DrillsPage from "../languages/DrillsPage";
 import EnglishOverview from "./EnglishOverview";
 import FromBookPage from "./FromBookPage";
 import GrammarPage from "./GrammarPage";
@@ -23,6 +28,8 @@ import type { EnPage, EnProgress, EnSettings } from "./types";
 
 const EN_LABEL: Record<EnPage, string> = {
   overview: "en_overview",
+  path: "lang_group_path",
+  drills: "lang_group_drills",
   sets: "en_sets_hub",
   practice: "en_missions",
   review: "en_systems_check",
@@ -39,6 +46,8 @@ const EN_LABEL: Record<EnPage, string> = {
 /** Порядок верхних вкладок — как на десктопе (stamina/english/screen.py: subpages_for("en")). */
 const PAGES: { id: EnPage; labelKey: string }[] = [
   { id: "overview", labelKey: EN_LABEL.overview },
+  { id: "path", labelKey: EN_LABEL.path },
+  { id: "drills", labelKey: EN_LABEL.drills },
   { id: "sets", labelKey: EN_LABEL.sets },
   { id: "practice", labelKey: EN_LABEL.practice },
   { id: "review", labelKey: EN_LABEL.review },
@@ -55,6 +64,8 @@ const PAGES: { id: EnPage; labelKey: string }[] = [
 /** Корневые селекторы активной EN-поверхности — скрытая подстраница не должна оставаться в DOM. */
 export const EN_SURFACE: Record<EnPage, string> = {
   overview: ".en-overview-grid",
+  path: ".path-page",
+  drills: ".drills-page",
   sets: ".en-starmaps",
   practice: ".en-missions, .en-mission-flight, .en-mission-debrief",
   review: ".en-review",
@@ -117,7 +128,7 @@ function writeLastScan(word: string) {
   }
 }
 
-export default function EnglishPanel() {
+export default function EnglishPanel({ lead }: { lead?: ReactNode } = {}) {
   const textId = useReadingPos((s) => s.textId);
   const sentenceId = useReadingPos((s) => s.sentenceId);
   const [page, setPage] = useState<EnPage>(() => {
@@ -216,7 +227,7 @@ export default function EnglishPanel() {
     };
   }, []);
 
-  const reloadMeta = async (signal?: AbortSignal) => {
+  const reloadMeta = async (signal?: AbortSignal, keepMission = false) => {
     const alive = () => !signal?.aborted;
     // прогресс — первым и отдельно: UI не ждёт склад/книги
     try {
@@ -232,7 +243,7 @@ export default function EnglishPanel() {
       if (alive() && s.ok) {
         const j = (await s.json()) as EnSettings;
         setSettings(j);
-        if (j.current_set) setMissionSet(j.current_set);
+        if (j.current_set && !keepMission) setMissionSet(j.current_set);
       }
     } catch (e) {
       if (isAbortError(e) || !alive()) return;
@@ -270,6 +281,21 @@ export default function EnglishPanel() {
     void reloadMeta(ac.signal);
     return () => ac.abort();
   }, [page]);
+
+  // Прогресс изменился в «Мобильном модуле»: обновить счётчики, не трогая начатую миссию.
+  useEffect(() => {
+    let ac = new AbortController();
+    const on = () => {
+      ac.abort();
+      ac = new AbortController();
+      void reloadMeta(ac.signal, true);
+    };
+    window.addEventListener(PROGRESS_EVENT, on);
+    return () => {
+      window.removeEventListener(PROGRESS_EVENT, on);
+      ac.abort();
+    };
+  }, []);
 
   useEffect(() => {
     if (textId == null) {
@@ -321,7 +347,15 @@ export default function EnglishPanel() {
 
   const lastScanWord = () => scanSeed.trim() || scanQ.trim() || readLastScan();
 
+  /** тренажёр, открытый из урока «Пути» */
+  const [drill, setDrill] = useState<DrillLaunch | null>(null);
+  const openDrill = (x: DrillLaunch) => {
+    setDrill(x);
+    setPage("drills");
+  };
+
   const go = (name: EnPage) => {
+    setDrill(null);
     if (name === "sets") {
       setHubTab("std");
       setScanBack("sets");
@@ -399,19 +433,15 @@ export default function EnglishPanel() {
   return (
     <div className="english" data-en-page={page} data-testid="en-panel">
       <div className="en-nav-row">
-        <div className="bridge-actions en-nav">
-          {PAGES.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              data-en-nav={p.id}
-              className={`hud-btn ${page === p.id ? "amber" : ""}`}
-              onClick={() => go(p.id)}
-            >
-              {navLabel(p.id, t(p.labelKey))}
-            </button>
-          ))}
-        </div>
+        <PageGroups
+          attr="en"
+          ids={PAGES.map((p) => p.id)}
+          page={page}
+          due={prog.due}
+          label={(id) => navLabel(id as EnPage, t(EN_LABEL[id as EnPage]))}
+          onGo={(id) => go(id as EnPage)}
+          lead={lead}
+        />
         <form
           className="en-scan-form"
           onSubmit={(e) => {
@@ -427,6 +457,7 @@ export default function EnglishPanel() {
             aria-label={t("en_scan")}
           />
         </form>
+        <SettingsGear attr="en" page={page} onGo={(id) => go(id as EnPage)} />
       </div>
 
       {seedHint ? <p className="muted en-seed-hint">{seedHint}</p> : null}
@@ -461,6 +492,10 @@ export default function EnglishPanel() {
           onScanWord={(w) => openScanner(w, "overview")}
         />
       )}
+
+      {page === "path" && <PathPage code="en" onDrill={openDrill} onDuck={onDuck} />}
+
+      {page === "drills" && <DrillsPage code="en" launch={drill} onDuck={onDuck} />}
 
       {page === "sets" && (
         <SetsHubPage

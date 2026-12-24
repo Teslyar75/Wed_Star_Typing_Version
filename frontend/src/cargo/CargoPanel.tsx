@@ -2,11 +2,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { t } from "../i18n";
 import {
-  DEFAULT_CARGO_OPTS,
   detectLangName,
   fmtEta,
   fmtInt,
   loadCargoBoard,
+  loadCargoOpts,
   PENDING_CARGO_KEY,
   prepareOnServer,
   processText,
@@ -14,6 +14,8 @@ import {
   type GlueResult,
   type CargoOpts,
 } from "./processText";
+import CardSentencesModal from "./CardSentencesModal";
+import { isForeignCards } from "./cardSentences";
 
 type Props = {
   onOpenBridge?: () => void;
@@ -28,20 +30,19 @@ const OPTS: { key: keyof CargoOpts; titleKey: string; descKey: string; def: bool
   { key: "glue", titleKey: "opt_glue", descKey: "opt_glue_desc", def: true },
 ];
 
-function loadOpts(): CargoOpts {
-  try {
-    const raw = localStorage.getItem("st_cargo_opts");
-    if (!raw) return { ...DEFAULT_CARGO_OPTS };
-    return { ...DEFAULT_CARGO_OPTS, ...JSON.parse(raw) };
-  } catch {
-    return { ...DEFAULT_CARGO_OPTS };
-  }
-}
-
 export default function CargoPanel({ onOpenBridge }: Props) {
   const [raw, setRaw] = useState("");
   const [original, setOriginal] = useState<string | null>(null);
-  const [opts, setOpts] = useState<CargoOpts>(loadOpts);
+  const [picked, setOpts] = useState<CargoOpts>(loadCargoOpts);
+  const [cardsOpen, setCardsOpen] = useState(false);
+  /* Немецкие, французские… предложения из карточек не режем как склейки — ни до, ни после «Применить к тексту». */
+  const opts = useMemo<CargoOpts>(() => {
+    const plain = { ...picked, glue: false };
+    const foreign =
+      isForeignCards(raw) ||
+      (original !== null && isForeignCards(original) && processText(original, plain) === processText(raw, plain));
+    return foreign ? plain : picked;
+  }, [picked, raw, original]);
   const [readonly, setReadonly] = useState(false);
   const [status, setStatus] = useState("");
   const [boardTick, setBoardTick] = useState(0);
@@ -69,8 +70,8 @@ export default function CargoPanel({ onOpenBridge }: Props) {
   const progressPct = sameBoard && board && board.text.length ? Math.round((board.index / board.text.length) * 100) : 0;
 
   useEffect(() => {
-    localStorage.setItem("st_cargo_opts", JSON.stringify(opts));
-  }, [opts]);
+    localStorage.setItem("st_cargo_opts", JSON.stringify(picked));
+  }, [picked]);
 
   useEffect(() => {
     if (!adapted) {
@@ -135,6 +136,18 @@ export default function CargoPanel({ onOpenBridge }: Props) {
     URL.revokeObjectURL(a.href);
   };
 
+  /** Исходник для переводчика: загруженный текст, если поле с тех пор не правили. */
+  const source = original !== null && processText(original, opts) === local ? original : raw;
+
+  const onCards = (text: string, append: boolean) => {
+    const old = raw.trimEnd();
+    if (!append && old && !window.confirm(t("Заменить текст в поле предложениями из карточек?"))) return;
+    const next = append && old ? `${old}\n${text}` : text;
+    setOriginal(next);
+    setRaw(next);
+    setCardsOpen(false);
+  };
+
   const saveBoard = useCallback(
     async (start: boolean, fromIndex = 0) => {
       const adapted = await finalText();
@@ -144,7 +157,7 @@ export default function CargoPanel({ onOpenBridge }: Props) {
       }
       saveCargoBoard({
         text: adapted,
-        original: original ?? raw,
+        original: source,
         index: fromIndex,
       });
       setBoardTick((x) => x + 1);
@@ -159,12 +172,12 @@ export default function CargoPanel({ onOpenBridge }: Props) {
           text: adapted,
           lang: /[а-яё]/i.test(adapted) ? "ru" : "en",
           index: fromIndex,
-          original: original ?? raw,
+          original: source,
         }),
       );
       onOpenBridge?.();
     },
-    [finalText, onOpenBridge, original, raw],
+    [finalText, onOpenBridge, source],
   );
 
   const previewInfo = !adapted
@@ -191,6 +204,9 @@ export default function CargoPanel({ onOpenBridge }: Props) {
           hidden
           onChange={(e) => void onFile(e.target.files?.[0] ?? null)}
         />
+        <button type="button" className="hud-btn amber" onClick={() => setCardsOpen(true)}>
+          {t("ИЗ КАРТОЧЕК СЛОВ")}
+        </button>
         <button type="button" className="hud-btn" onClick={() => fileRef.current?.click()}>
           {t("open_file")}
         </button>
@@ -229,7 +245,7 @@ export default function CargoPanel({ onOpenBridge }: Props) {
           <h3>{t("text_processing")}</h3>
           <ul className="cargo-opts">
             {OPTS.map((o) => {
-              const on = opts[o.key];
+              const on = picked[o.key];
               return (
                 <li key={o.key}>
                   <button
@@ -287,6 +303,7 @@ export default function CargoPanel({ onOpenBridge }: Props) {
           </button>
         </div>
       </footer>
+      {cardsOpen ? <CardSentencesModal onClose={() => setCardsOpen(false)} onText={onCards} /> : null}
     </section>
   );
 }

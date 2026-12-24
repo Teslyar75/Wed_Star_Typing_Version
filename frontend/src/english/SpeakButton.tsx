@@ -10,9 +10,11 @@ type Props = {
   onDuck?: (on: boolean) => void;
   /** lang принудительно; иначе определяется по тексту (en / ru) */
   lang?: string;
+  /** определённый диктор HD; иначе — выбранный в настройках */
+  voice?: string;
 };
 
-export default function SpeakButton({ text, label, rate = 1, className = "hud-btn", onDuck, lang }: Props) {
+export default function SpeakButton({ text, label, rate = 1, className = "hud-btn", onDuck, lang, voice }: Props) {
   const [reading, setReading] = useState(false);
   const [hint, setHint] = useState("");
 
@@ -24,6 +26,7 @@ export default function SpeakButton({ text, label, rate = 1, className = "hud-bt
       text,
       lang,
       rate,
+      ...(voice ? { voice, engine: "hd" as const } : {}),
       onStart: () => setReading(true),
       onEnd: () => {
         setReading(false);

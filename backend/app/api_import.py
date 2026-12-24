@@ -172,7 +172,7 @@ def commit(
         res["report"]["skipped"].append(f"library: {type(e).__name__}")
     res["report"].pop("_library", None)
     if body.mode == "new":
-        _set_cookie(response, make_token(pilot.id))
+        _set_cookie(response, make_token(pilot))
         if len(_PREVIEWS.get(body.token, (0, []))[1]) <= 1:
             _PREVIEWS.pop(body.token, None)
     return {"pilot": {"id": pilot.id, "callsign": pilot.callsign, "xp": pilot.xp, "skin": pilot.skin,
