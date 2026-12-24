@@ -40,6 +40,7 @@ from app.api_trainers import router as trainers_router
 from app.api_trainer_progress import router as trainer_progress_router
 from app.api_terraformer import router as terraformer_router
 from app.api_radio import router as radio_router
+from app.api_journal import router as journal_router
 from app.api_slides import router as slides_router
 from app.api_slideshow import router as slideshow_router
 from app.api_reader import router as reader_router
@@ -115,6 +116,7 @@ app.include_router(import_router)
 app.include_router(integration_router)  # вход с десктопа, «Путь», обмен прогрессом
 app.include_router(radio_router)
 app.include_router(slideshow_router)
+app.include_router(journal_router)  # журнал занятий всех приложений
 app.include_router(slides_router)  # свои фотографии пилота
 app.include_router(lounge_router)
 app.include_router(trainers_router)

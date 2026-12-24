@@ -21,7 +21,7 @@ from typing import Any
 from sqlalchemy import BigInteger, Boolean, DateTime, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
-from app import word_sort
+from app import study_log, word_sort
 from app.db import Base
 
 #: Настройки по умолчанию — зеркало stamina/languages/core/progress.py.
@@ -444,6 +444,8 @@ class Progress:
                 "quality": quality,
             }
         )
+        study_log.add(self.db, self.pilot_id, section=mode or "practice", lang=self.lang_code, ref=slug,
+                      ok=bool(correct))
         if correct:
             self.add_xp(1, f"attempt:{mode}")
         self.save()

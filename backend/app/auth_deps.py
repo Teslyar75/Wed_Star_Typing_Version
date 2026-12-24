@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import Cookie, Depends, Header, HTTPException
+from fastapi import Cookie, Depends, Header, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.db import get_db
@@ -25,7 +25,12 @@ def get_optional_pilot(
     db: Session = Depends(get_db),
     st_token: str | None = Cookie(default=None),
     authorization: str | None = Header(default=None),
+    request: Request = None,
 ) -> Pilot | None:
+    if request is not None:
+        from app.study_log import client_of
+
+        db.info["client"] = client_of(request.headers)     # откуда занятие — для журнала
     pid = decode_token(st_token) if st_token else None
     if pid is None:
         bearer = _bearer_token(authorization)

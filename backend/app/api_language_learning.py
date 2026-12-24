@@ -36,7 +36,7 @@ from app.language_progress import (
 )
 from app.pilots import Pilot
 from app import course_progress as course
-from app import localize, word_sort
+from app import localize, study_log, word_sort
 
 router = APIRouter(prefix="/api/languages/{code}", tags=["language-learning"])
 
@@ -927,6 +927,9 @@ def language_warehouse_attempt(
     if not slug:
         raise HTTPException(400, "empty slug")
     progress = load_progress(db, pilot.id, code)
+    study_log.add(db, pilot.id, section="warehouse", lang=code, ref=slug, score=int(body.score),
+                  ok=int(body.score) >= 80)
+    db.commit()
     return progress.record_quality(slug, int(body.score), body.goal)
 
 
@@ -1147,6 +1150,10 @@ def grammar_check(
         expected_strings = [str(a) for a in expected]
         accepted = _accepted_answers(code, expected_strings, typ)
         correct = body.answer.strip() in accepted
+        if pilot:
+            study_log.add(db, pilot.id, section="grammar", lang=code, ref=f"{body.lesson_id}:{body.drill_id}",
+                          ok=correct, checked=True)
+            db.commit()
         if correct and pilot:
             course.mark_worked(
                 db, pilot.id, code, "exercise",

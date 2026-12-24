@@ -1,5 +1,6 @@
 /** Страница «Журнал» (log) — история изучения. */
 import { t } from "../i18n";
+import StudyLine from "../journal/StudyLine";
 import type { LangCode, LanguageProfile, LanguageProgress  } from "./types";
 
 type Props = {
@@ -12,6 +13,7 @@ type Props = {
 };
 
 export default function LanguagesLogPage({
+  lang,
   progress,
   onReviewMistakes,
   onOpenWord,
@@ -33,6 +35,8 @@ export default function LanguagesLogPage({
           {t("en_acc_answers").replace("{0}", String(attempts.length))}
         </span>
       </div>
+
+      <StudyLine lang={lang} />
 
       <ul className="lang-words-list">
         {attempts.map((a, i) => {

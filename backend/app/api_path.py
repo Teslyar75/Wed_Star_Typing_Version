@@ -25,6 +25,7 @@ from app import course_progress as course
 from app import english_packs as packs
 from app import grammar_data as gdata
 from app import lesson_path as lp
+from app import study_log
 from app.auth_deps import get_current_pilot, get_optional_pilot
 from app.db import get_db
 from app.pilots import Pilot, is_developer
@@ -344,6 +345,9 @@ def path_result(code: str, level: str, n: int, body: ResultIn, db: Session = Dep
     # Перечитываем перед записью: модуль мог сохранить своё между запросами.
     progress = _load(row)
     progress[me.key(it)] = rec
+    if body.score is not None and (it["kind"] != "verb" or body.step is None):     # время глагола запишет _share_verb
+        study_log.add(db, pilot.id, section="path", lang=code, ref=me.key(it), score=body.score,
+                      ok=body.score >= lp.PASS_SCORE)
     row.progress = json.dumps(progress, ensure_ascii=False)
     db.commit()
     if it["kind"] == "verb":

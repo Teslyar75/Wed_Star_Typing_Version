@@ -8907,6 +8907,11 @@ html {
   overflow: hidden;
   padding: 0.05rem 0.15rem 0.35rem;
 }
+.study-line {
+  flex: 0 0 auto;
+  margin: 0;
+  font-size: 0.85rem;
+}
 .en-log-tabs {
   display: flex;
   flex-wrap: wrap;

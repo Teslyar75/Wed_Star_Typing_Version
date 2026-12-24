@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from "react";
 import { getLang, t } from "../i18n";
+import StudyLine from "../journal/StudyLine";
 import { enRank, skinRank } from "../theme/voice";
 
 type ModeAcc = { ok: number; n: number; pct: number | null };
@@ -157,6 +158,8 @@ export default function LogPage({ onReviewMistakes, onMissionMistakes, onOpenWor
           </span>
         </button>
       </div>
+
+      <StudyLine lang="en" />
 
       {tab === "progress" ? (
         <div className="en-log-pane en-log-pane-progress" role="tabpanel">

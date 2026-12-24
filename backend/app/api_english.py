@@ -28,7 +28,7 @@ from app import english_quality as qeng
 from app import grammar_data as gdata
 from app import book_cards
 from app import course_progress as course
-from app import word_sort
+from app import study_log, word_sort
 
 router = APIRouter(prefix="/api/english", tags=["english"])
 
@@ -1104,12 +1104,14 @@ def review(
 
 
 def _record_speech_attempt(
-    db: Session, pilot: Pilot | None, word_id: int, mode: str, score: int
+    db: Session, pilot: Pilot | None, word_id: int, mode: str, score: int, checked: bool = False
 ) -> tuple[bool, int]:
     """One attempt row and XP, shared by /attempt and /asr."""
     pid = pilot.id if pilot else 0
     ok = 1 if score >= 60 else 0
-    db.add(SpeechAttempt(pilot_id=pid, word_id=word_id, mode=mode, score=score, ok=ok))
+    row = SpeechAttempt(pilot_id=pid, word_id=word_id, mode=mode, score=score, ok=ok)
+    row.study_checked = checked       # для журнала: оценку поставил сервер
+    db.add(row)
     # XP as desktop scanner speaking: 5 / 3 / 0
     xp = 5 if score >= 85 else (3 if score >= 60 else 0)
     if xp and word_id:
@@ -1212,7 +1214,7 @@ async def english_asr(
         score, marks, heard = score_best(expected, alts, target)
 
     label, color = verdict(score)
-    _record_speech_attempt(db, pilot, word_id, 'speaking', score)
+    _record_speech_attempt(db, pilot, word_id, 'speaking', score, checked=True)
     return {
         "ok": True,
         "engine": "vosk-server",
@@ -2972,6 +2974,7 @@ def word_formation_rep(
     if counted:
         reps[eid] = int(reps.get(eid) or 0) + 1
     data["wf_reps"] = reps
+    study_log.add(db, pid, section="formation", lang="en", ref=f"wf:{eid}", score=score, ok=counted)
     row = db.query(EnglishSettings).filter_by(pilot_id=pid).first()
     if row is None:
         row = EnglishSettings(pilot_id=pid, data=json.dumps(data, ensure_ascii=False))
@@ -3119,6 +3122,10 @@ def grammar_check_en(
     correct, answers = gdata.answer_verdict(ex, body.answer, allow_index=(src == "murphy"))
     lesson_id = str(data.get("id") or body.lesson_id).lower()
     drill_id = body.drill_id.lower()
+    if pilot:
+        study_log.add(db, pilot.id, section="grammar", lang="en", ref=f"{lesson_id}:{drill_id}", ok=correct,
+                      checked=True)
+        db.commit()
     if correct and pilot:
         course.mark_worked(
             db, pilot.id, "en", "exercise", course.exercise_key(lesson_id, drill_id)
@@ -3643,6 +3650,7 @@ def phrasal_verbs_reps_record(
     eid = body.entry_id.strip()
     row = db.query(PhrasalRep).filter_by(pilot_id=pid, entry_id=eid).first()
     incremented = int(body.score) > PHRASAL_REP_THRESHOLD
+    study_log.add(db, pid, section="phrasal", lang="en", ref=f"pv:{eid}", score=int(body.score), ok=incremented)
     if incremented:
         if row is None:
             row = PhrasalRep(pilot_id=pid, entry_id=eid, count=1)
@@ -3650,7 +3658,7 @@ def phrasal_verbs_reps_record(
         else:
             row.count = int(row.count or 0) + 1
             row.updated_at = datetime.utcnow()
-        db.commit()
+    db.commit()
     count = int(row.count or 0) if row is not None else 0
     target = _get_phrasal_rep_target(db, pid)
     return {
@@ -3719,6 +3727,7 @@ def verbs_save_score(
         row.best_score = max(int(row.best_score or 0), sc)
         row.updated_at = datetime.utcnow()
     passed = sc >= 80
+    study_log.add(db, pid, section="verbs", lang="en", ref=f"v:{key}", score=sc, ok=passed)
     if passed and pid:
         course.mark_worked(db, pid, "en", "verb", course.verb_key(lemma))
     db.commit()
@@ -3755,6 +3764,9 @@ def verbs_progress(
     deck = VerbDeck(db, pilot)
     if pilot:
         deck.record(lemma, body.step, score=body.score, mark=body.mark or "")
+        if body.score is not None and body.step is None:
+            study_log.add(db, pilot.id, section="verbs", lang="en", ref=f"v:{lemma}", score=body.score,
+                          ok=body.score >= 80)
         db.commit()
     return {**saved, "item": deck.item(verb)}
 
@@ -4346,15 +4358,15 @@ def practice_attempt(
     if counted:
         rep.good = int(rep.good or 0) + 1
     rep.updated_at = datetime.utcnow()
-    db.add(
-        SpeechAttempt(
-            pilot_id=pilot.id,
-            word_id=int(chosen.get("word_id") or 0),
-            mode="practice",
-            score=int(body.score),
-            ok=1 if counted else 0,
-        )
+    attempt = SpeechAttempt(
+        pilot_id=pilot.id,
+        word_id=int(chosen.get("word_id") or 0),
+        mode="practice",
+        score=int(body.score),
+        ok=1 if counted else 0,
     )
+    attempt.study_task = task.id      # для журнала: чьё это задание
+    db.add(attempt)
     db.commit()
     view = _practice_view(db, task, pilot.id)
     row = next(i for i in view["items"] if i["key"] == item_key)
