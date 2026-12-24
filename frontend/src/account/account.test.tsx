@@ -11,7 +11,7 @@ import { TEXTS } from "./texts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const INFO: Info = { public: false, mail: false, password_min: 8, pilot: "", account: "" };
+const INFO: Info = { public: false, mail: false, password_min: 8, pilot: "", account: "", google: "", google_as: "", has_password: true };
 const ME = { id: 1, callsign: "Ada", skin: "spaceship", xp: 0, is_guest: false, is_teacher: false };
 let host: HTMLDivElement;
 let root: Root;
@@ -167,4 +167,58 @@ it("shows the GitHub code and waits for the confirmation", async () => {
   await act(async () => void (await vi.advanceTimersByTimeAsync(5000)));
   expect(host.textContent).toContain(TEXTS.ru!.dev_yes);
   expect(host.textContent).not.toContain("ABCD-1234");
+});
+
+/** Подменный скрипт Google: кнопка — обычная, пропуск — строка. */
+const fakeGoogle = () => {
+  let cb: (r: { credential?: string }) => void;
+  let seen = "";
+  (window as any).google = { accounts: { id: {
+    initialize: (o: any) => { cb = o.callback; seen = o.nonce; },
+    renderButton: (el: HTMLElement) => el.append(Object.assign(document.createElement("button"), { type: "button", textContent: "G", onclick: () => cb({ credential: "token-" + seen }) })),
+  } } };
+};
+const G = { ...INFO, google: "1.apps.googleusercontent.com" };
+
+it("Google: a new person picks a nickname, and only then the account appears", async () => {
+  fakeGoogle();
+  const done = vi.fn();
+  reply = (url, _m, body) =>
+    url.endsWith("/google/nonce") ? [200, { nonce: "n1" }]
+    : url.endsWith("/auth/google") ? (body.nickname ? [200, {}] : [200, { new: true, nickname: "Mila", email: "m@example.com" }]) : undefined;
+  await show(<AccountForm info={G} onDone={done} />);
+  await settle();
+  await click("G");
+  expect(host.textContent).toContain("m@example.com");
+  expect(host.querySelector("[name=password]")).toBeNull();
+  expect(done).not.toHaveBeenCalled();
+  await submit();
+  expect(calls.filter((c) => c.url.endsWith("/auth/google")).at(-1)!.body).toMatchObject({ credential: "token-n1", nickname: "Mila", keep_current: false });
+  expect(done).toHaveBeenCalledWith(ME);
+});
+
+it("Google: no Client ID — no button and no request to Google", async () => {
+  await show(<AccountForm info={INFO} onDone={vi.fn()} />);
+  await settle();
+  expect(host.querySelector(".acc-google")).toBeNull();
+  expect(calls.some((c) => c.url.includes("google"))).toBe(false);
+});
+
+it("Google: an account without a password sets one after confirming with Google", async () => {
+  fakeGoogle();
+  reply = (url) =>
+    url.endsWith("/auth/info") ? [200, { ...G, pilot: "Ada", account: "Ada", google_as: "a@example.com", has_password: false }]
+    : url.endsWith("/sessions") ? [200, { sessions: [] }]
+    : url.endsWith("/me/summary") ? [200, { account: { email: "", email_verified: false } }]
+    : url.endsWith("/google/nonce") ? [200, { nonce: "n2" }]
+    : url.endsWith("/auth/password") ? [200, {}] : undefined;
+  await show(<AccountPanel />);
+  await settle();
+  expect(host.querySelector("[data-acc=google]")!.textContent).toContain(TEXTS.ru!.e_need_password);
+  await click(TEXTS.ru!.set_pass!);
+  expect(host.querySelector("[name=old]")).toBeNull();
+  await type("[name=new]", "lodka12345");
+  await settle();
+  await click("G");
+  expect(calls.find((c) => c.url.endsWith("/auth/password"))!.body).toEqual({ old: "", new: "lodka12345", google: "token-n2" });
 });

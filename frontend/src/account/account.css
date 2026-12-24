@@ -25,3 +25,5 @@
 .acc-link { align-self: start; padding: 0; font: inherit; cursor: pointer; background: none; border: 0;
   color: var(--st-cyan); text-decoration: underline; }
 .acc-list .acc-share { flex-basis: 100%; cursor: pointer; }
+
+.acc-google { min-height: 44px; max-width: 100%; color-scheme: light; }

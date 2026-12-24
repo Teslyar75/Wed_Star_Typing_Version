@@ -1,7 +1,8 @@
 /** Аккаунт, права через GitHub и группы — backend/app/api_accounts.py, github_rights.py, api_teacher.py. */
 import { ta } from "./texts";
 
-export type Info = { public: boolean; mail: boolean; password_min: number; pilot: string; account: string };
+export type Info = { public: boolean; mail: boolean; password_min: number; pilot: string; account: string;
+  /** Client ID; пусто — входа через Google нет */ google: string; google_as: string; has_password: boolean };
 export type Session = { sid: string; client: string; device: string; current: boolean; last_seen_at: string | null };
 export type Github = { enabled: boolean; login: string; developer: boolean; repo: string };
 export type Group = { id: number; name: string; teacher: string; joined?: boolean; share_activity?: boolean };

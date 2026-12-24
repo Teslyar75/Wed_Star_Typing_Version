@@ -39,6 +39,7 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
       SMTP_SSL: ${SMTP_SSL:-0}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-Ov23liYTo28G7TRW4otX}
       DEV_PILOTS: ${DEV_PILOTS:-George Orwell}
       VOSK_MODEL_DIR: /models/vosk-model-small-en-us-0.15

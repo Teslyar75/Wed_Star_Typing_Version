@@ -157,7 +157,7 @@ def test_creating_an_account_for_a_pilot_does_not_open_another_one():
     b.enter(nickname=nick())
     pilot = Browser()
     pilot.sub = b.sub
-    r = pilot.http.post("/api/pilots", json={"callsign": nick(), "pin": "4821"})
+    r = pilot.http.post("/api/pilots/register", json={"callsign": nick(), "pin": "4821"})
     assert r.status_code == 200, r.text
     assert pilot.enter(keep_current=True).json()["detail"]["code"] == "google_taken"
 

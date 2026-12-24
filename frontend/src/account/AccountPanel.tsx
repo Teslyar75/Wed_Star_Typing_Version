@@ -4,6 +4,8 @@ import { getLang } from "../i18n";
 import AccountForm from "./AccountForm";
 import { api, ApiError, AUTH, errorText, fetchMe, type Info, type Me, type Session } from "./api";
 import GithubCard from "./GithubCard";
+import GoogleButton from "./GoogleButton";
+import GoogleCard from "./GoogleCard";
 import GroupsCard from "./GroupsCard";
 import PasswordField from "./PasswordField";
 import { ta } from "./texts";
@@ -67,14 +69,13 @@ export default function AccountPanel() {
       setError(errorText(e));
     }
   };
-  const save = (e: React.FormEvent) => {
-    e.preventDefault();
+  // Пароля нет — вместо него подтверждает свежий вход через Google.
+  const save = (google = "") =>
     void run(async () => {
-      if (open === "pass") await api(AUTH + "password", { old, new: fresh });
-      else await api(AUTH + "email", { email: addr.trim(), password: old });
+      if (open === "pass") await api(AUTH + "password", { old, new: fresh, google });
+      else await api(AUTH + "email", { email: addr.trim(), password: old, google });
       show("");
     }, ta("ready"));
-  };
 
   if (state === "load") return <p className="muted">…</p>;
   if (state !== "ok" || !info || !me)
@@ -106,7 +107,7 @@ export default function AccountPanel() {
                 {ta("other_device")}
               </button>
               <button type="button" className="hud-btn" aria-expanded={open === "pass"} onClick={() => show(open === "pass" ? "" : "pass")}>
-                {ta("change_pass")}
+                {ta(info.has_password ? "change_pass" : "set_pass")}
               </button>
             </div>
             {code ? (
@@ -142,24 +143,38 @@ export default function AccountPanel() {
               </form>
             ) : null}
             {open ? (
-              <form className="acc-edit" onSubmit={save}>
+              <form
+                className="acc-edit"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (info.has_password) save();
+                }}
+              >
                 {open === "email" ? (
                   <label className="ce-field">
                     <span>{ta("email")}</span>
                     <input type="email" name="email" autoComplete="email" maxLength={254} value={addr} onChange={(e) => setAddr(e.target.value)} />
                   </label>
                 ) : null}
-                <PasswordField name="old" label={ta("pass_now")} value={old} onChange={setOld} />
+                {info.has_password ? <PasswordField name="old" label={ta("pass_now")} value={old} onChange={setOld} /> : null}
                 {open === "pass" ? (
                   <>
                     <PasswordField name="new" fresh label={ta("pass_new")} value={fresh} onChange={setFresh} />
                     <p className="muted">{ta("change_about")}</p>
                   </>
                 ) : null}
+                {info.has_password ? null : (
+                  <>
+                    <p className="muted">{ta("google_confirm")}</p>
+                    <GoogleButton clientId={info.google} onCredential={save} />
+                  </>
+                )}
                 <div className="acc-row">
-                  <button type="submit" className="hud-btn amber">
-                    {ta("save")}
-                  </button>
+                  {info.has_password ? (
+                    <button type="submit" className="hud-btn amber">
+                      {ta("save")}
+                    </button>
+                  ) : null}
                   <button type="button" className="hud-btn" onClick={() => show("")}>
                     {ta("cancel")}
                   </button>
@@ -185,6 +200,7 @@ export default function AccountPanel() {
         {note ? <p role="status" className="acc-ok">{note}</p> : null}
         {error ? <p role="alert" className="acc-bad">{error}</p> : null}
       </section>
+      {info.account ? <GoogleCard info={info} onChange={() => void run(async () => undefined, ta("ready"))} /> : null}
       {info.account && sessions.length ? (
         <section className="inst-panel ach-section" data-acc="devices">
           <h3>{ta("devices")}</h3>
