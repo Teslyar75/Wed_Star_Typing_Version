@@ -99,15 +99,19 @@ app.add_middleware(
 )
 
 from app import localize
+from app.auth_deps import SecureCookies
+from app.github_rights import router as github_router
 
 app.middleware("http")(localize.middleware)  # переводы карточек — на языке интерфейса
 
+app.add_middleware(SecureCookies)
 app.include_router(texts_router)
 app.include_router(library_router)
 app.include_router(catalog_router)
 app.include_router(sessions_router)
 app.include_router(pilots_router)
 app.include_router(accounts_router)  # вход по нику, /me/summary, рейтинг
+app.include_router(github_router)  # права разработчика через GitHub
 app.include_router(quotes_router)
 app.include_router(reader_router)
 app.include_router(english_router)

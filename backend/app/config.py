@@ -1,3 +1,4 @@
+import ipaddress
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -15,6 +16,16 @@ class Settings(BaseSettings):
     # dev: разрешить встроенный ключ (только локально/тесты). В проде задайте SECRET_KEY.
     allow_dev_secret: bool = False
     secret_key_file: str = "./.jwt_secret"
+    # Сервер открыт в интернет? Пусто — решаем по PUBLIC_DOMAIN; 1/0 — сказать прямо.
+    public_server: str = ""
+    public_domain: str = ""
+    # Почта: восстановление пароля, позже — сводки учителю. Пусто = писем нет.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_ssl: bool = False  # True — порт 465; иначе STARTTLS
     stamina_repo_root: Path | None = None
     # READ-ONLY каталог %APPDATA%\Stamina (хоста) для переноса профиля по имени + PIN.
     # Пусто = функция выключена (503 desktop_data_unavailable).
@@ -46,6 +57,9 @@ class Settings(BaseSettings):
     # Разработчик видит все разделы и наборы сразу; остальным доступ открывается
     # постепенно по прогрессу. Список callsign/id через запятую, пусто = никого.
     dev_pilots: str = "George Orwell"
+    # Права разработчика соавторам репозитория: вход кодом устройства. Client ID — не секрет.
+    github_client_id: str = "Ov23liYTo28G7TRW4otX"
+    github_repo: str = "Teslyar75/My_Stamina"
     # Runtime-файл моста (порт после автовыбора). В Docker: /runtime/opencode_bridge.json
     orion_opencode_runtime: str = "/runtime/opencode_bridge.json"
     web_update_url: str = "http://host.docker.internal:8766"
@@ -57,6 +71,20 @@ class Settings(BaseSettings):
     upload_max_doc_bytes: int = 8 * 1024 * 1024
     upload_max_text_chars: int = 2_000_000
     upload_max_epub_uncompressed: int = 80 * 1024 * 1024
+
+    def is_public(self) -> bool:
+        """Сервер виден из интернета: никаких открытых списков экипажа и входа без кода."""
+        flag = self.public_server.strip().lower()
+        if flag:
+            return flag in ("1", "true", "yes", "on")
+        host = self.public_domain.strip().lower().split("://")[-1].split("/")[0]
+        host = host[1:].split("]")[0] if host.startswith("[") else host.split(":")[0]
+        if not host or host == "localhost" or host.endswith((".localhost", ".local", ".lan")):
+            return False
+        try:
+            return ipaddress.ip_address(host).is_global
+        except ValueError:
+            return True
 
     def repo_root(self) -> Path:
         """Корень с пакетом stamina (десктоп) или этот репозиторий.
@@ -90,7 +118,9 @@ class Settings(BaseSettings):
 settings = Settings()
 
 
-WEAK_SECRETS = {DEFAULT_SECRET, "change-me-in-prod", "changeme", "secret", ""}
+# Последний ключ долго стоял запасным в docker-compose.yml: он опубликован вместе с кодом.
+WEAK_SECRETS = {DEFAULT_SECRET, "change-me-in-prod", "changeme", "secret", "",
+                "local-dev-star-typing-jwt-secret-key-32b"}
 
 
 def check_secret() -> None:

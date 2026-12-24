@@ -6,6 +6,8 @@ import { t, getLang } from "../i18n";
 import { skinRank } from "../theme/voice";
 import MonkeytypePanel from "./MonkeytypePanel";
 import AchievementsPanel from "../achievements/AchievementsPanel";
+import AccountPanel from "../account/AccountPanel";
+import { ta } from "../account/texts";
 import { useMt } from "../zen/mtStore";
 
 type Summary = {
@@ -98,7 +100,7 @@ export default function FlightLogPanel({ onOpenBridge, onOpenHonor, achievements
   const [keys, setKeys] = useState<KeyRate[]>([]);
   const [heatLang, setHeatLang] = useState<"en" | "de" | "ru" | "uk">("en");
   const [busy, setBusy] = useState(false);
-  const [page, setPage] = useState<"stats" | "ach" | "mt">(achievements ? "ach" : "stats");
+  const [page, setPage] = useState<"stats" | "ach" | "acc" | "mt">(achievements ? "ach" : "stats");
 
   useEffect(() => {
     if (achievements) setPage("ach");
@@ -216,6 +218,7 @@ export default function FlightLogPanel({ onOpenBridge, onOpenHonor, achievements
           {([
             ["stats", t("flog_tab_stats")],
             ["ach", t("ach_title")],
+            ["acc", ta("tab")],
             ["mt", t("flog_tab_mt")],
           ] as const).map(([id, lab]) => (
             <button
@@ -320,6 +323,12 @@ export default function FlightLogPanel({ onOpenBridge, onOpenHonor, achievements
         </aside>
       </div>
       </div>
+      ) : null}
+
+      {page === "acc" ? (
+        <div className="flog-pane">
+          <AccountPanel />
+        </div>
       ) : null}
 
       {page === "ach" ? (

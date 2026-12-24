@@ -78,6 +78,7 @@ def init_db() -> None:
     from app import content_models as _content  # noqa: F401 — общая база контента
     from app import study_log as _journal  # журнал занятий: итоги дня, отчёты, достижения
     from app import api_achievements as _achievements  # noqa: F401 — счётчики достижений
+    from app import github_rights as _github  # noqa: F401 — начатый вход через GitHub
     from app import accounts_models as _accounts  # noqa: F401 — аккаунты, успехи, рейтинг
     from app import book_cards as _book_cards  # noqa: F401 — карточки предложений из книг
     from app.lounge_sim import engine as _term_eng  # noqa: F401 — терминальные тренажёры
@@ -96,6 +97,12 @@ def _ensure_columns() -> None:
         ("pilots", "is_guest", "BOOLEAN DEFAULT FALSE" if not _engine_url().startswith("sqlite") else "BOOLEAN DEFAULT 0"),
         ("pilots", "is_teacher", "BOOLEAN DEFAULT FALSE" if not _engine_url().startswith("sqlite") else "BOOLEAN DEFAULT 0"),
         ("pilots", "in_rating", "BOOLEAN DEFAULT FALSE"),
+        ("pilots", "auth_epoch", "INTEGER DEFAULT 0"),
+        ("pilots", "github_login", "VARCHAR(64) DEFAULT ''"),
+        ("pilots", "github_ok", "BOOLEAN DEFAULT FALSE"),
+        ("pilots", "github_checked", "INTEGER DEFAULT 0"),
+        ("accounts", "age_consent", "VARCHAR(16) DEFAULT ''"),
+        ("teacher_groups", "join_code", "VARCHAR(16) DEFAULT ''"),
         ("pilots", "learning_language", "VARCHAR(16) DEFAULT ''"),
         ("pilots", "interface_language", "VARCHAR(16) DEFAULT 'uk'"),
         ("texts", "prepared", "TEXT DEFAULT ''"),

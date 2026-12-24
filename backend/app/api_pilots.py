@@ -8,11 +8,12 @@ import time
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, File, Header, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Cookie, Depends, File, Header, HTTPException, Request, Response, UploadFile
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session
 
-from app.auth_deps import COOKIE, get_current_pilot, get_optional_pilot
+from app import accounts, limits
+from app.auth_deps import COOKIE, client_ip, current, get_current_pilot, get_optional_pilot
 from app.config import settings
 from app.db import get_db
 from app.pilots import Pilot, hash_pin, is_desktop_hash, make_token, rank_for, verify_pin
@@ -66,6 +67,7 @@ def _pin_ok(callsign: str) -> None:
 # цифр — это подбирается перебором. Правило одно на все клиенты, поэтому здесь
 # та же проверка, что в stamina/pilot_pin.py.
 PIN_MIN, PIN_MAX = 4, 32
+PUBLIC_PIN_MIN = 8                  # на сервере в интернете четыре знака подбираются
 PIN_CHARS = set("0123456789"
                 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
                 "абвгдеёжзийклмнопрстуфхцчшщъыьэюя"
@@ -209,15 +211,24 @@ def _roster_card(db: Session, p: Pilot) -> RosterCard:
 
 
 @router.get("/roster", response_model=list[RosterCard])
-def roster(db: Session = Depends(get_db)) -> list[RosterCard]:
-    """Карточки экипажа для экрана выбора пилота (без PIN)."""
+def roster(db: Session = Depends(get_db), me: Pilot | None = Depends(get_optional_pilot)) -> list[RosterCard]:
+    """Карточки экипажа для экрана выбора пилота (без PIN).
+
+    Дома это список своих на одном компьютере. В интернете каждый видит только себя.
+    """
+    if settings.is_public():
+        return [_roster_card(db, me)] if me is not None else []
     pilots = db.query(Pilot).order_by(Pilot.xp.desc(), Pilot.id.asc()).limit(40).all()
     return [_roster_card(db, p) for p in pilots]
 
 
 @router.post("/register", response_model=AuthOut)
-def register(body: RegisterIn, response: Response, db: Session = Depends(get_db)) -> dict:
+def register(body: RegisterIn, request: Request, response: Response, db: Session = Depends(get_db)) -> dict:
     cs = body.callsign.strip()
+    if settings.is_public():
+        limits.hit(f"new:{client_ip(request)}", 20, 3600)
+        if len(body.pin) < PUBLIC_PIN_MIN:
+            raise HTTPException(400, "pin_weak")
     err = validate_callsign(cs)
     if err:
         raise HTTPException(400, err)
@@ -240,7 +251,7 @@ def register(body: RegisterIn, response: Response, db: Session = Depends(get_db)
     db.add(p)
     db.commit()
     db.refresh(p)
-    token = make_token(p.id)
+    token = make_token(p)
     _set_cookie(response, token)
     return {**PilotOut.model_validate(p).model_dump(), "token": token}
 
@@ -262,6 +273,8 @@ def login_desktop(body: DesktopLoginIn, response: Response, db: Session = Depend
     """
     from app.desktop_source import DesktopError, load_desktop_package, verify_desktop_pin
 
+    if settings.is_public():
+        raise HTTPException(503, {"code": "desktop_data_unavailable"})
     cs = body.callsign.strip()
     key = f"desktop:{cs}"
     wait = _pin_locked(key)
@@ -294,26 +307,42 @@ def login_desktop(body: DesktopLoginIn, response: Response, db: Session = Depend
         db.add(p)
         db.commit()
         db.refresh(p)
-    token = make_token(p.id)
+    token = make_token(p)
     _set_cookie(response, token)
     return {**PilotOut.model_validate(p).model_dump(), "token": token}
 
 
 @router.post("/login", response_model=AuthOut)
-def login(body: LoginIn, response: Response, db: Session = Depends(get_db)) -> dict:
+def login(body: LoginIn, request: Request, response: Response, db: Session = Depends(get_db)) -> dict:
+    """Позывной и код доступа. Подходит и пароль аккаунта: так входит мобильное приложение."""
+    if settings.is_public():
+        limits.hit(f"ip:{client_ip(request)}", 60, 900)
     wait = _pin_locked(body.callsign)
     if wait > 0:
         raise HTTPException(429, {"code": "pin_locked", "retry_after": int(wait) + 1})
     p = db.query(Pilot).filter(Pilot.callsign == body.callsign.strip()).first()
-    if p is None or not verify_pin(body.pin, p.pin_hash):
+    # В интернете профиль без кода не открыт никому: позывной знают все.
+    ok = p is not None and verify_pin(body.pin, p.pin_hash) and not (settings.is_public() and not p.pin_hash)
+    token = ""
+    if ok:
+        token = make_token(p)
+    elif body.pin:
+        try:
+            acc, p = accounts.login(db, body.callsign, body.pin, client="app")
+        except accounts.AuthError:
+            p = None
+        else:
+            ok = True
+            token = make_token(p, accounts.open_session(
+                db, acc, client="app", user_agent=request.headers.get("user-agent", ""), ip=client_ip(request)).sid)
+    if not ok:
         n, wait = _pin_fail(body.callsign)
         raise HTTPException(401, {"code": "bad_pin", "fails": n, "retry_after": int(wait)})
     _pin_ok(body.callsign)
-    if body.pin and is_desktop_hash(p.pin_hash):
+    if body.pin and is_desktop_hash(p.pin_hash) and verify_pin(body.pin, p.pin_hash):
         # PIN десктопа принят → перехешировать в bcrypt
         p.pin_hash = hash_pin(body.pin)
         db.commit()
-    token = make_token(p.id)
     _set_cookie(response, token)
     return {**PilotOut.model_validate(p).model_dump(), "token": token}
 
@@ -343,6 +372,9 @@ def change_pin(
         n, wait = _pin_fail(pilot.callsign)
         raise HTTPException(403, {"code": "bad_pin", "fails": n, "retry_after": int(wait)})
     _pin_ok(pilot.callsign)
+    if settings.is_public() and len(body.new_pin) < PUBLIC_PIN_MIN and (
+            body.new_pin or accounts.account_of(db, pilot) is None):
+        raise HTTPException(400, "pin_weak")         # без кода и без аккаунта профиль стал бы ничьим
     if body.new_pin:
         err = validate_pin(body.new_pin)
         if err:
@@ -407,19 +439,26 @@ def patch_me(
 
 
 @router.post("/logout")
-def logout(response: Response) -> dict[str, bool]:
+def logout(response: Response, db: Session = Depends(get_db), st_token: str | None = Cookie(default=None),
+           authorization: str | None = Header(default=None)) -> dict[str, bool]:
+    me, sid = current(db, st_token, authorization)
+    acc = accounts.account_of(db, me) if sid else None
+    if acc is not None:
+        accounts.revoke_session(db, acc, sid)
     response.delete_cookie(COOKIE)
     return {"ok": True}
 
 
 @router.post("/guest", response_model=PilotOut)
-def guest_login(response: Response, db: Session = Depends(get_db)) -> Pilot:
+def guest_login(request: Request, response: Response, db: Session = Depends(get_db)) -> Pilot:
+    if settings.is_public():
+        limits.hit(f"guest:{client_ip(request)}", 10, 3600)
     cs = f"Guest-{uuid.uuid4().hex[:6]}"
     p = Pilot(callsign=cs, display_name=cs, pin_hash="", skin="spaceship", is_guest=True)
     db.add(p)
     db.commit()
     db.refresh(p)
-    _set_cookie(response, make_token(p.id))
+    _set_cookie(response, make_token(p))
     return p
 
 
@@ -459,8 +498,14 @@ def delete_pilot(
 
 
 @router.get("/honor", response_model=list[HonorRow])
-def honor_board(db: Session = Depends(get_db)) -> list[HonorRow]:
-    pilots = db.query(Pilot).order_by(Pilot.xp.desc()).limit(50).all()
+def honor_board(db: Session = Depends(get_db), me: Pilot | None = Depends(get_optional_pilot)) -> list[HonorRow]:
+    q = db.query(Pilot)
+    if settings.is_public():
+        # В интернете — вошедшему и только те, кто сам включил участие в рейтинге.
+        if me is None:
+            return []
+        q = q.filter((Pilot.in_rating.is_(True)) | (Pilot.id == me.id))
+    pilots = q.order_by(Pilot.xp.desc()).limit(50).all()
     rows: list[HonorRow] = []
     for p in pilots:
         sess = db.query(TypingSession).filter(TypingSession.pilot_id == p.id).all()

@@ -18,7 +18,7 @@ from app.pilots import Pilot
 #: Ключи и пароли в файл не попадают: его могут переслать или потерять.
 SECRET = re.compile(r"hash|apekey|api_key|secret|token")
 #: Служебное: коды входа и сводка, которая строится заново.
-SERVICE = {"account_link_codes", "account_pilots", "pilot_summary", "achievement_state"}
+SERVICE = {"account_link_codes", "account_pilots", "pilot_summary", "achievement_state", "github_logins"}
 
 
 def _own(pid: int, *, export: bool = False) -> Iterator[tuple[Table, Any]]:

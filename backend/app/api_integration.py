@@ -30,6 +30,7 @@ from app import word_sort
 from app.lesson_path import merge_item
 from app.api_pilots import ACCENTS, AuthOut, PilotOut, _set_cookie, validate_callsign
 from app.auth_deps import get_current_pilot
+from app.config import settings
 from app.db import Base, get_db
 from app.pilots import Pilot, make_token
 
@@ -78,13 +79,32 @@ def _ticket_valid(pilot_dir, ticket: str) -> bool:
     return True
 
 
+def _ticket_of_account(db: Session, callsign: str, ticket: str) -> tuple[Pilot, str] | None:
+    """(пилот, sid) по билету `/api/v1/auth/ticket`: десктоп вошёл на этот сервер по нику."""
+    from app import accounts
+
+    try:
+        acc, pid = accounts.use_code(db, ticket, "login")
+    except accounts.AuthError:
+        return None
+    pilot = db.get(Pilot, pid)
+    if pilot is None or pilot.callsign.casefold() != callsign.casefold():
+        return None
+    return pilot, accounts.open_session(db, acc, client="module").sid
+
+
 @router.post("/desktop-ticket", response_model=AuthOut)
 def desktop_ticket(body: TicketIn, response: Response, db: Session = Depends(get_db)) -> dict:
     """Пилот уже вошёл на десктопе — модуль и обмен входят им же, PIN не спрашивая."""
     from app.desktop_source import DesktopError, _find_dir, _read_json, desktop_root
 
     callsign = body.callsign.strip()
-    root = desktop_root()
+    remote = _ticket_of_account(db, callsign, body.ticket)
+    if remote is not None:
+        token = make_token(*remote)
+        _set_cookie(response, token)
+        return {**PilotOut.model_validate(remote[0]).model_dump(), "token": token}
+    root = None if settings.is_public() else desktop_root()
     if root is None:
         raise HTTPException(503, {"code": "desktop_data_unavailable"})
     try:
@@ -111,7 +131,7 @@ def desktop_ticket(body: TicketIn, response: Response, db: Session = Depends(get
         db.add(pilot)
         db.commit()
         db.refresh(pilot)
-    token = make_token(pilot.id)
+    token = make_token(pilot)
     _set_cookie(response, token)
     return {**PilotOut.model_validate(pilot).model_dump(), "token": token}
 

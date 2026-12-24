@@ -24,7 +24,6 @@ from __future__ import annotations
 import hashlib
 import re
 import secrets
-import time
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select
@@ -38,9 +37,9 @@ from app.accounts_models import (
     PilotAchievement,
     PilotSummary,
 )
-from app.pilots import Pilot, hash_pin, rank_for, verify_pin
+from app.config import settings
+from app.pilots import SESSION_TTL_DAYS, Pilot, hash_pin, rank_for, verify_pin
 
-SESSION_TTL_DAYS = 90
 NICK_RE = re.compile(r"^[0-9A-Za-z._-][0-9A-Za-z._\- ]{1,31}$")
 
 # Пароль: не короче 8, без пробелов по краям. Сложность не требуем намеренно:
@@ -94,59 +93,101 @@ def _audit(db: Session, account_id: int | None, action: str, client: str, detail
     db.add(AccountAudit(account_id=account_id, action=action, client=client, detail=detail))
 
 
-def _ensure_pilot(db: Session, acc: Account, nick: str) -> Pilot:
-    """Профиль для аккаунта: основной, либо созданный под тот же ник."""
-    link = (
-        db.execute(
-            select(AccountPilot).where(
-                AccountPilot.account_id == acc.id, AccountPilot.is_primary.is_(True)
-            )
-        )
-        .scalars()
-        .first()
-    )
-    if link is not None:
+def account_of(db: Session, pilot: Pilot | None) -> Account | None:
+    if pilot is None:
+        return None
+    return (db.query(Account).join(AccountPilot, AccountPilot.account_id == Account.id)
+            .filter(AccountPilot.pilot_id == pilot.id, Account.deleted_at.is_(None)).first())
+
+
+def find_account(db: Session, nick: str) -> Account | None:
+    return (db.query(Account).filter(func.lower(Account.nickname) == normalize_nick(nick),
+                                     Account.deleted_at.is_(None)).first())
+
+
+def find_pilot(db: Session, callsign: str) -> Pilot | None:
+    """Позывной без учёта регистра. Не `lower()` в базе: SQLite не понимает кириллицу."""
+    key = normalize_nick(callsign)
+    row = db.query(Pilot).filter(Pilot.callsign == callsign.strip()).first()
+    return row or next((p for p in db.query(Pilot).all() if normalize_nick(p.callsign) == key), None)
+
+
+def primary_pilot(db: Session, acc: Account) -> Pilot:
+    links = db.query(AccountPilot).filter(AccountPilot.account_id == acc.id).order_by(
+        AccountPilot.is_primary.desc(), AccountPilot.id).all()
+    for link in links:
         pilot = db.get(Pilot, link.pilot_id)
         if pilot is not None:
             return pilot
-    # Профиля нет — берём пилота с тем же позывным (переезд со старого десктопа)
-    # и привязываем, а не создаём второй пустой профиль.
-    pilot = db.query(Pilot).filter(func.lower(Pilot.callsign) == nick).first()
-    if pilot is None:
-        pilot = Pilot(
-            callsign=nick,
-            display_name=acc.display_name or nick,
-            skin="spaceship",
-            accent="cyan",
-        )
-        db.add(pilot)
-        db.flush()
-    db.add(AccountPilot(account_id=acc.id, pilot_id=pilot.id, role="owner", is_primary=True))
+    # Профиля не осталось: заводим новый. Чужой с тем же позывным не берём — пароль аккаунта
+    # не доказывает, что профиль его.
+    base, n = acc.nickname[:28], 1
+    callsign = base
+    while find_pilot(db, callsign) is not None:
+        n += 1
+        callsign = f"{base} {n}"
+    return _new_pilot(db, acc, callsign)
+
+
+def _new_pilot(db: Session, acc: Account, callsign: str) -> Pilot:
+    pilot = Pilot(callsign=callsign, display_name=acc.display_name or callsign, skin="spaceship", accent="cyan")
+    db.add(pilot)
     db.flush()
+    _own(db, acc, pilot)
     return pilot
 
 
+def _own(db: Session, acc: Account, pilot: Pilot) -> None:
+    db.add(AccountPilot(account_id=acc.id, pilot_id=pilot.id, role="owner", is_primary=True))
+    db.flush()
+
+
 def register(
-    db: Session, nick: str, password: str, display_name: str = "", client: str = "web"
+    db: Session, nick: str, password: str, display_name: str = "", client: str = "web",
+    *, me: Pilot | None = None, keep: bool = False, pin: str | None = None, consent: str = "",
 ) -> tuple[Account, Pilot]:
-    """Новый аккаунт по нику. Пароль обязателен."""
-    key = normalize_nick(nick)
+    """Новый аккаунт по нику. Пароль обязателен.
+
+    Готовый профиль достаётся аккаунту, только если человек доказал, что профиль его:
+    он вошёл этим пилотом (`me` и `keep`) или знает код доступа занятого позывного.
+    """
     err = validate_nick(nick) or validate_password(password)
     if err:
         raise AuthError(err, 400)
-    exists = db.query(Account).filter(func.lower(Account.nickname) == key).first()
-    if exists is not None:
+    if settings.is_public() and consent not in ("self", "parent"):
+        raise AuthError("consent_required", 400)
+    if find_account(db, nick) is not None:
         raise AuthError("nick_taken", 409)
+    nick = " ".join(nick.split())
+    same = find_pilot(db, nick)
+    if keep and me is not None and account_of(db, me) is None:
+        pilot = me
+        if same is not None and same.id != me.id:
+            raise AuthError("nick_taken", 409)       # позывной занят другим пилотом
+    else:
+        pilot = same
+        if pilot is not None and not (me is not None and me.id == pilot.id):
+            if account_of(db, pilot) is not None:
+                raise AuthError("nick_taken", 409)
+            _prove(pilot, pin)
+        elif pilot is not None and account_of(db, pilot) is not None:
+            raise AuthError("nick_taken", 409)
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     acc = Account(
-        nickname=" ".join(nick.split()),
+        nickname=nick,
         display_name=(display_name or nick).strip(),
         password_hash=hash_password(password),
-        accepted_terms_at=datetime.now(timezone.utc).replace(tzinfo=None),
-        last_login_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        age_consent=consent if consent in ("self", "parent") else "",
+        accepted_terms_at=now,
+        last_login_at=now,
     )
     db.add(acc)
     db.flush()
-    pilot = _ensure_pilot(db, acc, key)
+    if pilot is None:
+        pilot = _new_pilot(db, acc, nick)
+    else:
+        pilot.is_guest = False
+        _own(db, acc, pilot)
     _audit(db, acc.id, "register", client)
     db.commit()
     db.refresh(acc)
@@ -154,21 +195,69 @@ def register(
     return acc, pilot
 
 
+def _prove(pilot: Pilot, pin: str | None) -> None:
+    """Позывной занят пилотом без аккаунта: забрать его может только тот, кто знает код."""
+    from app.api_pilots import _pin_fail, _pin_locked, _pin_ok
+
+    if not pilot.pin_hash:
+        if settings.is_public():
+            raise AuthError("nick_taken", 409)       # кода нет — доказать нечем
+        return
+    if pin is None or pin == "":
+        raise AuthError("pin_needed", 409)
+    wait = _pin_locked(pilot.callsign)
+    if wait > 0:
+        raise AuthError("pin_locked", 429, str(int(wait) + 1))
+    if not verify_pin(pin, pilot.pin_hash):
+        _pin_fail(pilot.callsign)
+        raise AuthError("bad_pin", 401)
+    _pin_ok(pilot.callsign)
+
+
+_NOBODY = ""
+
+
+def check_password(acc: Account | None, password: str) -> bool:
+    """Для несуществующего ника считаем столько же: по времени ответа ники не перебрать."""
+    global _NOBODY
+    if acc is None or not acc.password_hash:
+        _NOBODY = _NOBODY or hash_password(secrets.token_hex(16))
+        verify_password(password, _NOBODY)
+        return False
+    return verify_password(password, acc.password_hash)
+
+
 def login(db: Session, nick: str, password: str, client: str = "web") -> tuple[Account, Pilot]:
     """Вход по нику и паролю. Пароль — единственный способ после переустановки."""
-    key = normalize_nick(nick)
-    acc = db.query(Account).filter(func.lower(Account.nickname) == key).first()
-    if acc is None or acc.deleted_at is not None:
-        raise AuthError("no_account", 401)
-    if not acc.password_hash or not verify_password(password, acc.password_hash):
-        raise AuthError("bad_password", 401)
+    acc = find_account(db, nick)
+    if not check_password(acc, password):
+        raise AuthError("bad_credentials", 401)
     acc.last_login_at = datetime.now(timezone.utc).replace(tzinfo=None)
-    pilot = _ensure_pilot(db, acc, key)
+    pilot = primary_pilot(db, acc)
     _audit(db, acc.id, "login", client)
     db.commit()
     db.refresh(acc)
     db.refresh(pilot)
     return acc, pilot
+
+
+def set_password(db: Session, acc: Account, password: str, action: str) -> None:
+    """Новый пароль. Все прежние входы, в том числе по коду доступа, перестают действовать."""
+    err = validate_password(password)
+    if err:
+        raise AuthError(err, 400)
+    acc.password_hash = hash_password(password)
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    for s in live_sessions(db, acc):
+        s.revoked_at = now
+    for link in db.query(AccountPilot).filter(AccountPilot.account_id == acc.id):
+        pilot = db.get(Pilot, link.pilot_id)
+        if pilot is not None:
+            pilot.auth_epoch = int(pilot.auth_epoch or 0) + 1
+            if settings.is_public():
+                pilot.pin_hash = ""                  # короткий код мог знать и чужой
+    _audit(db, acc.id, action, "api")
+    db.commit()
 
 
 def open_session(db: Session, acc: Account, client: str, device: str = "",
@@ -224,61 +313,75 @@ def revoke_session(db: Session, acc: Account, sid: str) -> bool:
     return True
 
 
-def make_link_code(db: Session, acc: Account, purpose: str = "link",
-                   ttl_minutes: int = 30) -> str:
-    """Одноразовый код: привязать старый профиль или войти на новом устройстве."""
+# Коды: без похожих знаков (0/O, 1/I/L), чтобы их можно было продиктовать.
+CODE_CHARS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+CODE_LEN = 8
+#: Сколько минут живёт код. login — для «Мобильного модуля»: длинный, его никто не вводит.
+CODE_MINUTES = {"link": 30, "reset": 30, "email": 60, "login": 2}
+
+
+def clean_code(code: str) -> str:
+    return re.sub(r"[^0-9A-Za-z_-]", "", code or "").replace("-", "").upper()
+
+
+def _digest(purpose: str, code: str) -> str:
+    """В базе только хеш: утечка базы не даёт войти по ещё живому коду."""
+    return hashlib.sha256(f"{purpose}:{code}".encode()).hexdigest()[:32]
+
+
+def make_code(db: Session, acc: Account, purpose: str, pilot_id: int | None = None) -> str:
+    """Одноразовый код. Прежние коды этого вида перестают действовать."""
     from app.accounts_models import AccountLinkCode
 
     now = datetime.now(timezone.utc).replace(tzinfo=None)
-    code = secrets.token_hex(4).upper()          # 8 символов — удобно диктовать
-    db.add(
-        AccountLinkCode(
-            code=code,
-            account_id=acc.id,
-            purpose=purpose,
-            created_at=now,
-            expires_at=now + timedelta(minutes=ttl_minutes),
-        )
-    )
-    _audit(db, acc.id, "link_code", "api", purpose)
+    long = purpose == "login"
+    code = secrets.token_hex(24).upper() if long else "".join(secrets.choice(CODE_CHARS) for _ in range(CODE_LEN))
+    old = db.query(AccountLinkCode).filter(AccountLinkCode.account_id == acc.id, AccountLinkCode.purpose == purpose)
+    if not long:                                     # окно модуля и обмен просят билеты одновременно
+        old.delete()
+    else:
+        old.filter(AccountLinkCode.expires_at < now).delete()
+    db.add(AccountLinkCode(code=_digest(purpose, code), account_id=acc.id, pilot_id=pilot_id, purpose=purpose,
+                           created_at=now, expires_at=now + timedelta(minutes=CODE_MINUTES[purpose])))
+    if not long:
+        _audit(db, acc.id, "code", "api", purpose)
     db.commit()
     return code
+
+
+def use_code(db: Session, code: str, purpose: str, acc: Account | None = None) -> tuple[Account, int | None]:
+    """(аккаунт, пилот) по коду; второй раз тот же код не сработает."""
+    from app.accounts_models import AccountLinkCode
+
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    q = db.query(AccountLinkCode).filter(
+        AccountLinkCode.code == _digest(purpose, clean_code(code)), AccountLinkCode.purpose == purpose,
+        AccountLinkCode.used_at.is_(None), AccountLinkCode.expires_at > now)
+    if acc is not None:
+        q = q.filter(AccountLinkCode.account_id == acc.id)
+    row = q.first()
+    owner = db.get(Account, row.account_id) if row is not None else None
+    # Второе условие — от двух одновременных запросов с одним кодом.
+    if owner is None or owner.deleted_at is not None or not q.update(
+            {AccountLinkCode.used_at: now}, synchronize_session=False):
+        db.rollback()
+        raise AuthError("bad_code", 401)
+    db.commit()
+    return owner, row.pilot_id
 
 
 # --------------------------------------------------------------------------- сводка
 
 
 def _known_words(db: Session, pilot_id: int) -> int:
-    """Сколько слов пилот знает: карточки с известностью и выученные языковые слова."""
-    n = 0
-    try:
-        from app.api_english import CardProgress  # type: ignore
+    """Сколько слов пилот знает: английские карточки и слова остальных языков."""
+    from app.api_english import CardProgress
+    from app.language_progress import LanguageWordProgress as Word
 
-        n += int(
-            db.query(func.count(CardProgress.id))
-            .filter(CardProgress.pilot_id == pilot_id, CardProgress.known >= 1)
-            .scalar()
-            or 0
-        )
-    except Exception:  # noqa: BLE001 — таблицы может не быть в старой базе
-        pass
-    for table_name, col in (("language_word_progress", "known"),):
-        try:
-            from sqlalchemy import text
-
-            n += int(
-                db.execute(
-                    text(
-                        'SELECT COUNT(*) FROM "%s" WHERE pilot_id=:p AND %s >= 1'
-                        % (table_name, col)
-                    ),
-                    {"p": pilot_id},
-                ).scalar()
-                or 0
-            )
-        except Exception:  # noqa: BLE001
-            pass
-    return n
+    cards = select(func.count()).select_from(CardProgress).where(
+        CardProgress.pilot_id == pilot_id, CardProgress.known >= 1)
+    words = select(func.count()).select_from(Word).where(Word.pilot_id == pilot_id, Word.known.is_(True))
+    return int(db.scalar(cards) or 0) + int(db.scalar(words) or 0)
 
 
 def _best_cpm(db: Session, pilot_id: int) -> tuple[int, int]:
@@ -309,29 +412,12 @@ def _best_cpm(db: Session, pilot_id: int) -> tuple[int, int]:
 
 def _streak_days(db: Session, pilot_id: int) -> tuple[int, str]:
     """Серия дней подряд с полётами и последний такой день (YYYY-MM-DD)."""
-    try:
-        from sqlalchemy import text
+    from app.sessions import TypingSession
 
-        rows = db.execute(
-            text(
-                "SELECT DISTINCT substr(created_at, 1, 10) AS d FROM typing_sessions "
-                "WHERE pilot_id=:p AND created_at IS NOT NULL ORDER BY d DESC LIMIT 400"
-            ),
-            {"p": pilot_id},
-        ).fetchall()
-    except Exception:  # noqa: BLE001
-        return 0, ""
-    days = [r[0] for r in rows if r[0]]
-    if not days:
-        return 0, ""
-    import datetime as _dt
-
-    parsed = []
-    for d in days:
-        try:
-            parsed.append(_dt.date.fromisoformat(str(d)))
-        except ValueError:
-            continue
+    rows = db.scalars(select(TypingSession.created_at).where(
+        TypingSession.pilot_id == pilot_id, TypingSession.created_at.is_not(None))
+        .order_by(TypingSession.created_at.desc()).limit(5000))
+    parsed = list({r.date() for r in rows})
     if not parsed:
         return 0, ""
     parsed.sort(reverse=True)
@@ -422,6 +508,7 @@ def summary_payload(db: Session, acc: Account, pilot: Pilot) -> dict:
             "nickname": acc.nickname,
             "display_name": acc.display_name or acc.nickname,
             "email": acc.email,
+            "email_verified": bool(acc.email_verified),
             "is_teacher": bool(acc.is_teacher),
         },
         "pilot": {

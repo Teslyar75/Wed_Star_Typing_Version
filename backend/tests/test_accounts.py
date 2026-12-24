@@ -97,10 +97,10 @@ def test_errors_are_clear_codes(client):
     assert r.status_code == 409 and r.json()["detail"]["code"] == "nick_taken"
 
     r = client.post("/api/v1/auth/login", json={"nickname": nick, "password": "wrong"})
-    assert r.status_code == 401 and r.json()["detail"]["code"] == "bad_password"
+    assert r.status_code == 401 and r.json()["detail"]["code"] == "bad_credentials"
 
     r = client.post("/api/v1/auth/login", json={"nickname": _nick("ghost"), "password": "lodka12345"})
-    assert r.status_code == 401 and r.json()["detail"]["code"] == "no_account"
+    assert r.status_code == 401 and r.json()["detail"]["code"] == "bad_credentials"
 
 
 def test_me_summary_requires_login(client):
@@ -157,8 +157,8 @@ def test_progress_survives_reinstall(client):
 def test_sessions_can_be_revoked_one_by_one(client):
     nick = _nick("devices")
     _register(client, nick, "lodka12345")
-    r = client.post("/api/v1/auth/login",
-                    json={"nickname": nick, "password": "lodka12345", "client": "desktop"})
+    r = TestClient(app).post("/api/v1/auth/login",
+                             json={"nickname": nick, "password": "lodka12345", "client": "desktop"})
     sid = r.json()["sid"]
 
     assert len(client.get("/api/v1/auth/sessions").json()["sessions"]) >= 1
@@ -194,3 +194,13 @@ def test_leaderboard_lists_by_xp(client):
     # наши три пилота присутствуют и стоят по убыванию
     mine = [l["xp"] for l in leaders if l["callsign"] in {c for _x, c in marks}]
     assert mine == [900, 500, 100]
+
+
+def test_summary_counts_words_and_days_without_raw_sql(client):  # noqa: F811
+    """Сырой SQL здесь работал только в SQLite: на PostgreSQL регистрация падала."""
+    import inspect
+
+    from app import accounts
+
+    src = inspect.getsource(accounts._known_words) + inspect.getsource(accounts._streak_days)
+    assert "text(" not in src and "except" not in src

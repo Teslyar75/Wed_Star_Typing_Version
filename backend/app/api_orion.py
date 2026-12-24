@@ -436,6 +436,13 @@ def call_opencode(prompt: str, model: str, profile: str) -> str:
     return reply
 
 
+def opencode_allowed(pilot_id: int) -> bool:
+    """OpenCode работает на компьютере хозяина с его правами: в интернете он только для разработчика."""
+    from app.pilots import developer_callsign
+
+    return not settings.is_public() or developer_callsign("", pilot_id)
+
+
 def opencode_status() -> dict:
     base = opencode_base_url()
     port = read_opencode_runtime_port()
@@ -507,7 +514,8 @@ def get_config(db: Session = Depends(get_db), pilot: Pilot | None = Depends(get_
             "roles": sorted(roles_of(db, pilot)), "logged_in": pilot is not None,
             "pilot": pilot.callsign if pilot else "",
             "byo_storage": "client", "max_images": 3, "max_image_bytes": 2_000_000,
-            "opencode": opencode_status()}
+            "opencode": opencode_status() if opencode_allowed(pilot.id if pilot else 0) else
+            {"available": False, "cli": "", "model": "", "reason": "opencode_owner_only", "url": "", "port": None}}
 
 
 @router.put("/mode")
@@ -541,7 +549,7 @@ def _can_answer(a: OrionAgent, keys: dict[str, str]) -> bool:
     if not a.enabled:
         return False
     if a.kind == "opencode":
-        return True          # нет моста — вызов сразу вернёт сбой
+        return opencode_allowed(a.pilot_id)      # нет моста — вызов сразу вернёт сбой
     return a.kind == "openai_compat" and bool(a.base_url and a.model and keys.get(a.agent_id))
 
 
@@ -567,6 +575,8 @@ def _ask_agent(a: OrionAgent, prompt: str, key: str, history: list[dict], images
     if a.kind == "github_bridge":
         raise ProviderError("github_bridge_later")
     if a.kind == "opencode":
+        if not opencode_allowed(a.pilot_id):
+            raise ProviderError("opencode_owner_only")
         profile = OPENCODE_PROFILES.get(a.access or "crew", "orion-chat")
         model = a.model or settings.orion_opencode_model or DEFAULT_AGENT["model"]
         try:
@@ -1253,7 +1263,7 @@ def agent_health(
             return hit
 
     if row.kind == "opencode":
-        oc = opencode_status()
+        oc = opencode_status() if opencode_allowed(pilot.id) else {"available": False, "reason": "opencode_owner_only"}
         data = {
             "available": bool(oc.get("available")),
             "reason": "" if oc.get("available") else (oc.get("reason") or "bridge_down"),

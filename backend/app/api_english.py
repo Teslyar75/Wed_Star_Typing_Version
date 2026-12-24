@@ -4160,6 +4160,23 @@ def _practice_task(db: Session, task_id: int, pilot: Pilot) -> PracticeTask:
     return task
 
 
+def _check_target(db: Session, author: Pilot, target_id: int) -> None:
+    """Задание — себе или своему ученику. Есть ли пилот с таким номером, посторонним не говорим."""
+    if target_id == author.id:
+        return
+    from app.pilots import is_teacher
+    from app.teacher_access import teacher_student_ids
+
+    if not is_teacher(author) or target_id not in teacher_student_ids(db, author.id):
+        raise HTTPException(403, "target is not in your students")
+
+
+def _seen_by_author(db: Session, author_id: int) -> set[int]:
+    from app.teacher_access import teacher_student_ids
+
+    return teacher_student_ids(db, author_id) | {author_id}
+
+
 @router.post("/practice/tasks")
 def practice_task_create(
     body: PracticeTaskIn,
@@ -4169,13 +4186,7 @@ def practice_task_create(
     """Собрать корзину заданий: себе или ученику — одни и те же поля."""
     ids, items, target = _practice_task_in(db, body, pilot)
     target_id = target or pilot.id
-    if target and db.get(Pilot, target) is None:
-        raise HTTPException(404, "pilot not found")
-    from app.pilots import is_teacher as _is_teacher
-    if _is_teacher(pilot) and target_id != pilot.id:
-        from app.teacher_access import teacher_student_ids
-        if target_id not in teacher_student_ids(db, pilot.id):
-            raise HTTPException(403, "target is not in your students")
+    _check_target(db, pilot, target_id)
     task = PracticeTask(
         creator_id=pilot.id,
         pilot_id=target_id,
@@ -4214,7 +4225,8 @@ def practice_tasks_list(
         .limit(100)
         .all()
     )
-    return {"tasks": [_practice_view(db, t, pilot.id) for t in rows]}
+    mine = _seen_by_author(db, pilot.id)
+    return {"tasks": [_practice_view(db, t, pilot.id) for t in rows if t.pilot_id in mine]}
 
 
 @router.get("/practice/tasks/{task_id}")
@@ -4223,7 +4235,10 @@ def practice_task_detail(
     db: Session = Depends(get_db),
     pilot: Pilot = Depends(get_current_pilot),
 ) -> dict:
-    return _practice_view(db, _practice_task(db, task_id, pilot), pilot.id)
+    task = _practice_task(db, task_id, pilot)
+    if task.pilot_id not in _seen_by_author(db, pilot.id):
+        raise HTTPException(403, "forbidden")        # ученик вышел из группы
+    return _practice_view(db, task, pilot.id)
 
 
 @router.put("/practice/tasks/{task_id}")
@@ -4238,13 +4253,7 @@ def practice_task_update(
         raise HTTPException(403, "only the author can edit")
     ids, items, target = _practice_task_in(db, body, pilot)
     target_id = target or pilot.id
-    if target and db.get(Pilot, target) is None:
-        raise HTTPException(404, "pilot not found")
-    from app.pilots import is_teacher as _is_teacher
-    if _is_teacher(pilot) and target_id != pilot.id:
-        from app.teacher_access import teacher_student_ids
-        if target_id not in teacher_student_ids(db, pilot.id):
-            raise HTTPException(403, "target is not in your students")
+    _check_target(db, pilot, target_id)
     task.title = body.title.strip()
     task.note = body.note.strip()
     task.set_id = body.set_id.strip()
@@ -4404,6 +4413,8 @@ def practice_task_events(
 ) -> dict:
     """История статусов задания: автор и ученик видят одну и ту же ленту."""
     task = _practice_task(db, task_id, pilot)
+    if task.pilot_id not in _seen_by_author(db, pilot.id):
+        raise HTTPException(403, "forbidden")
     rows = (
         db.query(PracticeTaskEvent)
         .filter_by(task_id=task.id)

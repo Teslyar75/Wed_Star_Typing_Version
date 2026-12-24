@@ -13,6 +13,10 @@ import { speakGuide } from "../guide/voice";
 import { linesOf } from "../guide/guides";
 import { addressOf, fill } from "../guide/guideLogic";
 import type { SkinTheme } from "../theme/applyTheme";
+import AccountForm, { type FormMode } from "../account/AccountForm";
+import { api, AUTH, type Info } from "../account/api";
+import { ta } from "../account/texts";
+import "../account/account.css";
 import { getLang, t } from "../i18n";
 import { te } from "./entryI18n";
 import { entryHelp, type EntryView } from "./entryHelp";
@@ -233,12 +237,8 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
   const [showPin, setShowPin] = useState(false);
   const [showWPin, setShowWPin] = useState(false);
   const [wPinCopied, setWPinCopied] = useState(false);
-  const [accMode, setAccMode] = useState<"login" | "register">("login");
-  const [accNick, setAccNick] = useState("");
-  const [accPass, setAccPass] = useState("");
-  const [accName, setAccName] = useState("");
-  const [showAccPass, setShowAccPass] = useState(false);
-  const [accCopied, setAccCopied] = useState(false);
+  const [accMode, setAccMode] = useState<FormMode>("login");
+  const [info, setInfo] = useState<Info | null>(null);
   const [busy, setBusy] = useState(false);
   // перенос
   const [pv, setPv] = useState<Preview | null>(null);
@@ -267,6 +267,7 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
         fetch("/api/pilots/roster", { credentials: "include" }),
         fetch("/api/pilots/me", { credentials: "include" }),
       ]);
+      setInfo(await api<Info>(AUTH + "info").catch(() => null));
       const list = r.ok ? ((await r.json()) as RosterCard[]) : [];
       const me = m.ok ? await m.json() : null;
       setRoster(list);
@@ -304,6 +305,7 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
 
   const list = roster || [];
   const mePilot = list.find((p) => p.id === meId);
+  const home: EntryView = list.length ? "roster" : "first";
   const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
   const selected: RosterCard | undefined = list[sel];
   const [varTick, setVarTick] = useState(0);
@@ -568,59 +570,11 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
     }
   };
 
-  /* ---------- аккаунт (/api/v1/auth) ---------- */
-  const startAccount = () => {
-    setAccNick("");
-    setAccPass("");
-    setAccName("");
-    setShowAccPass(false);
-    setAccCopied(false);
+  /* ---------- аккаунт (account/AccountForm) ---------- */
+  const startAccount = (m: FormMode = "login") => {
+    setAccMode(m);
     setMsg(null);
     setView("account");
-  };
-
-  const submitAccount = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    const nick = accNick.trim();
-    if (!nick) {
-      say(te("acc_bad_nick"), "err");
-      return;
-    }
-    if (accPass.length < 6) {
-      say(te("acc_weak_pass"), "err");
-      return;
-    }
-    setBusy(true);
-    const url = accMode === "register" ? "/api/v1/auth/register" : "/api/v1/auth/login";
-    const payload =
-      accMode === "register"
-        ? { nickname: nick, password: accPass, display_name: accName.trim(), client: "web" }
-        : { nickname: nick, password: accPass, client: "web" };
-    const res = await readJson(
-      await fetch(url, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      }),
-    );
-    if (!res.ok) {
-      setBusy(false);
-      const code = res.body?.detail?.code;
-      if (code === "bad_credentials") say(te("acc_bad_cred"), "err");
-      else if (code === "nickname_taken") say(te("acc_nick_taken"), "err");
-      else if (code === "bad_nickname") say(te("acc_bad_nick"), "err");
-      else if (code === "weak_password") say(te("acc_weak_pass"), "err");
-      else say(errText(res.body?.detail) || te("err_generic", res.status), "err");
-      return;
-    }
-    const me = await readJson(await fetch("/api/pilots/me", { credentials: "include" }));
-    setBusy(false);
-    if (me.ok && me.body?.id) {
-      entered(me.body);
-      return;
-    }
-    say(te("err_generic", me.status), "err");
   };
 
   /* ---------- перенос ---------- */
@@ -770,7 +724,12 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
     void refresh();
   };
 
-  const firstActions = [
+  // В интернете списка экипажа нет: вход, регистрация или гость.
+  const firstActions = info?.public ? [
+    { k: "1", icon: "🔑", t: ta("login"), d: ta("login_d"), run: () => startAccount("login") },
+    { k: "2", icon: "＋", t: ta("reg"), d: ta("reg_d"), run: () => startAccount("reg") },
+    { k: "3", icon: "☄", t: te("first_guest"), d: ta("guest_d"), run: () => void guest() },
+  ] : [
     { k: "1", icon: "＋", t: te("first_new"), d: te("first_new_d"), run: startWizard },
     { k: "2", icon: "⇪", t: te("first_import"), d: te("first_import_d"), run: startImport },
     { k: "3", icon: "☄", t: te("first_guest"), d: te("first_guest_d"), run: () => void guest() },
@@ -806,7 +765,7 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
       if (view === "honor") {
         if (e.key === "Escape" || e.key.toLowerCase() === "h" || e.key.toLowerCase() === "р") {
           stop();
-          setView(list.length ? "roster" : "first");
+          setView(home);
         }
         return;
       }
@@ -834,7 +793,7 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
       if (view === "account") {
         if (e.key === "Escape") {
           stop();
-          setView(list.length ? "roster" : "first");
+          setView(home);
         }
         return;
       }
@@ -843,7 +802,7 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
         if (e.key === "Escape") {
           stop();
           if (step > 1) setStep(step - 1);
-          else setView(list.length ? "roster" : "first");
+          else setView(home);
         } else if (e.key === "Enter") {
           stop();
           void wizardNext();
@@ -871,7 +830,7 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
           stop();
           if (deskConfirm) setDeskConfirm(false);
           else if (pv && !report) setPv(null);
-          else setView(list.length ? "roster" : "first");
+          else setView(home);
           return;
         }
         if (inField) return;
@@ -1055,7 +1014,7 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
         <div className="ce-head-tools">
           {view === "roster" ? <span className="ce-muted">{te("crew_n", list.length)}</span> : null}
           {view !== "account" ? (
-            <button type="button" className="ce-btn ghost" onClick={startAccount} title="A">
+            <button type="button" className="ce-btn ghost" onClick={() => startAccount()} title="A">
               🔑 {te("acc_btn")} <kbd>A</kbd>
             </button>
           ) : null}
@@ -1088,7 +1047,7 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
         {roster !== null && view === "first" ? (
           <div className="ce-first">
             <h2>{te("first_title")}</h2>
-            <p className="ce-muted">{te("first_sub")}</p>
+            <p className="ce-muted">{info?.public ? ta("about") : te("first_sub")}</p>
             <div className="ce-first-row" role="listbox" aria-label={te("first_title")}>
               {firstActions.map((a, i) => (
                 <button
@@ -1501,7 +1460,7 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
                   <button
                     type="button"
                     className="ce-btn ghost"
-                    onClick={() => (step > 1 ? setStep(step - 1) : setView(list.length ? "roster" : "first"))}
+                    onClick={() => (step > 1 ? setStep(step - 1) : setView(home))}
                   >
                     ‹ {te("back")} <kbd>Esc</kbd>
                   </button>
@@ -1786,116 +1745,13 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
 
         {/* ---------- аккаунт (/api/v1/auth) ---------- */}
         {view === "account" ? (
-          <form className="ce-account" onSubmit={(e) => void submitAccount(e)}>
-            <div className="ce-acc-head">
-              <h2>🔑 {te("acc_title")}</h2>
-              <p className="ce-muted">{te("acc_sub")}</p>
-            </div>
-            <div className="ce-modes" role="tablist">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={accMode === "login"}
-                className={`ce-btn ${accMode === "login" ? "sel" : "ghost"}`}
-                onClick={() => setAccMode("login")}
-              >
-                {te("acc_login")}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={accMode === "register"}
-                className={`ce-btn ${accMode === "register" ? "sel" : "ghost"}`}
-                onClick={() => setAccMode("register")}
-              >
-                ＋ {te("acc_reg")}
-              </button>
-            </div>
-            <label className="ce-field">
-              <span>{te("acc_nick")}</span>
-              <input
-                type="text"
-                autoComplete="username"
-                maxLength={32}
-                placeholder={te("acc_nick_ph")}
-                value={accNick}
-                onChange={(e) => setAccNick(e.target.value)}
-                autoFocus
-              />
-            </label>
-            <label className="ce-field">
-              <span>{te("acc_pass")}</span>
-              <div className="ce-pin-wrap">
-                <input
-                  type={showAccPass ? "text" : "password"}
-                  autoComplete={accMode === "register" ? "new-password" : "current-password"}
-                  maxLength={128}
-                  value={accPass}
-                  onChange={(e) => {
-                    setAccPass(e.target.value);
-                    setAccCopied(false);
-                  }}
-                />
-                <button
-                  type="button"
-                  className="ce-btn ghost ce-pin-eye"
-                  onClick={() => setShowAccPass((v) => !v)}
-                  title={showAccPass ? te("pin_hide") : te("pin_show")}
-                >
-                  {showAccPass ? "🙈" : "👁"}
-                </button>
-              </div>
-            </label>
-            {accMode === "register" ? (
-              <>
-                <div className="ce-pintools">
-                  <button
-                    type="button"
-                    className="ce-btn ghost"
-                    onClick={() => {
-                      const code = generatePinCode(12);
-                      setAccPass(code);
-                      setShowAccPass(true);
-                      setAccCopied(false);
-                      say(te("pin_gen_note"), "info");
-                    }}
-                  >
-                    🎲 {te("pin_gen")}
-                  </button>
-                  {accPass ? (
-                    <button
-                      type="button"
-                      className="ce-btn ghost"
-                      onClick={() => void copyText(accPass, () => setAccCopied(true))}
-                    >
-                      {accCopied ? `✓ ${te("pin_copied")}` : `📋 ${te("pin_copy")}`}
-                    </button>
-                  ) : null}
-                </div>
-                <label className="ce-field">
-                  <span>{te("acc_name")}</span>
-                  <input
-                    type="text"
-                    maxLength={64}
-                    value={accName}
-                    onChange={(e) => setAccName(e.target.value)}
-                  />
-                </label>
-              </>
-            ) : null}
-            <div className="ce-wiz-nav">
-              <button
-                type="button"
-                className="ce-btn ghost"
-                onClick={() => setView(list.length ? "roster" : "first")}
-              >
-                ‹ {te("back")} <kbd>Esc</kbd>
-              </button>
-              <button type="submit" className="ce-btn primary" disabled={busy}>
-                ▲ {accMode === "register" ? te("acc_reg") : te("acc_login")} <kbd>Enter</kbd>
-              </button>
-            </div>
-          </form>
+          <AccountForm
+            key={accMode}
+            info={info}
+            mode={accMode}
+            onDone={(p) => entered(p)}
+            onBack={() => setView(home)}
+          />
         ) : null}
 
         {/* ---------- почёт ---------- */}
