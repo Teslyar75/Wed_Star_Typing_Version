@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isTextEditTarget } from "../shell/keyboardNav";
 import { DONE, ERROR, TypingEngine } from "../typing/engine";
 import { FINGER_COLORS, HOME_BUMPS, keyForChar, MOD_FINGER, ROWS } from "../typing/layouts";
 import { t, onLangChange, getLang } from "../i18n";
@@ -208,6 +209,9 @@ export default function BridgeScreen() {
       if (debrief || zen) return;
       const target = e.target as HTMLElement | null;
       const inGhost = target?.classList?.contains("ghost-input");
+      /* Поле ввода или окно поверх мостика («Вход в кабину»): клавиши его, а не паузы.
+         Иначе пробел в «George Orwell» снимал паузу и уводил курсор из поля. */
+      if (!inGhost && (isTextEditTarget(target) || document.querySelector('[role="dialog"][aria-modal="true"]'))) return;
       /* Esc / Del: toggle паузы; если событие уже на ghost-input — там свой onKey */
       if (e.key === "Escape" || e.key === "Delete") {
         if (inGhost) return;

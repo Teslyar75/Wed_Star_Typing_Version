@@ -20,7 +20,7 @@ from app.missions_service import (
     stars_for,
     xp_for_stars,
 )
-from app.pilots import Pilot
+from app.pilots import Pilot, is_developer
 from app.sessions import TypingSession
 
 router = APIRouter(prefix="/api/missions", tags=["missions"])
@@ -187,7 +187,7 @@ def list_drills(
         # без пилота — только первая открыта для превью
         if pilot is None:
             unlocked = m["num"] == 1
-        if unlock_all:
+        if unlock_all or is_developer(pilot):
             unlocked = True
         pr = progress.get(m["id"])
         out.append(
