@@ -3,20 +3,27 @@ import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./zen.css";
 import AccountView from "./AccountView";
-import { markStarted, postResult } from "./portalApi";
+import { markStarted, postResult, type PortalStats } from "./portalApi";
 import { useMt } from "./mtStore";
-import { COUNTS, PortalTest, prepareWords, quoteLen, type SrcWord, type ZenMode, type ZenResult } from "./zenEngine";
+import { COUNTS, PortalTest, prepareWords, quoteLen, type SrcWord, type ZenMode, type ZenOpts, type ZenResult } from "./zenEngine";
 import { zt } from "./zenI18n";
+import { getLang } from "../i18n";
+import { keyForChar } from "../typing/layouts";
+import { playClick, playError } from "../fx/sounds";
+import ZenKeys from "./ZenKeys";
+import ZenSettings from "./ZenSettings";
+import { DEFAULTS, loadBook, normalize, programOf, tr, wrongShift, type Book } from "./zenOptions";
 
-type Caret = "underline" | "line" | "block";
-type Cfg = { mode: ZenMode; time: number; words: number; custom: number; punctuation: boolean; numbers: boolean; caret: Caret };
+type Cfg = { mode: ZenMode; time: number; words: number; custom: number; punctuation: boolean; numbers: boolean; opts: ZenOpts };
 const CFG_KEY = "st_zen_cfg";
 const ASKED_KEY = "st_zen_mt_asked";
-const DEF: Cfg = { mode: "words", time: 30, words: 25, custom: 50, punctuation: false, numbers: false, caret: "underline" };
+const DEF: Cfg = { mode: "words", time: 30, words: 25, custom: 50, punctuation: false, numbers: false, opts: DEFAULTS };
 
 function loadCfg(): Cfg {
   try {
-    return { ...DEF, ...(JSON.parse(localStorage.getItem(CFG_KEY) || "{}") as Partial<Cfg>) };
+    const raw = JSON.parse(localStorage.getItem(CFG_KEY) || "{}") as Partial<Cfg> & { caret?: string };
+    // каретка раньше лежала отдельно от остальных настроек
+    return { ...DEF, ...raw, opts: normalize({ ...(raw.caret ? { caret: raw.caret } : {}), ...raw.opts }) };
   } catch {
     return DEF;
   }
@@ -25,6 +32,8 @@ function loadCfg(): Cfg {
 type Props = {
   text: string;
   index: number;
+  /** Язык текста: раскладка клавиатуры под строкой. */
+  lang?: string;
   /** Верно набранное продвигает мостик: новая позиция в символах text. */
   onAdvance: (newIndex: number) => void;
   onExit: () => void;
@@ -39,7 +48,25 @@ function buildTest(cfg: Cfg, text: string, index: number): { test: PortalTest; s
   let src = prepareWords(text, index, { punctuation: cfg.punctuation, numbers: cfg.numbers, limit: n });
   if (!src.length) src = prepareWords(text, 0, { punctuation: cfg.punctuation, numbers: cfg.numbers, limit: n });
   const limit = cfg.mode === "time" ? cfg.time : cfg.mode === "zen" ? 0 : src.length;
-  return { test: new PortalTest(src.map((s) => s.word), cfg.mode, limit), src };
+  return { test: new PortalTest(src.map((s) => s.word), cfg.mode, limit, cfg.opts), src };
+}
+
+/** Какой знак сейчас нужен; слово набрано — пробел. */
+function nextChar(t: PortalTest): string {
+  return t.words[t.wi]?.[t.inputs[t.wi]?.length ?? 0] ?? " ";
+}
+
+/** Скорость каретки темпа: средняя, на 5 быстрее, прошлый тест или рекорд. */
+export function paceFor(kind: ZenOpts["pace"], s: PortalStats | null, mode: string, mode2: number): number {
+  if (kind === "off" || !s) return 0;
+  const recent = s.ours.recent ?? [];
+  if (kind === "last") return Math.round(recent[recent.length - 1] ?? 0);
+  if (kind === "best") {
+    const all = (s.ours.pbs ?? []).filter((p) => p.wpm);
+    const same = all.filter((p) => p.mode === mode && String(p.mode2) === String(mode2));
+    return Math.round(Math.max(0, ...(same.length ? same : all).map((p) => p.wpm!)));
+  }
+  return s.average_pace ? s.average_pace + (kind === "plus" ? 5 : 0) : 0;
 }
 
 function Chart({ r }: { r: ZenResult }) {
@@ -62,7 +89,7 @@ function Chart({ r }: { r: ZenResult }) {
   );
 }
 
-export default function ZenPortal({ text, index, onAdvance, onExit }: Props) {
+export default function ZenPortal({ text, index, lang = "en", onAdvance, onExit }: Props) {
   const [cfg, setCfg] = useState<Cfg>(loadCfg);
   const idxRef = useRef(index);
   idxRef.current = index;
@@ -71,6 +98,12 @@ export default function ZenPortal({ text, index, onAdvance, onExit }: Props) {
   const [result, setResult] = useState<ZenResult | null>(null);
   const stats = useMt((m) => m.stats);
   const [account, setAccount] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const [book, setBook] = useState<Book | null>(null);
+  const shift = useRef("");
+  const [flash, setFlash] = useState<{ key: string | null; n: number }>({ key: null, n: 0 });
+  const [paceBox, setPaceBox] = useState<{ x: number; y: number; h: number } | null>(null);
+  const opts = test.opts as ZenOpts;
   const [tabArmed, setTabArmed] = useState(false);
   const lastEsc = useRef(0);
   const advancedFor = useRef<PortalTest | null>(null);
@@ -80,6 +113,8 @@ export default function ZenPortal({ text, index, onAdvance, onExit }: Props) {
   const setCaretBox = useCallback((b: { x: number; y: number; w: number; h: number }) => {
     setCaretBoxRaw((o) => (o && o.x === b.x && o.y === b.y && o.w === b.w && o.h === b.h ? o : b));
   }, []);
+
+  useEffect(() => { void loadBook().then(setBook); }, []);
 
   useEffect(() => localStorage.setItem(CFG_KEY, JSON.stringify(cfg)), [cfg]);
 
@@ -125,7 +160,9 @@ export default function ZenPortal({ text, index, onAdvance, onExit }: Props) {
   const finishTest = useCallback(() => {
     const r = test.result();
     setResult(r);
+    if (test.failed) return; // прерван настройкой: ни рекордов, ни движения мостика
     advance(test);
+    if (test.opts.save === false) return;
     void postResult(r).then(async (s) => {
       useMt.getState().put(s);
       await useMt.getState().sync();
@@ -144,6 +181,9 @@ export default function ZenPortal({ text, index, onAdvance, onExit }: Props) {
     return () => clearInterval(id);
   }, [test, result, finishTest]);
 
+  /** Настройки действуют с нового теста. */
+  const closeSettings = useCallback(() => { setSettings(false); restart(); }, [restart]);
+
   const setC = (p: Partial<Cfg>) => {
     const c = { ...cfg, ...p };
     setCfg(c);
@@ -151,7 +191,18 @@ export default function ZenPortal({ text, index, onAdvance, onExit }: Props) {
   };
 
   useEffect(() => {
+    const onUp = (e: KeyboardEvent) => { if (e.key === "Shift") shift.current = ""; };
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Shift") { shift.current = e.code; return; }
+      if (e.ctrlKey && e.code === "Comma") {
+        e.preventDefault(); e.stopPropagation();
+        if (settings) closeSettings(); else { setAccount(false); setSettings(true); }
+        return;
+      }
+      if (settings) {
+        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeSettings(); }
+        return;
+      }
       if (account) {
         if (e.key === "Escape") { e.preventDefault(); setAccount(false); }
         return;
@@ -167,6 +218,8 @@ export default function ZenPortal({ text, index, onAdvance, onExit }: Props) {
         restart();
         return;
       }
+      // На итогах Tab и Enter сразу начинают следующий тест, как на десктопе.
+      if (result && (e.key === "Tab" || e.key === "Enter")) { e.preventDefault(); e.stopPropagation(); setTabArmed(false); restart(); return; }
       if (e.key === "Tab") { e.preventDefault(); e.stopPropagation(); setTabArmed(true); return; }
       if (e.key === "Enter" && tabArmed) { e.preventDefault(); setTabArmed(false); restart(); return; }
       setTabArmed(false);
@@ -178,14 +231,23 @@ export default function ZenPortal({ text, index, onAdvance, onExit }: Props) {
       if (e.ctrlKey || e.altKey || e.metaKey || e.key.length !== 1) return;
       e.preventDefault(); e.stopPropagation();
       const wasStarted = test.started;
-      test.typeChar(e.key);
+      const want = nextChar(test);
+      test.typeChar(e.key, undefined, !(opts.opp_shift && e.shiftKey && wrongShift(e.code, shift.current)));
+      if (!test.lastOk) {
+        if (opts.sound !== "off") playError();
+        if (opts.keymap !== "off") setFlash((f) => ({ key: keyForChar(want, lang), n: f.n + 1 }));
+      } else if (opts.sound === "all") playClick();
       if (!wasStarted && test.started) markStarted();
       if (test.finished) finishTest();
       bump((x) => x + 1);
     };
     window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [account, exit, restart, tabArmed, result, test, finishTest]);
+    window.addEventListener("keyup", onUp, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("keyup", onUp, true);
+    };
+  }, [account, settings, closeSettings, exit, restart, tabArmed, result, test, finishTest, opts, lang]);
 
   /* Каретка и прокрутка: 3 видимые строки, активная — на второй. Считаем по букве, а не по слову:
      слово без пробелов (ссылка) может само занять несколько строк. */
@@ -211,17 +273,27 @@ export default function ZenPortal({ text, index, onAdvance, onExit }: Props) {
   const counts = cfg.mode === "time" ? COUNTS.time : cfg.mode === "words" ? COUNTS.words : null;
   const typing = test.started && !test.finished;
   const pace = stats?.average_pace;
+  const paceWpm = useMemo(() => paceFor(opts.pace, stats, cfg.mode, test.limit), [opts.pace, stats, cfg.mode, test]);
+
+  /* Каретка темпа: там, где вы были бы при ровной скорости. */
+  useLayoutEffect(() => {
+    const at = test.finished ? null : test.paceAt(paceWpm);
+    const letters = at ? wordsRef.current?.querySelectorAll<HTMLElement>(".zen-word")[at[0]]?.querySelectorAll<HTMLElement>(".zen-l") : null;
+    const el = at && letters ? letters[at[1]] ?? letters[letters.length - 1] : null;
+    const b = el && at ? { x: el.offsetLeft + (letters![at[1]] ? 0 : el.offsetWidth), y: el.offsetTop, h: el.offsetHeight } : null;
+    setPaceBox((o) => (o?.x === b?.x && o?.y === b?.y ? o : b));
+  });
 
   const wordsView = useMemo(() => test.words.map((w, i) => {
     const inp = test.inputs[i] ?? "";
     const typed = i < test.wi;
-    const err = typed && inp !== w;
+    const err = typed && inp !== w && !opts.blind;
     const letters = [];
     for (let j = 0; j < Math.max(w.length, inp.length); j++) {
       let cls = "zen-l";
-      if (j >= w.length) cls += " extra";
-      else if (j < inp.length) cls += inp[j] === w[j] ? " ok" : " bad";
-      letters.push(<span key={j} className={cls}>{j < w.length ? w[j] : inp[j]}</span>);
+      const bad = j < inp.length && inp[j] !== w[j];
+      if (j < inp.length) cls += !bad || opts.blind ? " ok" : j >= w.length ? " extra" : " bad";
+      letters.push(<span key={j} className={cls}>{j < w.length && !(bad && opts.typos === "typed" && !opts.blind) ? w[j] : inp[j]}</span>);
     }
     return <div key={i} className={`zen-word${i === test.wi ? " active" : ""}${err ? " error" : ""}`}>{letters}</div>;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -235,7 +307,8 @@ export default function ZenPortal({ text, index, onAdvance, onExit }: Props) {
     else setC({ mode: cfg.mode === "words" ? "words" : "custom", words: n, custom: n });
   };
 
-
+  const T = (s: string) => tr(book, s, getLang());
+  const program = book ? programOf(book, cfg.opts) : "usual";
 
   return createPortal(
     <div className={`zen-root${typing ? " typing" : ""}`} role="application" aria-label="portal">
@@ -246,20 +319,22 @@ export default function ZenPortal({ text, index, onAdvance, onExit }: Props) {
             <div><small>star</small><span>star typing</span></div>
           </div>
           <nav className="zen-icons">
-            <button type="button" title="test" onClick={() => { setAccount(false); restart(); }}>⌨</button>
-            <button type="button" title={zt("account")} onClick={() => setAccount(true)}>♛</button>
+            <button type="button" title="test" onClick={() => { setAccount(false); setSettings(false); restart(); }}>⌨</button>
+            <button type="button" title={zt("account")} onClick={() => { setSettings(false); setAccount(true); }}>♛</button>
             <button type="button" title="info" onClick={() => window.alert(zt("help"))}>ⓘ</button>
-            <button type="button" title={zt("caret")} onClick={() => setCfg({ ...cfg, caret: cfg.caret === "underline" ? "line" : cfg.caret === "line" ? "block" : "underline" })}>⚙</button>
+            <button type="button" data-zen-settings title={T("Настройки тренировки")} onClick={() => { setAccount(false); if (settings) closeSettings(); else setSettings(true); }}>⚙</button>
           </nav>
           <span className="zen-spacer" />
           <button type="button" className="zen-back" onClick={exit}>{zt("back")}</button>
-          <button type="button" className="zen-user" onClick={() => setAccount(true)}>
+          <button type="button" className="zen-user" onClick={() => { setSettings(false); setAccount(true); }}>
             <svg viewBox="0 0 24 24" aria-hidden><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z" /></svg>
             {stats?.mt_username || stats?.ours.name || "pilot"}
           </button>
         </header>
 
-        {account ? (
+        {settings && book ? (
+          <ZenSettings book={book} opts={cfg.opts} onChange={(o) => setCfg({ ...cfg, opts: o })} onClose={closeSettings} />
+        ) : account ? (
           <AccountView onClose={() => setAccount(false)} />
         ) : result ? (
           <main className="zen-result">
@@ -277,6 +352,11 @@ export default function ZenPortal({ text, index, onAdvance, onExit }: Props) {
               <div><div className="zen-sub">consistency</div><div className="zen-mid">{Math.round(result.consistency)}%</div></div>
               <div><div className="zen-sub">time</div><div className="zen-mid">{Math.round(result.time)}s</div></div>
             </div>
+            {test.failed && book ? (
+              <p className="zen-note" data-zen-failed={test.failed}>{T(book.fails[test.failed])}. {T("Результат не записан. Те же слова — ещё раз.")}</p>
+            ) : opts.hard && test.errWords.length ? (
+              <p className="zen-note">{T("трудные слова")}: {test.wrongWords().slice(0, 24).join("  ")}</p>
+            ) : null}
             <div className="zen-res-actions"><button type="button" onClick={() => restart()} title="next test">❯</button><button type="button" onClick={() => restart()} title="restart">↻</button></div>
           </main>
         ) : (
@@ -299,15 +379,25 @@ export default function ZenPortal({ text, index, onAdvance, onExit }: Props) {
                 <button type="button" className={counts && !counts.includes(cfg.mode === "time" ? cfg.time : cfg.words) || cfg.mode === "custom" ? "on" : ""} onClick={askCustom} title="custom">⚒</button>
               ) : null}
             </div>
-            <div className="zen-lang">⌘ english{pace ? ` · ${pace} wpm average pace` : " · average pace"}</div>
-            <div className="zen-counter">{test.started ? test.progressLabel() : "\u00a0"}</div>
+            <div className="zen-lang">⌘ english{pace ? ` · ${pace} wpm average pace` : " · average pace"}
+              {book && program !== "usual" ? <button type="button" onClick={() => setSettings(true)}>⚙ {T(book.programs.find((x) => x[0] === program)?.[1] ?? "своя")}</button> : null}
+            </div>
+            <div className="zen-counter">{test.started ? test.progressLabel() : "\u00a0"}
+              {test.started && (opts.live === "wpm" || opts.live === "both") ? <span>{Math.round(test.wpm())} wpm</span> : null}
+              {test.started && (opts.live === "acc" || opts.live === "both") ? <span>{Math.round(test.acc())}%</span> : null}
+              {test.note ? <span className="zen-warn">{T(test.note === "shift" ? "⇧ другой рукой" : "исправьте слово")}</span> : null}
+            </div>
             <div className="zen-words-wrap">
               <div className="zen-words" ref={wordsRef} style={{ transform: `translateY(${-scroll}px)` }}>
                 {wordsView}
-                {caretBox ? <div className={`zen-caret ${cfg.caret}${test.started ? "" : " blink"}`}
-                  style={{ left: caretBox.x, top: caretBox.y, width: cfg.caret === "line" ? 2 : caretBox.w, height: caretBox.h }} /> : null}
+                {caretBox ? <div className={`zen-caret ${opts.caret}${test.started ? "" : " blink"}`}
+                  style={{ left: caretBox.x, top: caretBox.y, width: opts.caret === "line" ? 2 : caretBox.w, height: caretBox.h }} /> : null}
+                {paceBox ? <div className="zen-caret pace" style={{ left: paceBox.x, top: paceBox.y, width: 2, height: paceBox.h }} /> : null}
               </div>
             </div>
+            {opts.keymap !== "off" ? (
+              <ZenKeys lang={lang} next={opts.keymap === "next" && !test.finished ? keyForChar(nextChar(test), lang) : null} flash={flash} />
+            ) : null}
             <div className="zen-restart"><button type="button" onClick={() => restart()} title="restart">↻</button></div>
           </main>
         )}

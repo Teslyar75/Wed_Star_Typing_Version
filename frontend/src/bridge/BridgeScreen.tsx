@@ -816,6 +816,7 @@ export default function BridgeScreen() {
         <ZenPortal
           text={engine.text}
           index={engine.index}
+          lang={lang.slice(0, 2)}
           onAdvance={onZenAdvance}
           onExit={() => {
             setZen(false);

@@ -62,6 +62,8 @@ export default function GuideDialog() {
           tgt.tagName === "SELECT" ||
           tgt.isContentEditable);
       if (typing) return;
+      // Портал набора закрывает собеседника: пробел, «v» и Esc там принадлежат тесту.
+      if (document.querySelector(".zen-root")) return;
       // Кнопка в фокусе — Enter/пробел принадлежат ей, а не «дальше».
       const active = document.activeElement as HTMLElement | null;
       if (active && active !== document.body && active.tagName === "BUTTON" &&
