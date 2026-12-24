@@ -3314,10 +3314,23 @@ def cefr_level(
 def verbs_list(
     q: str = "",
     limit: int = 80,
+    view: str = Query("", pattern="^(main|known|unknown)?$"),
+    kind: str = Query("", pattern="^(irregular|regular)?$"),
+    status: str = Query("", max_length=16),
+    level: str = Query("", max_length=4),
+    offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
     pilot: Pilot | None = Depends(get_optional_pilot),
 ) -> dict:
-    """Глаголы: непроработанные первыми, отмеченные уходят в конец списка."""
+    """Глаголы: непроработанные первыми, отмеченные уходят в конец списка.
+
+    С `view` — раздел вкладки «Глаголы» (app/verb_deck.py): возвращённые в основной список стоят в конце.
+    """
+    if view:
+        from app.verb_deck import VerbDeck
+
+        return VerbDeck(db, pilot).view(offset, max(1, min(int(limit), 200)), view=view, kind=kind, status=status,
+                                        level=level.upper(), q=q)
     pid = pilot.id if pilot else 0
     worked = course.worked_keys(db, pid, "en", "verb")
     rows = packs.search_verbs(q, max(1, min(int(limit), 200)))
@@ -3378,7 +3391,17 @@ class VerbMark(Base):
     pilot_id: Mapped[int] = mapped_column(Integer, index=True)
     lemma: Mapped[str] = mapped_column(String(64), index=True)
     mark: Mapped[str] = mapped_column(String(16), default="")
+    # Когда глагол вернули в основной список (мс), как у слов: app/word_sort.py.
+    returned_at: Mapped[int] = mapped_column(BigInteger, default=0)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+    @property
+    def known(self) -> bool:
+        return self.mark == "known"
+
+    @known.setter
+    def known(self, _value) -> None:
+        """Отдельной галочки у глагола нет, раздел хранит mark."""
 
 
 class VerbMarkIn(BaseModel):
@@ -3394,6 +3417,19 @@ def _get_verb_marks_map(db: Session, pilot_id: int) -> dict[str, str]:
     _ensure_verb_marks_table(db)
     rows = db.query(VerbMark).filter_by(pilot_id=pilot_id).all()
     return {r.lemma: r.mark for r in rows if r.mark in ("known", "unknown")}
+
+
+def place_verb(db: Session, pid: int, lemma: str, mark: str) -> None:
+    """Положить глагол в раздел; без commit."""
+    _ensure_verb_marks_table(db)
+    row = db.query(VerbMark).filter_by(pilot_id=pid, lemma=lemma).first()
+    if row is None:
+        if not mark:
+            return
+        row = VerbMark(pilot_id=pid, lemma=lemma, mark="", returned_at=0)
+        db.add(row)
+    word_sort.place(row, mark)
+    row.updated_at = datetime.utcnow()
 
 
 @router.get("/verbs/marks")
@@ -3420,19 +3456,12 @@ def verbs_mark_set(
     if not lemma:
         raise HTTPException(status_code=422, detail="lemma required")
     pid = pilot.id if pilot else 0
-    _ensure_verb_marks_table(db)
-    existing = db.query(VerbMark).filter_by(pilot_id=pid, lemma=lemma).first()
-    if not mark:
-        if existing is not None:
-            db.delete(existing)
-            db.commit()
-    else:
-        if existing is None:
-            db.add(VerbMark(pilot_id=pid, lemma=lemma, mark=mark, updated_at=datetime.utcnow()))
-        else:
-            existing.mark = mark
-            existing.updated_at = datetime.utcnow()
-        db.commit()
+    place_verb(db, pid, lemma, mark)
+    if pid and packs.find_verb(lemma):
+        from app.verb_deck import VerbDeck
+
+        VerbDeck(db, pilot).sort(lemma, mark)
+    db.commit()
     return {"lemma": lemma, "mark": mark, "marks": _get_verb_marks_map(db, pid)}
 
 
@@ -3696,6 +3725,40 @@ def verbs_save_score(
     return {"score_key": key, "best_score": int(row.best_score), "passed": passed}
 
 
+class VerbProgressIn(BaseModel):
+    lemma: str = Field(min_length=1, max_length=64)
+    #: номер времени; пусто — сам глагол
+    step: int | None = Field(default=None, ge=0, le=11)
+    score: int | None = Field(default=None, ge=0, le=100)
+    mark: str | None = Field(default=None, pattern="^(known|review)?$")
+
+
+@router.post("/verbs/progress")
+def verbs_progress(
+    body: VerbProgressIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    """Оценка речи или отметка одного времени — общая с «Путём» и мобильным модулем."""
+    from app.verb_deck import VerbDeck
+
+    if (body.score is None) == (body.mark is None) or (body.step is None and body.score is None):
+        raise HTTPException(422, "score or mark")
+    verb = packs.find_verb(body.lemma)
+    if not verb:
+        raise HTTPException(404, "verb not found")
+    lemma = str(verb["lemma"]).lower()
+    saved = {}
+    if body.score is not None and body.step is not None:
+        saved = verbs_save_score(
+            VerbScoreIn(lemma=lemma, tense=packs.VERB_TENSES[body.step][0], score=body.score), db, pilot)
+    deck = VerbDeck(db, pilot)
+    if pilot:
+        deck.record(lemma, body.step, score=body.score, mark=body.mark or "")
+        db.commit()
+    return {**saved, "item": deck.item(verb)}
+
+
 @router.get("/verbs/{lemma}/conjugation")
 def verb_conjugation(lemma: str) -> dict:
     """Таблица спряжения глагола: 12 времён × 5 лиц × 3 формы (question/affirmative/negative)."""
@@ -3732,11 +3795,20 @@ def verb_conjugation(lemma: str) -> dict:
 
 
 @router.get("/verbs/{lemma}")
-def verb_detail(lemma: str) -> dict:
+def verb_detail(
+    lemma: str, db: Session = Depends(get_db), pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    from app import english_conjugation as cj
+    from app.verb_deck import VerbDeck
+
     v = packs.find_verb(lemma)
     if v is None:
         raise HTTPException(404, "verb")
-    return {"verb": packs.summarize_verb(v), "tenses": packs.verb_tenses(v)}
+    tables = {m: cj.table(v["lemma"], mode=m, v2=v.get("v2") or None, v3=v.get("v3") or None)
+              for m in ("affirmative", "negative", "question")}
+    tenses = [{**t, "forms": {m: list(dict.fromkeys((tables[m].get(t["key"]) or {}).values())) for m in tables}}
+              for t in packs.verb_tenses(v)]
+    return {"verb": packs.summarize_verb(v), "tenses": tenses, "item": VerbDeck(db, pilot).item(v)}
 
 
 # ---------------------------------------------------------------------------

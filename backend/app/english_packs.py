@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -323,12 +324,44 @@ def find_verb(lemma: str) -> dict | None:
     return next((v for v in all_verbs() if v.get("lemma") == needle), None)
 
 
+_HAVE, _BE = r"(?:have|has|'ve|'s|haven't|hasn't)", r"(?:am|is|are|'m|'s|'re|isn't|aren't)"
+_WILL, _GAP = r"(?:will|shall|'ll|won't)", r"(?:\s+(?:not|never|always|already|just|ever|also|still|i|you|he|she|it|we|they))*\s+"
+_HAD, _WAS = r"(?:had|'d|hadn't)", r"(?:was|were|wasn't|weren't)"
+_AUX = {  # что стоит перед формой глагола; None — вспомогательного нет
+    "present_continuous": _BE, "past_continuous": _WAS, "present_perfect": _HAVE, "past_perfect": _HAD,
+    "future_simple": _WILL, "future_continuous": _WILL + _GAP + "be", "future_perfect": _WILL + _GAP + "have",
+    "present_perfect_continuous": _HAVE + _GAP + "been", "past_perfect_continuous": _HAD + _GAP + "been",
+    "future_perfect_continuous": _WILL + _GAP + "have" + _GAP + "been",
+}
+_NOT_SIMPLE = re.compile(r"(?:\b(?:to|will|shall|would|should|could|can|may|might|must|did|didn't|let|have|has|had|be|is|are|"
+                         r"was|were|been|am|won't|can't|couldn't|wouldn't|shouldn't)|'(?:ll|d|ve|s|re|m))" + _GAP + "$", re.I)
+
+
+def tense_fits(text: str, forms: set[str], tense: str) -> bool:
+    """Глагол стоит в предложении именно в этом времени (по вспомогательным словам перед ним)."""
+    text = (text or "").replace("’", "'")
+    aux = _AUX.get(tense)
+    for m in re.finditer(r"\b(?:" + "|".join(map(re.escape, sorted(forms))) + r")\b", text, re.I):
+        before = text[:m.start()]
+        if aux is None:
+            if not _NOT_SIMPLE.search(before):
+                return True
+        elif re.search(r"(?:^|\b|(?='))" + aux + _GAP + "$", before, re.I):
+            return True
+    return False
+
+
 def example_for(verb: dict, tense: str) -> dict | None:
+    """Настоящий пример (Tatoeba): лучше в этом же времени, иначе с той же формой глагола."""
     want = set()
     for k in TENSE_FORM.get(tense, ("v1",)):
         val = verb["lemma"] if k == "v1" else verb.get(k) or ""
-        want |= {x.strip() for x in str(val).split("/") if x.strip()}
+        want |= {x.strip() for x in val.split("/") if x.strip()}
     exs = verb.get("examples") or []
+    if want:
+        for e in exs:
+            if tense_fits(e.get("en"), want, tense):
+                return e
     return next((e for e in exs if e.get("form") in want), exs[0] if exs else None)
 
 

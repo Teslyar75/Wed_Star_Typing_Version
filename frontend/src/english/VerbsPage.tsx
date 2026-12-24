@@ -1,31 +1,28 @@
-/** Вкладка ГЛАГОЛЫ: 12 времён, Справочник (F2), Портал спряжения (O), сохранение баллов и свайп-сортировка. */
+/** Вкладка ГЛАГОЛЫ: все глаголы карточками, 12 времён, Справочник (F2), Портал спряжения (O), «Фокус». */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
+import Tr from "../i18n/lazyTr";
+import { PROGRESS_EVENT } from "../mobileModule/moduleBridge";
+import { EscDouble } from "../shell/zenith";
 import MicTransmit from "./MicTransmit";
 import SpeakButton from "./SpeakButton";
+import { speakUtterance } from "./speak";
 import { passed, scheduleAdvance } from "./speechStd";
+import type { SortMark, SortView } from "./SortViews";
+import { useVerbDeck, type VerbItem } from "./useVerbDeck";
+import VerbList, { fill, STATUSES } from "./VerbList";
 import VerbPortalOverlay, { isPortalKey } from "./VerbPortalOverlay";
 import VerbReferenceView, { type ConjugationData } from "./VerbReferenceView";
 import "./verbsSwipe.css";
 
-export type VerbMark = "" | "known" | "unknown";
-type MarkFilter = "all" | "known" | "unknown";
-
 export const VERB_SWIPE_THRESHOLD = 72;
-const VERB_MARKS_STORAGE_KEY = "st_verb_marks_v1";
+const MODES = [
+  ["affirmative", "path_affirmative"],
+  ["negative", "path_negative"],
+  ["question", "path_question"],
+] as const;
 
-type Verb = {
-  lemma: string;
-  ru: string;
-  v2: string;
-  v3: string;
-  s: string;
-  ing: string;
-  ipa: string;
-  cefr: string;
-  worked?: boolean;
-  mark?: VerbMark;
-};
+type Verb = { lemma: string; ru: string; v2: string; v3: string; s: string; ing: string; ipa: string };
 
 type TenseRow = {
   key: string;
@@ -34,56 +31,39 @@ type TenseRow = {
   hint: string;
   en: string;
   ru: string;
+  example?: { en: string; ru: string };
+  forms?: Record<string, string[]>;
 };
+type Detail = { verb: Verb; tenses: TenseRow[]; item?: VerbItem };
 
 function isEditable(el: EventTarget | null): boolean {
   if (!(el instanceof HTMLElement)) return false;
   return ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || el.isContentEditable;
 }
 
-function readStoredMarks(): Record<string, "known" | "unknown"> {
-  try {
-    const raw = localStorage.getItem(VERB_MARKS_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as Record<string, string>;
-    const out: Record<string, "known" | "unknown"> = {};
-    for (const [k, v] of Object.entries(parsed)) {
-      if (v === "known" || v === "unknown") out[k.toLowerCase()] = v;
-    }
-    return out;
-  } catch {
-    return {};
-  }
-}
-
-function writeStoredMarks(marks: Record<string, "known" | "unknown">): void {
-  try {
-    localStorage.setItem(VERB_MARKS_STORAGE_KEY, JSON.stringify(marks));
-  } catch {
-    /* ignore storage errors */
-  }
-}
-
 type Props = { onDuck?: (on: boolean) => void; ttsRate?: number };
 
 export default function VerbsPage({ onDuck, ttsRate = 1 }: Props) {
-  const [q, setQ] = useState("");
-  const [list, setList] = useState<Verb[]>([]);
+  const deck = useVerbDeck();
+  const { data, move, patch, resync } = deck;
   const [lemma, setLemma] = useState("");
-  const [verb, setVerb] = useState<Verb | null>(null);
-  const [tenses, setTenses] = useState<TenseRow[]>([]);
-  const [si, setSi] = useState(0);
+  const [card, setCard] = useState<Detail | null>(null);
+  const [si, setSi] = useState(0); // −1 — проверяем сам глагол
   const [showTr, setShowTr] = useState(true);
   const [holdTr, setHoldTr] = useState(false);
   const [scores, setScores] = useState<Record<string, number>>({});
-  const [marks, setMarks] = useState<Record<string, "known" | "unknown">>(() => readStoredMarks());
-  const [markFilter, setMarkFilter] = useState<MarkFilter>("all");
   const [dragDx, setDragDx] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [conj, setConj] = useState<ConjugationData | null>(null);
   const [refOpen, setRefOpen] = useState(false);
   const [portalOpen, setPortalOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(() => typeof window === "undefined" || window.innerWidth > 720);
+  const [focusMode, setFocusMode] = useState(false);
+  const [error, setError] = useState("");
 
+  const verb = card?.verb ?? null;
+  const tenses = card?.tenses ?? [];
+  const steps = card?.item?.steps ?? [];
   const siRef = useRef(0);
   const lemmaRef = useRef("");
   const swipeStartRef = useRef<{ x: number; y: number; locked: boolean; pointerId: number } | null>(null);
@@ -102,48 +82,30 @@ export default function VerbsPage({ onDuck, ttsRate = 1 }: Props) {
     }
   }, []);
 
-  const loadMarks = useCallback(async () => {
+  const loadVerb = useCallback(async (lm: string, keep = false) => {
+    if (!lm) return;
     try {
-      const r = await fetch("/api/english/verbs/marks", { credentials: "include" });
-      if (r.ok) {
-        const j = (await r.json()) as { marks?: Record<string, "known" | "unknown"> };
-        if (j.marks) {
-          setMarks(j.marks);
-          writeStoredMarks(j.marks);
-        }
+      const r = await fetch("/api/english/verbs/" + encodeURIComponent(lm), { credentials: "include" });
+      if (!r.ok) throw new Error(String(r.status));
+      const j = (await r.json()) as Detail;
+      if (lemmaRef.current !== lm) return; // пока грузился, выбрали другой
+      setCard(j);
+      setError("");
+      if (!keep) {
+        const todo = (j.item?.steps ?? []).findIndex((x) => x.status !== "mastered");
+        setSi(Math.max(0, todo));
+        setConj(null);
       }
     } catch {
-      /* offline */
+      if (lemmaRef.current === lm) setError(t("path_error"));
     }
   }, []);
 
-  const loadList = useCallback(
-    async (query: string) => {
-      const r = await fetch("/api/english/verbs?q=" + encodeURIComponent(query) + "&limit=80", {
-        credentials: "include",
-      });
-      if (!r.ok) return;
-      const j = (await r.json()) as { items?: Verb[]; marks?: Record<string, "known" | "unknown"> };
-      const items = j.items || [];
-      setList(items);
-      if (j.marks) {
-        setMarks(j.marks);
-        writeStoredMarks(j.marks);
-      }
-      if (!lemma && items[0]) setLemma(items[0].lemma);
-    },
-    [lemma],
-  );
-
-  const loadVerb = useCallback(async (lm: string) => {
+  const open = useCallback((lm: string) => {
     if (!lm) return;
-    const r = await fetch("/api/english/verbs/" + encodeURIComponent(lm), { credentials: "include" });
-    if (!r.ok) return;
-    const j = (await r.json()) as { verb: Verb; tenses: TenseRow[] };
-    setVerb(j.verb);
-    setTenses(j.tenses || []);
-    setSi(0);
-    setConj(null);
+    setLemma(lm);
+    setRefOpen(false);
+    setPortalOpen(false);
   }, []);
 
   const ensureConjugation = useCallback(
@@ -161,57 +123,50 @@ export default function VerbsPage({ onDuck, ttsRate = 1 }: Props) {
     [conj],
   );
 
-  const saveScore = useCallback(async (lm: string, tenseKey: string, score: number) => {
-    const key = `${lm.toLowerCase()}:${tenseKey.toLowerCase()}`;
-    setScores((prev) => ({ ...prev, [key]: Math.max(prev[key] ?? 0, Math.round(score)) }));
-    try {
-      const r = await fetch("/api/english/verbs/score", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lemma: lm, tense: tenseKey, score: Math.round(score) }),
-      });
-      if (r.ok) {
-        const j = (await r.json()) as { score_key?: string; best_score?: number; passed?: boolean };
-        if (j.score_key && typeof j.best_score === "number") {
-          setScores((prev) => ({ ...prev, [j.score_key!]: j.best_score! }));
+  /** Оценка речи или отметка одного времени; step = null — сам глагол. */
+  const record = useCallback(
+    async (lm: string, step: number | null, what: { score: number } | { mark: "" | "known" | "review" }) => {
+      try {
+        const r = await fetch("/api/english/verbs/progress", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ lemma: lm, step, ...what }),
+        });
+        if (!r.ok) throw new Error(String(r.status));
+        const j = (await r.json()) as { score_key?: string; best_score?: number; passed?: boolean; item?: VerbItem };
+        const { score_key: key, best_score: best, item } = j;
+        if (key && typeof best === "number") setScores((prev) => ({ ...prev, [key]: best }));
+        if (item) {
+          patch(item);
+          setCard((c) => (c && c.verb.lemma === item.lemma ? { ...c, item } : c));
         }
         if (j.passed) window.dispatchEvent(new Event("st-xp"));
+        setError("");
+      } catch {
+        setError(t("Не сохранилось, проверьте связь с сервером"));
       }
-    } catch {
-      /* offline */
-    }
-  }, []);
+    },
+    [patch],
+  );
 
-  const visibleList = list.filter((v) => {
-    const m = marks[v.lemma.toLowerCase()] ?? v.mark ?? "";
-    if (markFilter === "known") return m === "known";
-    if (markFilter === "unknown") return m === "unknown";
-    return true;
-  });
+  const saveScore = useCallback(
+    (lm: string, tenseKey: string, score: number) => {
+      const step = (card?.tenses ?? []).findIndex((x) => x.key === tenseKey);
+      const key = `${lm.toLowerCase()}:${tenseKey.toLowerCase()}`;
+      setScores((prev) => ({ ...prev, [key]: Math.max(prev[key] ?? 0, Math.round(score)) }));
+      if (step >= 0) void record(lm, step, { score: Math.round(score) });
+    },
+    [card, record],
+  );
 
-  const knownCount = list.filter((v) => (marks[v.lemma.toLowerCase()] ?? v.mark) === "known").length;
-  const unknownCount = list.filter((v) => (marks[v.lemma.toLowerCase()] ?? v.mark) === "unknown").length;
-
-  const setVerbMark = useCallback(
-    async (lm: string, mark: VerbMark, advance = false) => {
-      const key = lm.toLowerCase();
-      setMarks((prev) => {
-        const next = { ...prev };
-        if (mark === "known" || mark === "unknown") next[key] = mark;
-        else delete next[key];
-        writeStoredMarks(next);
-        return next;
-      });
-      if (advance && list.length > 1) {
-        const pool = visibleList.length > 1 ? visibleList : list;
-        const idx = pool.findIndex((v) => v.lemma.toLowerCase() === key);
-        const nextItem = pool[(idx + 1) % pool.length];
-        if (nextItem && nextItem.lemma !== lm) {
-          setLemma(nextItem.lemma);
-          setRefOpen(false);
-          setPortalOpen(false);
-        }
+  /** Переложить глагол: из показанного раздела он уходит, вместо открытого открывается соседний. */
+  const markVerb = useCallback(
+    async (lm: string, from: SortMark, mark: SortMark) => {
+      const next = move(lm, (from || "main") as SortView, mark);
+      if (lemmaRef.current === lm) {
+        if (next) open(next);
+        else setCard((c) => (c?.item ? { ...c, item: { ...c.item, mark } } : c));
       }
       try {
         const r = await fetch("/api/english/verbs/mark", {
@@ -220,18 +175,15 @@ export default function VerbsPage({ onDuck, ttsRate = 1 }: Props) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ lemma: lm, mark }),
         });
-        if (r.ok) {
-          const j = (await r.json()) as { marks?: Record<string, "known" | "unknown"> };
-          if (j.marks) {
-            setMarks(j.marks);
-            writeStoredMarks(j.marks);
-          }
-        }
+        if (!r.ok) throw new Error(String(r.status));
+        setError("");
+        if (lemmaRef.current === lm) void loadVerb(lm, true);
       } catch {
-        /* offline fallback already stored in localStorage */
+        setError(t("Не сохранилось, проверьте связь с сервером"));
+        resync();
       }
     },
-    [list, visibleList],
+    [loadVerb, move, open, resync],
   );
 
   const openRef = useCallback(async () => {
@@ -256,14 +208,41 @@ export default function VerbsPage({ onDuck, ttsRate = 1 }: Props) {
 
   useEffect(() => {
     void loadScores();
-    void loadMarks();
-  }, [loadScores, loadMarks]);
-  useEffect(() => {
-    void loadList(q);
-  }, [q, loadList]);
+  }, [loadScores]);
   useEffect(() => {
     if (lemma) void loadVerb(lemma);
   }, [lemma, loadVerb]);
+  // Первый глагол раздела открывается сам; набор текста в поиске открытую карточку не меняет.
+  const shown = useRef("");
+  useEffect(() => {
+    if (!data.items.length || shown.current === data.section) return;
+    shown.current = data.section;
+    if (!data.items.some((x) => x.lemma === lemmaRef.current)) open(data.items[0].lemma);
+  }, [data.items, data.section, open]);
+  // Отметили в «Пути» или в «Мобильном модуле»: перечитать список и карточку.
+  useEffect(() => {
+    const onProgress = () => {
+      resync();
+      void loadScores();
+      void loadVerb(lemmaRef.current, true);
+    };
+    window.addEventListener(PROGRESS_EVENT, onProgress);
+    return () => window.removeEventListener(PROGRESS_EVENT, onProgress);
+  }, [loadScores, loadVerb, resync]);
+
+  // «Фокус»: вернуть навигацию — та же кнопка или Esc дважды.
+  useEffect(() => {
+    if (!focusMode || refOpen || portalOpen) return;
+    const esc = new EscDouble();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat && esc.tap()) setFocusMode(false);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [focusMode, portalOpen, refOpen]);
 
   // Хоткеи: F2 — Справочник, O / Щ — Портал 12 времён, T — удержание перевода, ↑/↓ — времена.
   useEffect(() => {
@@ -290,7 +269,7 @@ export default function VerbsPage({ onDuck, ttsRate = 1 }: Props) {
         setSi((x) => (x + 1) % tenses.length);
       } else if (e.key === "ArrowUp" && tenses.length) {
         e.preventDefault();
-        setSi((x) => (x - 1 + tenses.length) % tenses.length);
+        setSi((x) => (x <= 0 ? tenses.length : x) - 1);
       }
     };
     const onUp = (e: KeyboardEvent) => {
@@ -303,6 +282,8 @@ export default function VerbsPage({ onDuck, ttsRate = 1 }: Props) {
       window.removeEventListener("keyup", onUp);
     };
   }, [openPortal, openRef, portalOpen, refOpen, tenses.length]);
+
+  const currentMark: SortMark = card?.item?.mark ?? "";
 
   const handleSwipeDown = (e: React.PointerEvent<HTMLElement>) => {
     if ((e.target as HTMLElement | null)?.closest("button, input, a, select, textarea")) return;
@@ -341,93 +322,67 @@ export default function VerbsPage({ onDuck, ttsRate = 1 }: Props) {
     const dx = e.clientX - st.x;
     const dy = e.clientY - st.y;
     setDragDx(0);
-    if (Math.abs(dx) > Math.abs(dy)) {
-      if (dx > VERB_SWIPE_THRESHOLD) {
-        void setVerbMark(verb.lemma, "known", true);
-      } else if (dx < -VERB_SWIPE_THRESHOLD) {
-        void setVerbMark(verb.lemma, "unknown", true);
-      }
+    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > VERB_SWIPE_THRESHOLD) {
+      // Из «Знаю» и «Не знаю» свайп в любую сторону возвращает глагол в основной список.
+      void markVerb(verb.lemma, currentMark, currentMark ? "" : dx > 0 ? "known" : "unknown");
     }
   };
 
-  const row = tenses[si];
+  const tick = (what: "known" | "review") => {
+    if (!verb || si < 0) return;
+    const on = steps[si]?.status === (what === "known" ? "mastered" : "needs_review");
+    void record(verb.lemma, si, { mark: on ? "" : what });
+  };
+  const speak = (text: string) => {
+    onDuck?.(true);
+    speakUtterance({ text, lang: "en-US", rate: ttsRate, onEnd: () => onDuck?.(false) });
+  };
+
+  const nextTense = () => {
+    for (let k = 1; k <= tenses.length; k += 1) {
+      const i = (Math.max(si, -1) + k) % tenses.length;
+      if (i !== si && steps[i]?.status !== "mastered") return i;
+    }
+    return (si + 1) % tenses.length;
+  };
+
+  const word = si < 0;
+  const row = word ? undefined : tenses[si];
+  const say = word ? (verb?.lemma ?? "") : (row?.en ?? "");
   const trVisible = showTr || holdTr;
-  const doneForVerb = verb
-    ? tenses.filter((tn) => (scores[`${verb.lemma.toLowerCase()}:${tn.key}`] ?? 0) >= 80).length
-    : 0;
-  const currentMark: VerbMark = verb ? (marks[verb.lemma.toLowerCase()] ?? verb.mark ?? "") : "";
+  const doneForVerb = steps.filter((x) => x.status === "mastered").length;
+  const info = card?.item?.info;
+  const statusText = t(STATUSES.find(([id]) => id === info?.status)?.[1] ?? "path_not_started");
   const swipeDirClass = dragDx > 20 ? " swipe-right" : dragDx < -20 ? " swipe-left" : "";
+  const focusHint = t("Фокус: без верхней навигации. Вернуть — кнопка или Esc дважды");
+  const parts: [string, string][] = verb
+    ? [["V1", verb.lemma], ["V2", verb.v2], ["V3", verb.v3], ["he / she", verb.s], ["-ing", verb.ing]]
+    : [];
 
   return (
-    <div className="en-verbs">
-      <aside className="en-verbs-list">
-        <input
-          className="en-sm-search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={t("en_scan_ph")}
-        />
-        <div className="en-verbs-filters" role="tablist" aria-label="Сортировка глаголов">
-          <button
-            type="button"
-            className={"en-verbs-filter" + (markFilter === "all" ? " on" : "")}
-            onClick={() => setMarkFilter("all")}
-          >
-            Все ({list.length})
-          </button>
-          <button
-            type="button"
-            className={"en-verbs-filter" + (markFilter === "known" ? " on" : "")}
-            onClick={() => setMarkFilter("known")}
-          >
-            ✓ {knownCount}
-          </button>
-          <button
-            type="button"
-            className={"en-verbs-filter" + (markFilter === "unknown" ? " on" : "")}
-            onClick={() => setMarkFilter("unknown")}
-          >
-            ✗ {unknownCount}
-          </button>
-        </div>
-        <div className="en-verbs-scroll">
-          {visibleList.map((v) => {
-            const vm = marks[v.lemma.toLowerCase()] ?? v.mark ?? "";
-            return (
-              <button
-                key={v.lemma}
-                type="button"
-                className={
-                  "en-verbs-item" +
-                  (v.lemma === lemma ? " on" : "") +
-                  (v.worked ? " ok" : "") +
-                  (vm === "known" ? " is-known" : vm === "unknown" ? " is-unknown" : "")
-                }
-                onClick={() => {
-                  setLemma(v.lemma);
-                  setRefOpen(false);
-                  setPortalOpen(false);
-                }}
-              >
-                <b>
-                  {vm === "known" ? <span className="en-verbs-mark-tag known">✓</span> : null}
-                  {vm === "unknown" ? <span className="en-verbs-mark-tag unknown">✗</span> : null}
-                  {v.lemma}
-                </b>
-                <span className="muted">{v.ru}</span>
-              </button>
-            );
-          })}
-        </div>
-      </aside>
+    <div className={"en-verbs" + (focusMode ? " is-focus" : "") + (menuOpen ? "" : " is-menu-closed")} data-testid="verbs-page">
+      {menuOpen ? (
+        <VerbList deck={deck} lemma={lemma} onPick={open} onMark={(v, m) => void markVerb(v.lemma, v.mark, m)} />
+      ) : null}
       <div className="en-verbs-main">
+        <div className="en-verbs-bar">
+          <button type="button" className={"hud-btn" + (menuOpen ? " on" : "")} data-verbs-burger aria-pressed={menuOpen}
+            title={t("Список глаголов")} onClick={() => setMenuOpen((x) => !x)}>
+            ☰ {t("en_phrasal_verbs_menu")}
+          </button>
+          <button type="button" className={"hud-btn" + (focusMode ? " on" : "")} data-verbs-focus aria-pressed={focusMode}
+            title={focusHint} onClick={() => setFocusMode((x) => !x)}>
+            {t("⛶ ФОКУС")}
+          </button>
+          {error ? <span className="en-verbs-error" role="alert">{error}</span> : null}
+        </div>
         {refOpen && conj ? (
           <VerbReferenceView
             data={conj}
             scores={scores}
             ttsRate={ttsRate}
             onDuck={onDuck}
-            onScore={(lm, tk, sc) => void saveScore(lm, tk, sc)}
+            onScore={saveScore}
             onClose={() => setRefOpen(false)}
           />
         ) : verb ? (
@@ -437,7 +392,7 @@ export default function VerbsPage({ onDuck, ttsRate = 1 }: Props) {
               className={
                 "en-verbs-head en-verbs-swipe" +
                 (dragging ? " dragging" : "") +
-                (currentMark === "known" ? " is-known" : currentMark === "unknown" ? " is-unknown" : "") +
+                (currentMark ? ` is-${currentMark}` : "") +
                 swipeDirClass
               }
               style={dragDx ? { transform: `translateX(${dragDx}px)` } : undefined}
@@ -445,114 +400,143 @@ export default function VerbsPage({ onDuck, ttsRate = 1 }: Props) {
               onPointerMove={handleSwipeMove}
               onPointerUp={(e) => finishSwipe(e, false)}
               onPointerCancel={(e) => finishSwipe(e, true)}
-              title="Свайп вправо — Знаю, свайп влево — Не знаю"
+              title={t(currentMark ? "«↩ В ОСНОВНОЙ» вернёт слово в конец основного списка" : "Свайп вправо — «Знаю», влево — «Не знаю»")}
             >
-              {dragDx > 20 ? <span className="en-verbs-swipe-hint known">ЗНАЮ →</span> : null}
-              {dragDx < -20 ? <span className="en-verbs-swipe-hint unknown">← НЕ ЗНАЮ</span> : null}
-              <div>
-                <h3>
-                  {verb.lemma} {verb.ipa}
-                </h3>
-                <p className="muted">
-                  {verb.ru} · {verb.v2} · {verb.v3} · {verb.ing} · пройдено {doneForVerb}/{tenses.length || 12}
-                </p>
+              {Math.abs(dragDx) > 20 ? (
+                <span className={"en-verbs-swipe-hint " + (currentMark ? "" : dragDx > 0 ? "known" : "unknown")}>
+                  {t(currentMark ? "↩ В ОСНОВНОЙ" : dragDx > 0 ? "✓ ЗНАЮ" : "✕ НЕ ЗНАЮ")}
+                </span>
+              ) : null}
+              <div className="en-verbs-title">
+                <h3>{verb.lemma}</h3>
+                <span className="muted">{verb.ipa}</span>
+                <span className="en-verbs-ru"><Tr text={verb.ru} /></span>
+              </div>
+              <div className="bridge-actions en-verbs-parts">
+                {parts.filter(([, x]) => x).map(([name, x]) => (
+                  <SpeakButton key={name} text={x} lang="en-US" rate={ttsRate} onDuck={onDuck} className="en-sm-chip" label={`${name} ${x}`} />
+                ))}
+                {card?.item ? (
+                  <span className={`en-sm-tag ${card.item.irregular ? "irr" : "reg"}`}>
+                    {t(card.item.irregular ? "path_irregular" : "правильный")}
+                  </span>
+                ) : null}
+                {card?.item?.level ? <span className="en-sm-tag">{card.item.level}</span> : null}
               </div>
               <div className="bridge-actions">
-                <button
-                  type="button"
-                  data-testid="verb-mark-known"
-                  className={"en-sm-chip" + (currentMark === "known" ? " on is-known-btn" : "")}
-                  onClick={() => void setVerbMark(verb.lemma, currentMark === "known" ? "" : "known", false)}
-                >
-                  ✓ Знаю
+                {currentMark ? (
+                  <button type="button" data-testid="verb-mark-back" className="en-sm-chip"
+                    onClick={() => void markVerb(verb.lemma, currentMark, "")}>
+                    {t("↩ В ОСНОВНОЙ")}
+                  </button>
+                ) : null}
+                <button type="button" data-testid="verb-mark-known" aria-pressed={currentMark === "known"}
+                  className={"en-sm-chip is-known-btn" + (currentMark === "known" ? " on" : "")}
+                  onClick={() => void markVerb(verb.lemma, currentMark, currentMark === "known" ? "" : "known")}>
+                  {t("✓ ЗНАЮ")}
                 </button>
-                <button
-                  type="button"
-                  data-testid="verb-mark-unknown"
-                  className={"en-sm-chip" + (currentMark === "unknown" ? " on is-unknown-btn" : "")}
-                  onClick={() => void setVerbMark(verb.lemma, currentMark === "unknown" ? "" : "unknown", false)}
-                >
-                  ✗ Не знаю
+                <button type="button" data-testid="verb-mark-unknown" aria-pressed={currentMark === "unknown"}
+                  className={"en-sm-chip is-unknown-btn" + (currentMark === "unknown" ? " on" : "")}
+                  onClick={() => void markVerb(verb.lemma, currentMark, currentMark === "unknown" ? "" : "unknown")}>
+                  {t("✕ НЕ ЗНАЮ")}
                 </button>
-                <SpeakButton text={verb.lemma} lang="en-US" rate={ttsRate} onDuck={onDuck} className="en-sm-chip" label="🔊 Слово" />
-                <button
-                  type="button"
-                  className="en-sm-chip"
-                  onClick={() => list.length && setLemma(list[Math.floor(Math.random() * list.length)].lemma)}
-                >
+                <button type="button" className={"en-sm-chip" + (word ? " on" : "")} data-verb-itself onClick={() => setSi(-1)}>
+                  {t("🎤 САМ ГЛАГОЛ")}{card?.item?.wordBest ? ` · ${card.item.wordBest}%` : ""}
+                </button>
+                <button type="button" className="en-sm-chip" onClick={() => void deck.random().then(open)}>
                   {t("en_verbs_random")}
                 </button>
-                <button
-                  type="button"
-                  className={"en-sm-chip" + (showTr ? " on" : "")}
-                  onClick={() => setShowTr((x) => !x)}
-                >
+                <button type="button" className={"en-sm-chip" + (showTr ? " on" : "")} onClick={() => setShowTr((x) => !x)}>
                   {t("en_verbs_tr")}
                 </button>
                 <button type="button" className="en-sm-chip" onClick={() => void openRef()}>
-                  Справочник (F2)
+                  {t("Справочник")} (F2)
                 </button>
-                <button type="button" className="en-sm-chip on" onClick={() => void openPortal()}>
-                  Портал 12 времён (O)
+                <button type="button" className="en-sm-chip" onClick={() => void openPortal()}>
+                  {t("Портал 12 времён")} (O)
                 </button>
               </div>
+              <p className="muted en-verbs-info" data-testid="verb-info">
+                {statusText} · {Math.floor(info?.pct ?? 0)}% · {fill("Изучено времён: {0}/12", doneForVerb)}
+              </p>
             </header>
-            <div className="en-verbs-tenses">
-              {tenses.map((tn, idx) => {
-                const sc = scores[`${verb.lemma.toLowerCase()}:${tn.key}`];
-                const ok = sc != null && sc >= 80;
-                return (
-                  <button
-                    key={tn.key}
-                    type="button"
-                    className={"en-verbs-tense" + (idx === si ? " on" : "") + (ok ? " ok" : "")}
-                    onClick={() => setSi(idx)}
-                  >
-                    <span className="ens-code">
-                      {String(idx + 1).padStart(2, "0")}
-                      {sc != null ? ` · ${ok ? "✓ " : ""}${sc}%` : ""}
-                    </span>
-                    <b>{tn.tense}</b>
-                    <span>{tn.en}</span>
-                    {trVisible && tn.ru ? <span className="muted">{tn.ru}</span> : null}
-                  </button>
-                );
-              })}
-            </div>
-            {row ? (
-              <div className="en-verbs-check">
-                <p className="en-sc-sent">{row.en}</p>
-                {trVisible && row.ru ? <p className="muted">{row.ru}</p> : null}
-                <div className="bridge-actions">
-                  <SpeakButton
-                    text={row.en}
-                    lang="en-US"
-                    rate={ttsRate}
-                    onDuck={onDuck}
-                    className="en-sm-chip"
-                    label={"🔊 " + t("voice")}
-                  />
-                  <span className="muted">F2 справочник · O портал · ↑/↓ время · T перевод · свайп ←/→</span>
-                </div>
-                <MicTransmit
-                  expected={row.en}
-                  targetWord={verb.lemma}
-                  onDuck={onDuck}
-                  onResult={(score) => {
-                    void saveScore(verb.lemma, row.key, score);
-                    if (!passed(score) || tenses.length < 2) return;
-                    const hereL = lemma;
-                    const hereSi = si;
-                    scheduleAdvance(
-                      () => setSi((x) => (x + 1) % tenses.length),
-                      () => lemmaRef.current === hereL && siRef.current === hereSi,
-                    );
-                  }}
-                />
+            <div className="en-verbs-work">
+              <div className="en-verbs-tenses">
+                {tenses.map((tn, idx) => {
+                  const sc = scores[`${verb.lemma.toLowerCase()}:${tn.key}`];
+                  const st = steps[idx]?.status ?? "not_started";
+                  return (
+                    <button key={tn.key} type="button" aria-pressed={idx === si}
+                      className={`en-verbs-tense vs-${st}${idx === si ? " on" : ""}`} onClick={() => setSi(idx)}>
+                      <span className="ens-code">
+                        {String(idx + 1).padStart(2, "0")} · {tn.tense}
+                        <i>{st === "mastered" ? "✓ " : st === "needs_review" ? "↻ " : ""}{sc != null ? `${sc}%` : ""}</i>
+                      </span>
+                      <span className="muted"><Tr text={tn.tense_ru} />{tn.hint ? <> · <Tr text={tn.hint} /></> : null}</span>
+                      <b>{tn.en}</b>
+                      {tn.example?.en ? (
+                        <span className="muted">{tn.example.en}{trVisible && tn.example.ru ? <> — <Tr text={tn.example.ru} /></> : null}</span>
+                      ) : trVisible && tn.ru ? <span className="muted">{tn.ru}</span> : null}
+                    </button>
+                  );
+                })}
               </div>
-            ) : null}
+              {say ? (
+                <div className="en-verbs-check">
+                  <p className="en-sc-sent">{fill("Произнесите: {0}", say)}</p>
+                  <div className="bridge-actions">
+                    <SpeakButton text={say} lang="en-US" rate={ttsRate} onDuck={onDuck} className="en-sm-chip" label={"🔊 " + t("voice")} />
+                    {row ? (
+                      <>
+                        <button type="button" data-tense-mark="known" aria-pressed={steps[si]?.status === "mastered"}
+                          className={"en-sm-chip is-known-btn" + (steps[si]?.status === "mastered" ? " on" : "")} onClick={() => tick("known")}>
+                          ✓ {t("path_know")}
+                        </button>
+                        <button type="button" data-tense-mark="review" aria-pressed={steps[si]?.status === "needs_review"}
+                          className={"en-sm-chip is-unknown-btn" + (steps[si]?.status === "needs_review" ? " on" : "")} onClick={() => tick("review")}>
+                          ↻ {t("path_repeat")}
+                        </button>
+                      </>
+                    ) : null}
+                  </div>
+                  <MicTransmit
+                    expected={say}
+                    mode={word ? "word" : "sentence"}
+                    targetWord={verb.lemma}
+                    onDuck={onDuck}
+                    onResult={(score) => {
+                      if (row) saveScore(verb.lemma, row.key, score);
+                      else void record(verb.lemma, null, { score: Math.round(score) });
+                      if (!passed(score) || tenses.length < 2) return;
+                      const hereL = lemma;
+                      const hereSi = si;
+                      const to = nextTense();
+                      scheduleAdvance(
+                        () => setSi(to),
+                        () => lemmaRef.current === hereL && siRef.current === hereSi,
+                      );
+                    }}
+                  />
+                  {row?.forms ? (
+                    <dl className="en-verbs-persons">
+                      {MODES.map(([m, label]) => (
+                        <div key={m}>
+                          <dt className="muted">{t(label)}</dt>
+                          <dd>
+                            {(row.forms?.[m] ?? []).map((x) => (
+                              <button key={x} type="button" title={"🔊 " + t("voice")} onClick={() => speak(x)}>{x}</button>
+                            ))}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : null}
+                  <p className="muted en-verbs-keys">{t("F2 — справочник · O — портал · ↑/↓ — время · T — перевод")}</p>
+                </div>
+              ) : null}
+            </div>
           </>
-        ) : (
+        ) : error ? null : (
           <p className="muted">{t("en_cefr_preparing")}</p>
         )}
       </div>
@@ -563,7 +547,7 @@ export default function VerbsPage({ onDuck, ttsRate = 1 }: Props) {
           scores={scores}
           ttsRate={ttsRate}
           onDuck={onDuck}
-          onScore={(lm, tk, sc) => void saveScore(lm, tk, sc)}
+          onScore={saveScore}
           onClose={() => setPortalOpen(false)}
         />
       )}

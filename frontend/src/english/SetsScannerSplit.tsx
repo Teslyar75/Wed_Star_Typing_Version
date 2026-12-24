@@ -4,6 +4,7 @@ import { t } from "../i18n";
 import { PROGRESS_EVENT } from "../mobileModule/moduleBridge";
 import { CHUNK, nearBottom } from "./lazyChunk";
 import ScannerPage from "./ScannerPage";
+import { ensureId, toList } from "./toList";
 import type { EnWord } from "./types";
 import { EMPTY_COUNTS, movedCounts, SortActions, SortTabs, type SortCounts, type SortMark, type SortView } from "./SortViews";
 
@@ -224,27 +225,6 @@ export default function SetsScannerSplit({
 
   const wordKey = (w: EnWord) => w.slug || `${w.id}:${w.word}:${w.rank || 0}`;
 
-  const ensureId = async (w: EnWord): Promise<number> => {
-    if (w.id) return w.id;
-    const r = await fetch("/api/english/ensure-word", {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        word: w.word,
-        slug: w.slug || w.word.toLowerCase(),
-        pos: w.pos || "",
-        translation: w.translation || "",
-        definition: w.definition || "",
-        ipa: w.ipa || "",
-        difficulty: w.difficulty || "",
-      }),
-    });
-    if (!r.ok) return 0;
-    const j = (await r.json()) as { id?: number };
-    return j.id || 0;
-  };
-
   const pickWord = (next: string) => {
     pickedRef.current = true;
     setWord(next);
@@ -281,20 +261,6 @@ export default function SetsScannerSplit({
     window.addEventListener(PROGRESS_EVENT, resync);
     return () => window.removeEventListener(PROGRESS_EVENT, resync);
   }, [resync]);
-
-  const toList = async (w: EnWord) => {
-    const id = await ensureId(w);
-    if (!id) return;
-    const lists = await (await fetch("/api/english/lists", { credentials: "include" })).json();
-    const fav = Array.isArray(lists) ? lists.find((x: { kind: string }) => x.kind === "favorite") || lists[0] : null;
-    if (!fav) return;
-    await fetch(`/api/english/lists/${fav.id}/words`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ word_id: id }),
-    });
-  };
 
   const scanSet = source === "cefr" ? cefrKey(setId) : setId;
 

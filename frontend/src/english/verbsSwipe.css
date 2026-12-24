@@ -1,42 +1,4 @@
 /* Свайп-сортировка глаголов: вправо = «Знаю», влево = «Не знаю» */
-.en-verbs-filters {
-  display: flex;
-  gap: 0.25rem;
-  margin: 0.3rem 0;
-  flex-wrap: wrap;
-}
-.en-verbs-filter {
-  flex: 1 1 auto;
-  background: transparent;
-  border: 1px solid var(--st-line, #2a3a4a);
-  color: inherit;
-  cursor: pointer;
-  font: inherit;
-  font-size: 0.78rem;
-  padding: 0.2rem 0.35rem;
-  border-radius: 4px;
-}
-.en-verbs-filter.on {
-  border-color: var(--st-cyan, #38bdf8);
-  background: color-mix(in srgb, var(--st-panel, #101826) 70%, #0a1520);
-}
-.en-verbs-item.is-known {
-  border-left: 3px solid var(--st-green, #4ade80);
-}
-.en-verbs-item.is-unknown {
-  border-left: 3px solid var(--st-amber, #f59e0b);
-}
-.en-verbs-mark-tag {
-  font-size: 0.78rem;
-  font-weight: 700;
-  margin-right: 0.25rem;
-}
-.en-verbs-mark-tag.known {
-  color: var(--st-green, #4ade80);
-}
-.en-verbs-mark-tag.unknown {
-  color: var(--st-amber, #f59e0b);
-}
 .en-verbs-swipe {
   position: relative;
   touch-action: pan-y;

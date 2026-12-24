@@ -23,7 +23,7 @@ MAX_RUNS = 500  # столько забегов хранит десктоп (sta
 
 def _empty() -> dict[str, Any]:
     return {"known": [], "not_known": [], "unsure": [], "back": {}, "tr": {}, "cards": {}, "lists": [], "done": {},
-            "scores": {}, "marks": {}, "phrasal": [], "phrasal_reps": {}, "wf": [], "wf_reps": {}, "grammar": [], "xp": 0}
+            "scores": {}, "marks": {}, "marks_back": {}, "phrasal": [], "phrasal_reps": {}, "wf": [], "wf_reps": {}, "grammar": [], "xp": 0}
 
 
 def _collect_mark(out: dict[str, Any], row, slug: str) -> None:
@@ -41,6 +41,19 @@ def _apply_back(row, at: int) -> int:
         return 0
     row.returned_at = int(at)
     return 1
+
+
+def _verb_scores(scores: dict[str, int]) -> dict[str, int]:
+    """Оценки глаголов под одним ключом: «go:4» старых версий десктопа — то же, что «go:past_simple»."""
+    from app.english_packs import VERB_TENSES
+
+    out: dict[str, int] = {}
+    for key, v in scores.items():
+        lemma, _, t = key.rpartition(":")
+        if t.isdigit() and int(t) < len(VERB_TENSES):
+            key = f"{lemma}:{VERB_TENSES[int(t)][0]}"
+        out[key] = max(out.get(key, 0), int(v or 0))
+    return out
 
 
 def _run_key(run: dict) -> tuple:
@@ -93,9 +106,11 @@ def _collect_english(db: Session, pid: int) -> dict[str, Any]:
         items.setdefault(list_id, []).append(slug or word)
     for l in db.query(en.EnglishList).filter_by(pilot_id=pid).order_by(en.EnglishList.id).all():
         out["lists"].append({"name": l.name, "fav": l.kind == "favorite", "slugs": items.get(l.id, [])})
-    out["scores"] = {r.score_key: int(r.best_score or 0)
-                     for r in db.query(en.VerbScore).filter_by(pilot_id=pid).all()}
+    out["scores"] = _verb_scores({r.score_key: int(r.best_score or 0)
+                                  for r in db.query(en.VerbScore).filter_by(pilot_id=pid).all()})
     out["marks"] = en._get_verb_marks_map(db, pid)
+    out["marks_back"] = {r.lemma: int(r.returned_at) for r in db.query(en.VerbMark).filter_by(pilot_id=pid)
+                         if r.returned_at and not r.mark}
     out["phrasal"] = en._get_phrasal_known_ids(db, pid)
     out["phrasal_reps"] = en._get_phrasal_reps(db, pid)
     _row, settings = _english_settings(db, pid)
@@ -279,7 +294,7 @@ def _apply_english(db: Session, pid: int, d) -> int:
                 have.add(ids[s])
                 n += 1
     now = datetime.utcnow()
-    if d.marks:
+    if d.marks or d.marks_back:
         en._ensure_verb_marks_table(db)
         have = {r.lemma: r for r in db.query(en.VerbMark).filter_by(pilot_id=pid).all()}
         for lemma, mark in d.marks.items():
@@ -288,13 +303,25 @@ def _apply_english(db: Session, pid: int, d) -> int:
             if not lemma or mark not in en.VERB_MARKS_ALLOWED or (row.mark if row else "") == mark:
                 continue
             if row is None:
-                row = have[lemma] = en.VerbMark(pilot_id=pid, lemma=lemma)
+                row = have[lemma] = en.VerbMark(pilot_id=pid, lemma=lemma, mark="", returned_at=0)
                 db.add(row)
-            row.mark, row.updated_at = mark, datetime.utcnow()
+            word_sort.place(row, mark)
+            row.updated_at = datetime.utcnow()
             n += 1
+        for lemma, at in d.marks_back.items():
+            lemma = lemma.strip().lower()[:64]
+            row = have.get(lemma)
+            if row is None and lemma:
+                row = have[lemma] = en.VerbMark(pilot_id=pid, lemma=lemma, mark="", returned_at=0)
+                db.add(row)
+            if row is not None and not row.mark and int(at) > 0:
+                # Время десктопа точнее, чем момент, когда сервер принял снятую отметку.
+                was, row.returned_at = int(row.returned_at or 0), int(at) if lemma in d.marks else max(
+                    int(row.returned_at or 0), int(at))
+                n += int(row.returned_at != was)
     if d.scores:
         have_sc = {r.score_key: r for r in db.query(en.VerbScore).filter_by(pilot_id=pid).all()}
-        for key, score in d.scores.items():
+        for key, score in _verb_scores(d.scores).items():
             score = max(0, min(100, int(score)))
             row = have_sc.get(key[:128])
             if row is None:

@@ -159,12 +159,14 @@ SHARED_SET = "*"      # отметки слов, общие для всех на
 
 
 def _word_rows(db: Session, pid: int) -> dict[str, Any]:
-    """Ключ слова в модуле («w:12», «de:w:345») → строка с его разделом."""
-    from app.api_english import CardProgress
+    """Ключ слова или глагола в модуле («w:12», «v:go», «de:w:345») → строка с его разделом."""
+    from app.api_english import CardProgress, VerbMark, _ensure_verb_marks_table
     from app.api_language_learning import _word_id
     from app.language_progress import LanguageWordProgress
 
     rows: dict[str, Any] = {f"w:{c.word_id}": c for c in db.query(CardProgress).filter_by(pilot_id=pid)}
+    _ensure_verb_marks_table(db)
+    rows.update({f"v:{r.lemma}": r for r in db.query(VerbMark).filter_by(pilot_id=pid)})
     for r in db.query(LanguageWordProgress).filter_by(pilot_id=pid):
         rows[f"{r.language}:w:{_word_id(r.slug)}"] = r
     return rows
@@ -245,6 +247,7 @@ class LangDelta(BaseModel):
     done: dict[str, dict[str, Any]] = Field(default_factory=dict, max_length=60_000)
     scores: dict[str, int] = Field(default_factory=dict, max_length=60_000)
     marks: dict[str, str] = Field(default_factory=dict)
+    marks_back: dict[str, int] = Field(default_factory=dict, max_length=20_000)
     phrasal: list[str] = Field(default_factory=list, max_length=20_000)
     phrasal_unmark: list[str] = Field(default_factory=list, max_length=20_000)
     phrasal_reps: dict[str, int] = Field(default_factory=dict, max_length=20_000)

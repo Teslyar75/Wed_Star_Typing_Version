@@ -359,7 +359,8 @@ def _share_verb(db: Session, pilot: Pilot, lemma: str, body: ResultIn) -> None:
         en.verbs_save_score(en.VerbScoreIn(lemma=lemma, tense=packs.VERB_TENSES[body.step][0], score=body.score),
                             db, pilot)
     elif body.mark and body.step is None:
-        en.verbs_mark_set(en.VerbMarkIn(lemma=lemma, mark="known" if body.mark == "known" else "unknown"), db, pilot)
+        en.place_verb(db, pilot.id, lemma.lower(), "known" if body.mark == "known" else "unknown")
+        db.commit()
 
 
 # -------------------------------------------------------- обмен с десктопом

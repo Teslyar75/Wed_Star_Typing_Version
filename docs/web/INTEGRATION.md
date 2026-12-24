@@ -49,6 +49,10 @@ Cookie `st_token` общая, поэтому второго входа нет. �
 Прогресс — та же таблица `path_progress`, что у модуля. В обмене с десктопом английское слово
 идёт под именем (`w:case`): номера у каждой базы свои. Экран — `frontend/src/languages/PathPage.tsx`.
 
+Вкладка «Глаголы» — `backend/app/verb_deck.py` (`GET /api/english/verbs?view=…`, `POST /api/english/verbs/progress`):
+порядок и статусы считает тот же `lesson_path.verb_deck`, прогресс времён общий с «Путём» (ключ `v:<глагол>`).
+Раздел глагола хранит `verb_marks`, время возврата — `returned_at`; в обмене с десктопом это `marks` и `marks_back`.
+
 ## Язык перевода карточек
 
 Веб называет язык интерфейса cookie `st_ui_lang`, модуль — заголовком `X-UI-Lang`. Слой

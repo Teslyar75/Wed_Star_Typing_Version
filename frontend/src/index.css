@@ -9352,21 +9352,52 @@ html[data-ui-variant="alt"] .en-sm-grid-fit .en-sm-tile {
 .en-cefr .en-sm-params { flex: 0 0 auto; }
 .en-cefr .en-sm-grid { flex: 1 1 auto; }
 .en-sm-chip.locked { opacity: 0.45; cursor: not-allowed; }
-.en-verbs { display: grid; grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); gap: 0.55rem; min-height: 0; flex: 1; }
-.en-verbs-list { display: flex; flex-direction: column; min-height: 0; }
-.en-verbs-scroll { overflow: auto; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; }
-.en-verbs-item { text-align: left; background: transparent; border: 1px solid transparent; color: inherit; cursor: pointer; padding: 0.28rem 0.4rem; display: flex; justify-content: space-between; gap: 0.4rem; font: inherit; }
-.en-verbs-item.on { border-color: var(--st-cyan); background: color-mix(in srgb, var(--st-panel) 70%, #0a1520); }
-.en-verbs-main { display: flex; flex-direction: column; min-height: 0; gap: 0.4rem; }
-.en-verbs-head { display: flex; justify-content: space-between; gap: 0.6rem; align-items: flex-start; }
-.en-verbs-head h3 { margin: 0; }
-.en-verbs-tenses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.28rem; overflow: auto; flex: 1; min-height: 0; }
-.en-verbs-tense { text-align: left; background: transparent; border: 1px solid var(--st-line); color: inherit; cursor: pointer; padding: 0.28rem 0.4rem; display: flex; flex-direction: column; gap: 2px; font: inherit; }
+.en-verbs { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 8px; min-height: 0; flex: 1; }
+.en-verbs.is-menu-closed { grid-template-columns: minmax(0, 1fr); }
+.en-verbs.is-focus { position: fixed; inset: 0; z-index: 1200; padding: 10px 14px 14px; background: var(--st-bg, #050b14); }
+.en-verbs-list { padding-top: 6px; }
+.en-verbs-list .en-scan-input { margin: 0 6px 6px; }
+.en-verbs-tools { display: flex; gap: 4px; padding: 0 6px; }
+.en-verbs-tools [data-filters] { margin-right: auto; }
+.en-verbs-filters { display: grid; gap: 4px; padding: 6px 6px 0; }
+.en-verbs-chips { display: flex; flex-wrap: wrap; gap: 3px; }
+.en-verbs-total { margin: 0.35rem 6px 0; font-size: 0.68rem; }
+.en-verbs-forms-line { font-size: 0.72rem; }
+.en-sm-tag.irr { color: var(--st-amber, #f0b429); }
+.en-sm-tag.reg { color: var(--st-ok); }
+.en-verbs-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; gap: 0.4rem; }
+.en-verbs-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.en-verbs-error { color: var(--st-danger, #f87171); font-size: 0.8rem; }
+.en-verbs-head { display: flex; flex-direction: column; gap: 0.35rem; }
+.en-verbs-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.7rem; }
+.en-verbs-parts .en-sm-chip { text-transform: none; }
+.en-verbs-title h3 { margin: 0; font-size: 1.5rem; color: var(--st-cyan); }
+.en-verbs-head .en-sm-tag { align-self: center; }
+.en-verbs-info { margin: 0; font-size: 0.78rem; }
+.en-verbs-work { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); gap: 8px; flex: 1; min-height: 0; }
+.en-verbs-tenses { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0.35rem; align-content: start; overflow: auto; min-height: 0; }
+.en-verbs-tense { text-align: left; background: transparent; border: 1px solid var(--st-line); color: inherit; cursor: pointer; padding: 0.35rem 0.5rem; display: flex; flex-direction: column; gap: 2px; font: inherit; }
+.en-verbs-tense .ens-code { display: flex; justify-content: space-between; gap: 0.5rem; }
+.en-verbs-tense .ens-code i { font-style: normal; }
+.en-verbs-tense .muted { font-size: 0.78rem; }
 .en-verbs-tense.on { border-color: var(--st-cyan); }
-.en-verbs-check { border-top: 1px solid var(--st-line); padding-top: 0.4rem; }
+.en-verbs :is(.vs-mastered, .vs-in_progress, .vs-needs_review) { border-left-width: 3px; }
+.en-verbs .vs-mastered { border-left-color: var(--st-ok); }
+.en-verbs .vs-in_progress { border-left-color: var(--st-cyan); }
+.en-verbs .vs-needs_review { border-left-color: var(--st-amber, #f0b429); }
+.en-verbs-check { border: 1px solid var(--st-line); padding: 0.5rem; overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.en-verbs-check .en-sc-sent { margin: 0; }
+.en-verbs-persons { margin: 0; display: grid; gap: 0.35rem; }
+.en-verbs-persons dt { font-size: 0.72rem; }
+.en-verbs-persons dd { margin: 0; display: flex; flex-wrap: wrap; gap: 0 0.6rem; }
+.en-verbs-persons button { padding: 0.1rem 0; border: 0; background: none; color: var(--st-cyan); font: inherit; font-size: 0.85rem; text-align: left; cursor: pointer; }
+.en-verbs-persons button:hover { text-decoration: underline; }
+.en-verbs-keys { margin: auto 0 0; font-size: 0.7rem; }
 @media (max-width: 900px) {
   .en-groups { grid-template-columns: 1fr; }
-  .en-verbs { grid-template-columns: 1fr; }
+  .en-verbs, .en-verbs-work { grid-template-columns: minmax(0, 1fr); }
+  .en-verbs .en-verbs-list { max-height: 60vh; width: 100% !important; max-width: none !important; }
+  .en-verbs.is-focus { overflow: auto; }
 }
 
 /* --- Monkeytype panel (бортжурнал) + дзен-портал Ctrl+M --- */
@@ -10132,6 +10163,11 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
   background: var(--st-bg, #050b14);
 }
 
+/* «Фокус» любого экрана языков — поверх всего корабля: will-change и z-index предков иначе
+   запирают его внутри отсека, под верхней навигацией. */
+.languages:has(.is-focus) { will-change: auto; transform: none; }
+.stage:has(.languages .is-focus), .en-setshub:has(.is-focus) { z-index: 1200; }
+
 /* ── Грамматика, режим «ЭКРАН» (как десктопный ⛶) ────────────────────────
    Остаётся только контент урока: список уроков, вкладки источников/уровней
    и верхняя навигация отсека скрыты. Выход — кнопка, Esc или O. */
@@ -10877,7 +10913,6 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
 .en-book-keys { font-size: 0.8rem; margin: 0; }
 
 /* ГЛАГОЛЫ: Справочник (F2) и Портал 12 времён (O) */
-.en-verbs-tense.ok { border-color: var(--st-ok); }
 .en-verb-irr { background: transparent; color: var(--st-accent); font-weight: 700; }
 .en-verb-ref { padding: 0.75rem; display: flex; flex-direction: column; gap: 0.55rem; min-height: 0; flex: 1; }
 .en-verb-ref-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; align-items: center; }
@@ -11005,8 +11040,6 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
 .en-phrasal-known-cb { display: inline-flex; align-items: center; gap: 0.28rem; font-size: 0.8rem; color: var(--st-muted); cursor: pointer; user-select: none; padding: 0 0.35rem; }
 .en-phrasal-known-cb.is-known { color: var(--st-green, #4ade80); font-weight: 700; }
 .en-phrasal-verb-progress { color: var(--st-green, #4ade80); font-weight: 700; font-size: 0.82rem; }
-.en-verbs-item.is-done { border-left: 2px solid var(--st-green, #4ade80); }
-.en-verbs-item.is-partial { border-left: 2px solid var(--st-amber); }
 
 .en-phrasal-rep-targets { display: inline-flex; align-items: center; gap: 2px; margin-left: 0.4rem; }
 .en-phrasal-rep-label { font-size: 0.8rem; margin-right: 0.2rem; }
