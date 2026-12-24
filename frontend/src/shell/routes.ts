@@ -49,6 +49,7 @@ export function slugPath(segs: { slug: string }[]): string {
 export const EN_PAGES = [
   "overview",
   "path",
+  "drills",
   "sets",
   "practice",
   "review",
@@ -81,6 +82,7 @@ export const TERRAFORMER_PAGES = ["bay", "trainer"] as const;
 export const LANGUAGES_PAGES = [
   "overview",
   "path",
+  "drills",
   "sets",
   "practice",
   "reading",

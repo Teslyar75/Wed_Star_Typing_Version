@@ -13,6 +13,7 @@ export type EnPage =
   | "settings"
   | "phrasal-verbs"
   | "path"
+  | "drills"
   | "word-formation";
 
 export type EnWord = {

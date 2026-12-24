@@ -14,6 +14,7 @@ import {
   type PathBlock, type PathCard, type PathInfo, type PathItem, type PathKind, type PathLesson, type PathLevel,
   type PathResult, type PathStatus, type PathTitle,
 } from "./pathApi";
+import type { DrillLaunch } from "./DrillsPage";
 import "./path.css";
 
 const LOCALE: Record<string, string> = { en: "en-US", de: "de-DE", fr: "fr-FR", es: "es-ES", it: "it-IT" };
@@ -50,9 +51,14 @@ function Dot({ info }: { info: PathInfo }) {
   return <i className="path-dot" data-status={info.status} title={t(`path_${info.status}`)} />;
 }
 
-type Props = { code: string; onDuck?: (on: boolean) => void };
+type Props = {
+  code: string;
+  /** открыть тренажёр со словами урока */
+  onDrill?: (x: DrillLaunch) => void;
+  onDuck?: (on: boolean) => void;
+};
 
-export default function PathPage({ code, onDuck }: Props) {
+export default function PathPage({ code, onDrill, onDuck }: Props) {
   const [place, setPlace] = useState<Place>(() => readPlace(code));
   const [level, setLevel] = useState<PathLevel | null>(null);
   const [lesson, setLesson] = useState<PathLesson | null>(null);
@@ -229,6 +235,19 @@ export default function PathPage({ code, onDuck }: Props) {
                     <Dot info={b.info} /> {t(`path_kind_${b.kind}`)} · {b.items.length}
                   </button>
                 ))}
+                {onDrill && !cardKey && (
+                  <span className="path-drills" data-path-drills>
+                    <span className="muted">{t("drill_lesson")}</span>
+                    {(code === "en" ? (["dictation"] as const) : (["dictation", "gender"] as const)).map((name) => (
+                      <button
+                        key={name} type="button" className="hud-btn amber" data-path-drill={name}
+                        onClick={() => onDrill({ name, level: place.level, lesson: place.n })}
+                      >
+                        {t(`drill_${name}`)}
+                      </button>
+                    ))}
+                  </span>
+                )}
               </div>
               {block && !cardKey && <SetView key={block.kind + shown.id} block={block} onOpen={setCardKey} />}
               {block && cardKey && (

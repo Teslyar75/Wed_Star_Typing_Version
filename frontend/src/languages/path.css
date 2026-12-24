@@ -8,6 +8,7 @@
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.5rem; flex: 0 0 auto;
 }
 .path-next { margin-left: auto; }
+.path-drills { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
 .path-error { color: var(--st-danger, #f87171); }
 .path-grid { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 0.5rem; flex: 1 1 auto; min-height: 0; }
 .path-page.is-menu-closed .path-side { display: none; }

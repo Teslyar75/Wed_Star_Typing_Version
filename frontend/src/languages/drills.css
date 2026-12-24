@@ -1,0 +1,37 @@
+/* «Тренажёры»: карточки упражнений и сами упражнения. Прокручивается вся страница внутри своей области. */
+.drills-page { display: flex; flex-direction: column; gap: 0.6rem; flex: 1 1 auto; min-height: 0; overflow: auto; }
+.drills-page h2, .drills-page h3, .drills-page p { margin: 0; }
+.drills-page h2 { color: var(--st-accent); font-size: 1.05rem; }
+.drills-page h3 { color: var(--st-cyan); font-size: 1.15rem; }
+.drills-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.5rem; }
+.drills-bar [data-drill-home] { margin-left: auto; }
+.drills-error { color: var(--st-error); }
+.drills-warn { color: var(--st-accent); }
+.drills-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 0.6rem; }
+.drills-card { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.8rem 1rem; }
+.drills-form { display: flex; flex-direction: column; gap: 0.6rem; }
+.drills-form input {
+  font: inherit; font-size: 1.2rem; color: var(--st-text); background: color-mix(in srgb, var(--st-bg) 80%, transparent);
+  border: 1px solid var(--st-line); padding: 0.35rem 0.5rem; min-width: 0; max-width: 100%;
+}
+.drills-form input:focus-visible { outline: none; border-color: var(--st-cyan); }
+.drills-line { font-size: 1.2rem; line-height: 2.4; white-space: pre-wrap; }
+.drills-line input { padding-block: 0.15rem; }
+.drills-verdict { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.drills-verdict strong { font-size: 1.15rem; color: var(--st-error); }
+.drills-verdict[data-ok="true"] strong { color: var(--st-ok); }
+.drills-marks { font-size: 1.4rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.drills-marks [data-mark="wrong"] { color: var(--st-accent); text-decoration: underline; }
+.drills-marks [data-mark="miss"] { color: var(--st-error); text-decoration: underline; }
+.drills-marks [data-mark="extra"] { color: var(--st-muted); text-decoration: line-through; }
+.drills-marks [data-mark="given"] { color: var(--st-muted); }
+.drills-word { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.drills-word strong { font-size: 2rem; color: var(--st-cyan); overflow-wrap: anywhere; }
+.drills-options { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.drills-options .hud-btn { font-size: 1.15rem; min-width: 7.5rem; padding: 0.6rem 1rem; }
+.drills-options small { color: var(--st-muted); margin-left: 0.5rem; }
+.drills-options [data-right="true"] { opacity: 1; color: var(--st-ok); border-color: currentColor; }
+.drills-page.is-focus { position: fixed; inset: 0; z-index: 1200; padding: 10px 14px 14px; background: var(--st-bg); }
+@media (max-width: 720px) { .drills-options .hud-btn { flex: 1 1 40%; min-width: 0; } }
+/* «ß» заглавными превращается в «SS», а артикли пишутся строчными. */
+.drills-page [data-drill-letter], .drills-options .hud-btn { text-transform: none; }

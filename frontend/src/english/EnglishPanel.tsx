@@ -8,8 +8,10 @@ import { useRadio } from "../radio/radioStore";
 import { useReadingPos } from "../reading/positionStore";
 import { registerGoHandler, setDeepRoute, setZoneScreens } from "../shell/routeStore";
 import { isAbortError } from "../shell/requestEpoch";
+import type { DrillLaunch } from "../languages/DrillsPage";
 import PageGroups, { SettingsGear } from "../languages/PageGroups";
 import PathPage from "../languages/PathPage";
+import DrillsPage from "../languages/DrillsPage";
 import EnglishOverview from "./EnglishOverview";
 import FromBookPage from "./FromBookPage";
 import GrammarPage from "./GrammarPage";
@@ -27,6 +29,7 @@ import type { EnPage, EnProgress, EnSettings } from "./types";
 const EN_LABEL: Record<EnPage, string> = {
   overview: "en_overview",
   path: "lang_group_path",
+  drills: "lang_group_drills",
   sets: "en_sets_hub",
   practice: "en_missions",
   review: "en_systems_check",
@@ -44,6 +47,7 @@ const EN_LABEL: Record<EnPage, string> = {
 const PAGES: { id: EnPage; labelKey: string }[] = [
   { id: "overview", labelKey: EN_LABEL.overview },
   { id: "path", labelKey: EN_LABEL.path },
+  { id: "drills", labelKey: EN_LABEL.drills },
   { id: "sets", labelKey: EN_LABEL.sets },
   { id: "practice", labelKey: EN_LABEL.practice },
   { id: "review", labelKey: EN_LABEL.review },
@@ -61,6 +65,7 @@ const PAGES: { id: EnPage; labelKey: string }[] = [
 export const EN_SURFACE: Record<EnPage, string> = {
   overview: ".en-overview-grid",
   path: ".path-page",
+  drills: ".drills-page",
   sets: ".en-starmaps",
   practice: ".en-missions, .en-mission-flight, .en-mission-debrief",
   review: ".en-review",
@@ -342,7 +347,15 @@ export default function EnglishPanel({ lead }: { lead?: ReactNode } = {}) {
 
   const lastScanWord = () => scanSeed.trim() || scanQ.trim() || readLastScan();
 
+  /** тренажёр, открытый из урока «Пути» */
+  const [drill, setDrill] = useState<DrillLaunch | null>(null);
+  const openDrill = (x: DrillLaunch) => {
+    setDrill(x);
+    setPage("drills");
+  };
+
   const go = (name: EnPage) => {
+    setDrill(null);
     if (name === "sets") {
       setHubTab("std");
       setScanBack("sets");
@@ -480,7 +493,9 @@ export default function EnglishPanel({ lead }: { lead?: ReactNode } = {}) {
         />
       )}
 
-      {page === "path" && <PathPage code="en" onDuck={onDuck} />}
+      {page === "path" && <PathPage code="en" onDrill={openDrill} onDuck={onDuck} />}
+
+      {page === "drills" && <DrillsPage code="en" launch={drill} onDuck={onDuck} />}
 
       {page === "sets" && (
         <SetsHubPage

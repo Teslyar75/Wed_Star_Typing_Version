@@ -46,6 +46,7 @@ describe("S1 zone contract", () => {
     expect([...EN_PAGES]).toEqual([
       "overview",
       "path",
+      "drills",
       "sets",
       "practice",
       "review",

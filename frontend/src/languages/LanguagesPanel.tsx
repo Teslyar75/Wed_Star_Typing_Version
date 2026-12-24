@@ -6,6 +6,7 @@ import { setDeepRoute, setZoneScreens } from "../shell/routeStore";
 import { isAbortError } from "../shell/requestEpoch";
 import { LANGUAGES_PAGES } from "../shell/routes";
 import PathPage from "./PathPage";
+import DrillsPage from "./DrillsPage";
 import LanguagesOverview from "./LanguagesOverview";
 import LanguagesSetsPage from "./LanguagesSetsPage";
 import LanguagesPracticePage from "./LanguagesPracticePage";
@@ -22,6 +23,7 @@ import type { LangCode, LangPage, LanguagePlugin, LanguageProfile, LanguageProgr
 import { fetchLanguages, fetchLanguageProfile, fetchLanguageProgress, withEnglishCard } from "./api";
 import { useMobileModule } from "../mobileModule/mobileModuleStore";
 import { PROGRESS_EVENT } from "../mobileModule/moduleBridge";
+import type { DrillLaunch } from "./DrillsPage";
 import PageGroups, { SettingsGear } from "./PageGroups";
 
 /** Ключи словаря: у английского отсека они с префиксом `en_` — берём те же,
@@ -29,6 +31,7 @@ import PageGroups, { SettingsGear } from "./PageGroups";
 const LANG_LABEL: Record<LangPage, string> = {
   overview: "en_overview",
   path: "lang_group_path",
+  drills: "lang_group_drills",
   sets: "en_sets_hub",
   practice: "en_missions",
   reading: "en_reading",
@@ -49,6 +52,7 @@ const PAGES: { id: LangPage; labelKey: string }[] = LANGUAGES_PAGES.map((id) => 
 export const LANG_SURFACE: Record<LangPage, string> = {
   overview: ".lang-overview",
   path: ".path-page",
+  drills: ".drills-page",
   sets: ".lang-sets",
   practice: ".lang-practice",
   reading: ".lang-reading",
@@ -252,7 +256,15 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
     setPage("sets");
   };
 
+  /** тренажёр, открытый из урока «Пути» */
+  const [drill, setDrill] = useState<DrillLaunch | null>(null);
+  const openDrill = (x: DrillLaunch) => {
+    setDrill(x);
+    setPage("drills");
+  };
+
   const go = (name: LangPage) => {
+    setDrill(null);
     if (name === "sets") {
       setScanBack("sets");
       setScanPin(false);
@@ -406,7 +418,13 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
         />
       )}
 
-      {currentLang && page === "path" && <PathPage key={currentLang} code={currentLang} onDuck={onDuck} />}
+      {currentLang && page === "path" && (
+        <PathPage key={currentLang} code={currentLang} onDrill={openDrill} onDuck={onDuck} />
+      )}
+
+      {currentLang && page === "drills" && (
+        <DrillsPage key={currentLang} code={currentLang} launch={drill} onDuck={onDuck} />
+      )}
 
       {currentLang && page === "sets" && (langProfile || STUB_PROG) && (
         <LanguagesSetsPage
