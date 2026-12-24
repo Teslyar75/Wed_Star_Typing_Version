@@ -449,13 +449,9 @@ def delete_pilot(
     is_self = me is not None and me.id == p.id
     if not is_self and not admin_ok(x_orion_admin):
         raise HTTPException(403, "login as this pilot or use admin token")
-    # SQLite не исполняет ON DELETE CASCADE, а номер пилота может достаться новому: личные фото стираем сами
-    from app import study_log
-    from app.api_slides import PilotSlide
+    from app import personal_data
 
-    db.query(PilotSlide).filter_by(pilot_id=p.id).delete()
-    study_log.forget(db, p.id)
-    db.delete(p)
+    personal_data.erase(db, p)
     db.commit()
     if is_self:
         response.delete_cookie(COOKIE)

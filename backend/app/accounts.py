@@ -31,7 +31,6 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.accounts_models import (
-    AchievementCatalog,
     Account,
     AccountAudit,
     AccountPilot,
@@ -359,13 +358,6 @@ def _earned(db: Session, pilot_id: int) -> list[PilotAchievement]:
     )
 
 
-def _catalog_total(db: Session) -> int:
-    try:
-        return int(db.query(func.count(AchievementCatalog.id)).scalar() or 0)
-    except Exception:  # noqa: BLE001
-        return 0
-
-
 def rebuild_summary(db: Session, pilot: Pilot, acc: Account | None = None) -> PilotSummary:
     """Пересобрать снимок успехов целиком из таблиц прогресса.
 
@@ -377,8 +369,10 @@ def rebuild_summary(db: Session, pilot: Pilot, acc: Account | None = None) -> Pi
     best_cpm, last_cpm = _best_cpm(db, pilot.id)
     words = _known_words(db, pilot.id)
     streak, last_day = _streak_days(db, pilot.id)
-    earned = _earned(db, pilot.id)
-    total = _catalog_total(db)
+    from app import api_achievements
+
+    api_achievements.evaluate(db, pilot)
+    done, total = api_achievements.counts(db, pilot.id)
 
     row = db.get(PilotSummary, pilot.id)
     if row is None:
@@ -396,8 +390,8 @@ def rebuild_summary(db: Session, pilot: Pilot, acc: Account | None = None) -> Pi
     row.streak_days = streak
     row.last_day = last_day
     row.words_known = words
-    row.achievements_done = len(earned)
-    row.achievements_total = total or len(earned)
+    row.achievements_done = done
+    row.achievements_total = total
     row.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     db.commit()
     db.refresh(row)

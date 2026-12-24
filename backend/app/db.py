@@ -77,6 +77,7 @@ def init_db() -> None:
     from app import api_orion as _orion  # noqa: F401 — orion_* таблицы нужны _ensure_columns
     from app import content_models as _content  # noqa: F401 — общая база контента
     from app import study_log as _journal  # журнал занятий: итоги дня, отчёты, достижения
+    from app import api_achievements as _achievements  # noqa: F401 — счётчики достижений
     from app import accounts_models as _accounts  # noqa: F401 — аккаунты, успехи, рейтинг
     from app import book_cards as _book_cards  # noqa: F401 — карточки предложений из книг
     from app.lounge_sim import engine as _term_eng  # noqa: F401 — терминальные тренажёры
@@ -94,6 +95,7 @@ def _ensure_columns() -> None:
         ("pilots", "avatar_data", "TEXT DEFAULT ''"),
         ("pilots", "is_guest", "BOOLEAN DEFAULT FALSE" if not _engine_url().startswith("sqlite") else "BOOLEAN DEFAULT 0"),
         ("pilots", "is_teacher", "BOOLEAN DEFAULT FALSE" if not _engine_url().startswith("sqlite") else "BOOLEAN DEFAULT 0"),
+        ("pilots", "in_rating", "BOOLEAN DEFAULT FALSE"),
         ("pilots", "learning_language", "VARCHAR(16) DEFAULT ''"),
         ("pilots", "interface_language", "VARCHAR(16) DEFAULT 'uk'"),
         ("texts", "prepared", "TEXT DEFAULT ''"),

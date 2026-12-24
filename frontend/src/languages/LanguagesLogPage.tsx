@@ -1,4 +1,5 @@
 /** Страница «Журнал» (log) — история изучения. */
+import { LanguageAchievements } from "../achievements/AchievementGrid";
 import { t } from "../i18n";
 import StudyLine from "../journal/StudyLine";
 import type { LangCode, LanguageProfile, LanguageProgress  } from "./types";
@@ -37,6 +38,7 @@ export default function LanguagesLogPage({
       </div>
 
       <StudyLine lang={lang} />
+      <LanguageAchievements lang={lang} />
 
       <ul className="lang-words-list">
         {attempts.map((a, i) => {

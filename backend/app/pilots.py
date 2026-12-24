@@ -33,6 +33,8 @@ class Pilot(Base):
     # поэтому переживает выход из приложения и одинаков на телефоне и в вебе.
     learning_language: Mapped[str] = mapped_column(String(16), default="")
     interface_language: Mapped[str] = mapped_column(String(16), default="uk")
+    # Показывать в общем рейтинге — только если пилот сам включил.
+    in_rating: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     @property

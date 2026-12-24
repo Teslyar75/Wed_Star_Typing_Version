@@ -1,0 +1,23 @@
+.ach-page { display: flex; flex-direction: column; gap: 0.6rem; overflow: auto; min-height: 0; padding-bottom: 1rem; }
+.ach-top { margin: 0; display: flex; flex-wrap: wrap; gap: 0.3rem 0.8rem; align-items: baseline; }
+.ach-top strong { color: var(--st-accent); font-size: 1.1rem; }
+.ach-section.inst-panel { flex: 0 0 auto; min-height: 0; padding: 0.7rem 0.8rem; }
+.ach-section h3 { margin: 0 0 0.5rem; font-size: 0.95rem; }
+.ach-section p { margin: 0.4rem 0 0; }
+.ach-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); }
+.ach-card { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.45rem 0.6rem;
+  border: 1px solid var(--st-line); background: color-mix(in srgb, var(--st-panel) 80%, transparent); }
+.ach-card.on { border-color: var(--st-accent); background: color-mix(in srgb, var(--st-accent) 12%, var(--st-panel)); }
+.ach-card strong { color: var(--st-text); font-size: 0.9rem; overflow-wrap: anywhere; }
+.ach-card.on strong { color: var(--st-accent); }
+.ach-desc { color: var(--st-muted); font-size: 0.8rem; }
+.ach-state { color: var(--st-cyan); font-size: 0.78rem; min-height: 1em; }
+.ach-card.on .ach-state { color: var(--st-ok); }
+.ach-join { display: flex; align-items: center; gap: 0.5rem; }
+.ach-leaders { margin: 0.5rem 0 0; padding-left: 1.6rem; }
+/* Сверху: внизу говорит Орион. */
+.ach-toast { position: fixed; top: 84px; left: 50%; transform: translateX(-50%); z-index: 1200;
+  max-width: calc(100vw - 32px); padding: 0.6rem 1.1rem; font: inherit; font-weight: 600; cursor: pointer;
+  color: var(--st-text); background: color-mix(in srgb, var(--st-panel) 94%, var(--st-bg));
+  border: 1px solid var(--st-accent); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); }

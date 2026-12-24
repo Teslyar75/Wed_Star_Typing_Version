@@ -5,6 +5,7 @@ import { colorFor } from "../bridge/heatmapColor";
 import { t, getLang } from "../i18n";
 import { skinRank } from "../theme/voice";
 import MonkeytypePanel from "./MonkeytypePanel";
+import AchievementsPanel from "../achievements/AchievementsPanel";
 import { useMt } from "../zen/mtStore";
 
 type Summary = {
@@ -27,6 +28,8 @@ type Summary = {
 type Props = {
   onOpenBridge?: () => void;
   onOpenHonor?: () => void;
+  /** открыть сразу на «Достижениях» (щелчок по сообщению о новом) */
+  achievements?: number;
 };
 
 const PENDING_KEY = "st_pending_drill";
@@ -90,12 +93,16 @@ function DynamicsChart({ runs }: { runs: Summary["runs"] }) {
   );
 }
 
-export default function FlightLogPanel({ onOpenBridge, onOpenHonor }: Props) {
+export default function FlightLogPanel({ onOpenBridge, onOpenHonor, achievements = 0 }: Props) {
   const [sum, setSum] = useState<Summary | null>(null);
   const [keys, setKeys] = useState<KeyRate[]>([]);
   const [heatLang, setHeatLang] = useState<"en" | "de" | "ru" | "uk">("en");
   const [busy, setBusy] = useState(false);
-  const [page, setPage] = useState<"stats" | "mt">("stats");
+  const [page, setPage] = useState<"stats" | "ach" | "mt">(achievements ? "ach" : "stats");
+
+  useEffect(() => {
+    if (achievements) setPage("ach");
+  }, [achievements]);
 
   const refresh = useCallback(async () => {
     const [sRes, kRes] = await Promise.all([
@@ -208,6 +215,7 @@ export default function FlightLogPanel({ onOpenBridge, onOpenHonor }: Props) {
         <nav className="flog-subtabs" aria-label={t("flog_title")}>
           {([
             ["stats", t("flog_tab_stats")],
+            ["ach", t("ach_title")],
             ["mt", t("flog_tab_mt")],
           ] as const).map(([id, lab]) => (
             <button
@@ -312,6 +320,12 @@ export default function FlightLogPanel({ onOpenBridge, onOpenHonor }: Props) {
         </aside>
       </div>
       </div>
+      ) : null}
+
+      {page === "ach" ? (
+        <div className="flog-pane">
+          <AchievementsPanel />
+        </div>
       ) : null}
 
       {page === "mt" ? (

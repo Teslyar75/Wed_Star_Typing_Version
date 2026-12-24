@@ -4,6 +4,7 @@
  *   ПРОГРЕСС (телеметрия / наборы / точность / теплокарта)
  *   ЗНАКИ · ОШИБКИ
  */
+import { LanguageAchievements } from "../achievements/AchievementGrid";
 import { useEffect, useState } from "react";
 import { getLang, t } from "../i18n";
 import StudyLine from "../journal/StudyLine";
@@ -32,7 +33,7 @@ type Journal = {
   };
   sets?: { id: string; code?: string; name: string; known: number; total: number }[];
   mistakes?: { word_id: number; word: string; grade: number }[];
-  badges?: { id: string; title: string; desc?: string; bonus?: number; ok: boolean; date?: string | null }[];
+  badges?: { id: string; ok: boolean }[];
 };
 
 type Props = {
@@ -153,7 +154,7 @@ export default function LogPage({ onReviewMistakes, onMissionMistakes, onOpenWor
         >
           {t("en_log_tab_marks")}
           <span className="en-log-tab-meta">
-            {badgesOk}/{ (j.badges || []).length || 12 }
+            {badgesOk}/{ (j.badges || []).length }
             {mistakesN ? ` · ${mistakesN}` : ""}
           </span>
         </button>
@@ -269,24 +270,7 @@ export default function LogPage({ onReviewMistakes, onMissionMistakes, onOpenWor
         </div>
       ) : (
         <div className="en-log-pane en-log-pane-marks" role="tabpanel">
-          <div className="inst-panel en-log-badges-panel">
-            <div className="lab">{t("en_badges")}</div>
-            <div className="en-badge-grid">
-              {(j.badges || []).map((b) => (
-                <article key={b.id} className={`en-badge-card${b.ok ? " ok" : ""}`}>
-                  <strong>
-                    {b.ok ? "★ " : "☆ "}
-                    {b.title}
-                  </strong>
-                  <p>
-                    {b.desc || ""}
-                    {b.bonus != null ? ` · +${b.bonus} XP` : ""}
-                    {b.ok && b.date ? ` · ${b.date}` : ""}
-                  </p>
-                </article>
-              ))}
-            </div>
-          </div>
+          <LanguageAchievements lang="en" />
 
           <div className="inst-panel en-log-mistakes-panel">
             <div className="en-mistakes-tag">

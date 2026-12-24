@@ -9,6 +9,7 @@ import {
   saveCargoBoard,
   type CargoBoard,
 } from "../cargo/processText";
+import { noteBook } from "../achievements/api";
 import { useReadingPos } from "../reading/positionStore";
 import { playClick, playError, playFinish } from "../fx/sounds";
 import { useRadio } from "../radio/radioStore";
@@ -779,6 +780,10 @@ export default function BridgeScreen() {
     }, 400);
     return () => clearTimeout(tmr);
   }, [activeDrill, engine.index, engine.typed, engine.errors, engine.text, engine.finished, cargoOriginal, textId]);
+
+  useEffect(() => {
+    if (!activeDrill && engine.text && engine.text !== DEFAULT_DRAFT) noteBook(engine.index, engine.text.length);
+  }, [activeDrill, engine.index, engine.text]);
 
   /* Перед закрытием вкладки — force persist, как leave_current. */
   useEffect(() => {

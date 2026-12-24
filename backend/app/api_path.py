@@ -21,11 +21,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app import api_achievements, study_log
 from app import course_progress as course
 from app import english_packs as packs
 from app import grammar_data as gdata
 from app import lesson_path as lp
-from app import study_log
 from app.auth_deps import get_current_pilot, get_optional_pilot
 from app.db import get_db
 from app.pilots import Pilot, is_developer
@@ -252,6 +252,8 @@ def path_level(code: str, level: str = "", db: Session = Depends(get_db),
         return {**out, "lessons": [], "next": -1, "info": lp.aggregate([])}
     lessons = lessons_of(db, code, level)
     data = _Pilot(db, pilot, code, lessons).view.level()
+    if data["info"]["total"] and data["info"]["done"] == data["info"]["total"]:
+        api_achievements.grant(db, pilot, f"{code}:level_{level.lower()}")
     data["lessons"] = [{**_topic(x), "counts": x["counts"], "info": x["info"]} for x in data["lessons"]]
     return {**out, **data}
 

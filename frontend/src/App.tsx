@@ -41,6 +41,7 @@ import { COMM_UNREAD_EVENT } from "./comm/commApi";
 import RadioMinibar from "./radio/RadioMinibar";
 import RadioAudioHost from "./radio/RadioAudioHost";
 import MobileModuleWidget from "./mobileModule/MobileModuleWidget";
+import AchievementToast from "./achievements/AchievementToast";
 import { PROGRESS_EVENT } from "./mobileModule/moduleBridge";
 import { useCabin } from "./settings/cabinStore";
 import { installStageFit } from "./shell/stageFit";
@@ -102,6 +103,7 @@ export default function App() {
   const [pilot, setPilot] = useState<PilotChip | null>(null);
   const [commUnread, setCommUnread] = useState(0);
   const [crewOpen, setCrewOpen] = useState(false);
+  const [showAch, setShowAch] = useState(0);
   const [, bump] = useState(0);
   const skin = useSkin((s) => s.skin);
   const uiVariant = useUiVariant((s) => s.variant);
@@ -641,7 +643,7 @@ export default function App() {
           <CargoPanel onOpenBridge={() => setTab("bridge")} />
         </LazyTab>
         <LazyTab when={tab === "log"}>
-          <FlightLogPanel onOpenBridge={() => setTab("bridge")} onOpenHonor={() => setTab("settings")} />
+          <FlightLogPanel onOpenBridge={() => setTab("bridge")} onOpenHonor={() => setTab("settings")} achievements={showAch} />
         </LazyTab>
         <LazyTab when={tab === "bridgeSettings"}>
           <BridgeSettingsPage />
@@ -695,6 +697,14 @@ export default function App() {
         onFullHelp={() => setTab("settings")}
       />
       {escHint ? <div className="zenith-esc-toast" role="status">{escHint}</div> : null}
+      <AchievementToast
+        pilot={pilotName}
+        tab={tab}
+        onOpen={() => {
+          setShowAch((n) => n + 1);
+          setTab("log");
+        }}
+      />
       <IdleSlideshow />
             <GuideDialog />
       <GuideEvents />

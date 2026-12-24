@@ -182,6 +182,9 @@ def test_leaderboard_lists_by_xp(client):
         d = _register(client, _nick("lb"))
         pid = d["summary"]["pilot"]["id"]
         _set_xp(pid, xp)
+        assert d["summary"]["pilot"]["callsign"] not in {
+            x["callsign"] for x in client.get("/api/v1/leaderboard?limit=200").json()["leaders"]}
+        assert client.put("/api/achievements/rating", json={"on": True}).json() == {"in_rating": True}
         marks.append((xp, d["summary"]["pilot"]["callsign"]))
     r = client.get("/api/v1/leaderboard?limit=200")
     assert r.status_code == 200
@@ -190,4 +193,4 @@ def test_leaderboard_lists_by_xp(client):
     assert xs == sorted(xs, reverse=True)
     # наши три пилота присутствуют и стоят по убыванию
     mine = [l["xp"] for l in leaders if l["callsign"] in {c for _x, c in marks}]
-    assert mine == sorted(mine, reverse=True)
+    assert mine == [900, 500, 100]

@@ -22,7 +22,7 @@ import uuid
 from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import (
-    Boolean, DateTime, Index, Integer, String, UniqueConstraint, delete, event, func, insert, select, update,
+    Boolean, DateTime, Index, Integer, String, UniqueConstraint, event, func, insert, select, update,
 )
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Mapped, Session, mapped_column, object_session
@@ -151,11 +151,6 @@ def add(db: Session, pilot_id: int | None, **row) -> bool:
     """Записать занятие в той же транзакции; `commit` — за вызвавшим."""
     row.setdefault("client", db.info.get("client", "web"))
     return write(db.connection(), int(pilot_id or 0), **row)
-
-
-def forget(db: Session, pilot_id: int) -> None:
-    for model in (StudyEvent, StudyDay):
-        db.execute(delete(model).where(model.pilot_id == pilot_id))
 
 
 def client_of(headers) -> str:

@@ -2523,43 +2523,16 @@ def english_journal(
         w = db.get(VocabWord, r.word_id)
         mistakes.append({"word_id": r.word_id, "word": w.word if w else "?", "grade": r.grade})
 
-    known_cnt = int(prog.get("learned") or 0) + sum(
-        1
-        for c in db.query(CardProgress).filter_by(pilot_id=pid).all()
-        if c.known and c.bin != "learned"
-    )
-    speak_ok = sum(1 for a in attempts if a.mode == "speaking" and a.score >= 85)
-    st = max(int(prog.get("streak_days") or 0), int(prog.get("best_streak") or 0))
-    set_1000 = next((s for s in set_mastery if s["id"] == "top-1000"), None)
-    set_1000_done = bool(set_1000 and set_1000["known"] >= set_1000["total"] >= 1000)
+    # Знаки отличия — из общих достижений: одни и те же даты на сайте, десктопе и в телефоне.
+    from app import api_achievements, achievements as ach_rules
 
-    # ACHIEVEMENTS как stamina/english/progress.py
-    badge_defs = [
-        ("first_step", "Первый шаг", "первое выполненное задание", 10, tot_n >= 1 or int(prog.get("xp") or 0) >= 1),
-        ("known_10", "Словарный запас I", "10 слов «знаю» или выучено", 20, known_cnt >= 10),
-        ("known_100", "Словарный запас II", "100 слов", 50, known_cnt >= 100),
-        ("known_500", "Словарный запас III", "500 слов", 100, known_cnt >= 500),
-        ("known_1000", "Словарный запас IV", "1000 слов", 200, known_cnt >= 1000),
-        ("streak_3", "Серия 3", "3 дня подряд с дневной целью", 20, st >= 3),
-        ("streak_7", "Серия 7", "7 дней подряд", 50, st >= 7),
-        ("streak_30", "Серия 30", "30 дней подряд", 200, st >= 30),
-        ("perfect_session", "Без ошибок", "миссия ≥ 10 заданий без ошибок", 30, False),
-        ("speaker", "Голос", "50 ответов голосом с баллом ≥ 85", 50, speak_ok >= 50),
-        ("reviewer", "Без долгов", "очередь проверки систем пройдена 7 дней подряд", 50, False),
-        ("set_1000", "Фундамент", "все слова top-1000 «знаю» или выучены", 300, set_1000_done),
-    ]
+    got = api_achievements.earned(db, pilot) if pilot else {}
     badges = []
-    for bid, title, desc, bonus, ok in badge_defs:
-        badges.append(
-            {
-                "id": bid,
-                "title": title,
-                "desc": desc,
-                "bonus": bonus,
-                "ok": bool(ok),
-                "date": today.isoformat() if ok else None,
-            }
-        )
+    for x in ach_rules.view({k: v for k, v in got.items() if k.startswith("en:")}, {}, ("en",)):
+        if x["lang"] == "en":
+            title, desc = ach_rules.TEXT[x["text"]]
+            badges.append({"id": x["id"], "title": title.format(x["arg"], x["need"]),
+                           "desc": desc.format(x["arg"], x["need"]), "ok": x["earned"], "date": x["day"] or None})
 
     return {
         **prog,

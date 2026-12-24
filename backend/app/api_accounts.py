@@ -190,24 +190,14 @@ def _synthetic_account(db: Session, pilot: Pilot) -> Account:
 
 @router.get("/leaderboard")
 def leaderboard(limit: int = 50, db: Session = Depends(get_db)) -> dict:
-    """Рейтинг: пилоты по XP. Без личных данных — только то, что видно на доске."""
-    from app.accounts_models import PilotSummary
+    """Рейтинг по XP: только те, кто сам включил участие, и только то, что видно на доске."""
+    from app import api_achievements
+    from app.accounts import _best_cpm
+    from app.missions_service import rank_for
 
-    rows = (
-        db.query(PilotSummary)
-        .order_by(PilotSummary.rating_points.desc())
-        .limit(max(1, min(200, limit)))
-        .all()
-    )
-    out = []
-    for i, r in enumerate(rows, start=1):
-        pilot = db.get(Pilot, r.pilot_id)
-        out.append({
-            "place": i,
-            "callsign": pilot.callsign if pilot else "",
-            "rank_name": r.rank_name,
-            "xp": r.xp,
-            "best_cpm": r.best_cpm,
-            "achievements_done": r.achievements_done,
-        })
-    return {"leaders": out, "total": len(out)}
+    rows = (db.query(Pilot).filter(Pilot.in_rating.is_(True), Pilot.is_guest.is_not(True))
+            .order_by(Pilot.xp.desc(), Pilot.id).limit(max(1, min(200, limit))).all())
+    return {"total": len(rows), "leaders": [
+        {"place": i, "callsign": p.callsign, "rank_name": rank_for(int(p.xp or 0))[0], "xp": int(p.xp or 0),
+         "best_cpm": _best_cpm(db, p.id)[0], "achievements_done": api_achievements.counts(db, p.id)[0]}
+        for i, p in enumerate(rows, 1)]}
