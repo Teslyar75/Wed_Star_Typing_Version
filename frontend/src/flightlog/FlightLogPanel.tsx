@@ -7,7 +7,11 @@ import { skinRank } from "../theme/voice";
 import MonkeytypePanel from "./MonkeytypePanel";
 import AchievementsPanel from "../achievements/AchievementsPanel";
 import AccountPanel from "../account/AccountPanel";
+import { fetchMe } from "../account/api";
 import { ta } from "../account/texts";
+import TaskBoard from "../teacher/TaskBoard";
+import TeacherCabinet from "../teacher/TeacherCabinet";
+import { tt } from "../teacher/texts";
 import { useMt } from "../zen/mtStore";
 
 type Summary = {
@@ -32,7 +36,11 @@ type Props = {
   onOpenHonor?: () => void;
   /** открыть сразу на «Достижениях» (щелчок по сообщению о новом) */
   achievements?: number;
+  /** открыть сразу на этой вкладке: «Задания (2)» в разделе языков, сообщение о новом задании */
+  open?: { page: LogPage; n: number };
 };
+
+export type LogPage = "stats" | "tasks" | "teach" | "ach" | "acc" | "mt";
 
 const PENDING_KEY = "st_pending_drill";
 
@@ -95,16 +103,29 @@ function DynamicsChart({ runs }: { runs: Summary["runs"] }) {
   );
 }
 
-export default function FlightLogPanel({ onOpenBridge, onOpenHonor, achievements = 0 }: Props) {
+export default function FlightLogPanel({ onOpenBridge, onOpenHonor, achievements = 0, open }: Props) {
   const [sum, setSum] = useState<Summary | null>(null);
   const [keys, setKeys] = useState<KeyRate[]>([]);
   const [heatLang, setHeatLang] = useState<"en" | "de" | "ru" | "uk">("en");
   const [busy, setBusy] = useState(false);
-  const [page, setPage] = useState<"stats" | "ach" | "acc" | "mt">(achievements ? "ach" : "stats");
+  const [page, setPage] = useState<LogPage>(open?.page ?? (achievements ? "ach" : "stats"));
+  const [tasks, setTasks] = useState(0);
+  const [teacher, setTeacher] = useState(false);
 
   useEffect(() => {
     if (achievements) setPage("ach");
   }, [achievements]);
+  useEffect(() => {
+    if (open) setPage(open.page);
+  }, [open]);
+  useEffect(() => {
+    fetchMe()
+      .then((me) => setTeacher(!!me?.is_teacher))
+      .catch(() => undefined);
+    fetch("/api/english/practice/count", { credentials: "include" })
+      .then(async (r) => r.ok && setTasks((await r.json()).open))
+      .catch(() => undefined);
+  }, []);
 
   const refresh = useCallback(async () => {
     const [sRes, kRes] = await Promise.all([
@@ -217,6 +238,8 @@ export default function FlightLogPanel({ onOpenBridge, onOpenHonor, achievements
         <nav className="flog-subtabs" aria-label={t("flog_title")}>
           {([
             ["stats", t("flog_tab_stats")],
+            ["tasks", tasks ? tt("tasks_n", tasks) : tt("tasks")],
+            ...(teacher ? [["teach", tt("teacher")] as const] : []),
             ["ach", t("ach_title")],
             ["acc", ta("tab")],
             ["mt", t("flog_tab_mt")],
@@ -323,6 +346,18 @@ export default function FlightLogPanel({ onOpenBridge, onOpenHonor, achievements
         </aside>
       </div>
       </div>
+      ) : null}
+
+      {page === "tasks" ? (
+        <div className="flog-pane">
+          <TaskBoard onCount={setTasks} />
+        </div>
+      ) : null}
+
+      {page === "teach" ? (
+        <div className="flog-pane">
+          <TeacherCabinet />
+        </div>
       ) : null}
 
       {page === "acc" ? (

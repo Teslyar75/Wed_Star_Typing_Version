@@ -29,6 +29,7 @@ from app.api_pilots import router as pilots_router
 from app.api_accounts import router as accounts_router
 from app.api_portal import router as portal_router
 from app.api_teacher import router as teacher_router
+from app.teacher_cabinet import router as cabinet_router
 from app.api_quotes import router as quotes_router
 from app.api_languages import router as languages_router
 from app.api_path import router as path_router
@@ -68,6 +69,9 @@ async def lifespan(_app: FastAPI):
     from app.api_english import start_seed_worker
 
     start_seed_worker()
+    from app.teacher_cabinet import start_digests
+
+    start_digests()
     import threading
 
     def _warm_english() -> None:
@@ -137,6 +141,7 @@ app.include_router(comm_router)
 app.include_router(lab_router)
 app.include_router(portal_router)
 app.include_router(teacher_router)
+app.include_router(cabinet_router)
 app.include_router(languages_router)
 app.include_router(path_router)      # «Уроки»: путь A1–C2
 app.include_router(achievements_router)

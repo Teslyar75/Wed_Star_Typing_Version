@@ -25,6 +25,7 @@ import { useMobileModule } from "../mobileModule/mobileModuleStore";
 import { PROGRESS_EVENT } from "../mobileModule/moduleBridge";
 import type { DrillLaunch } from "./DrillsPage";
 import PageGroups, { SettingsGear } from "./PageGroups";
+import { TasksLink } from "../teacher/TaskNews";
 
 /** Ключи словаря: у английского отсека они с префиксом `en_` — берём те же,
  *  чтобы подписи вкладок читались по-русски, а не сырыми ключами. */
@@ -341,6 +342,7 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
         ← {t("languages")}
       </button>
       {mobile}
+      <TasksLink />
     </div>
   );
 
@@ -371,6 +373,7 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
           <>
             <span className="muted">{t("choose_language")}</span>
             {mobile}
+            <TasksLink />
           </>
         )}
         {currentLang && (

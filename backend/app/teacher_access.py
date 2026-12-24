@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from fastapi import Depends, HTTPException
-from sqlalchemy import DateTime, Integer, String, UniqueConstraint, func
+from sqlalchemy import Boolean, DateTime, Integer, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app.auth_deps import get_current_pilot
@@ -40,6 +40,8 @@ class TeacherGroupMember(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     group_id: Mapped[int] = mapped_column(Integer, index=True)
     pilot_id: Mapped[int] = mapped_column(Integer, index=True)
+    # Ученик сам разрешил учителю видеть занятия вне заданий (сколько и в каких разделах).
+    share_activity: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 def require_teacher(pilot: Pilot = Depends(get_current_pilot)) -> Pilot:

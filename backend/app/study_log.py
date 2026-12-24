@@ -153,6 +153,10 @@ def add(db: Session, pilot_id: int | None, **row) -> bool:
     return write(db.connection(), int(pilot_id or 0), **row)
 
 
+def exists(db: Session, pilot_id: int, event_id: str) -> bool:
+    return db.query(StudyEvent.id).filter_by(pilot_id=pilot_id, event_id=event_id[:80]).first() is not None
+
+
 def client_of(headers) -> str:
     """Откуда запрос: сайт, «Мобильный модуль» / телефон или десктоп."""
     if str(headers.get("user-agent") or "").startswith("StarTyping-"):
@@ -172,9 +176,11 @@ def _watch(model, describe) -> None:
     @event.listens_for(model, "after_insert")
     def _inserted(_mapper, con, row) -> None:
         db, at = object_session(row), row.study_at
+        known = describe(row, at)
+        known["event_id"] = getattr(row, "study_event", "") or known.get("event_id", "")
         write(con, int(row.pilot_id or 0), at=at, task_id=getattr(row, "study_task", None),
-              checked=bool(getattr(row, "study_checked", False)),
-              client="desktop" if at else (db.info.get("client", "web") if db else "web"), **describe(row, at))
+              checked=bool(getattr(row, "study_checked", False)), client=getattr(row, "study_client", "") or (
+                  "desktop" if at else (db.info.get("client", "web") if db else "web")), **known)
 
 
 def install() -> None:

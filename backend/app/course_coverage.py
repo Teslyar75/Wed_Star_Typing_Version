@@ -130,7 +130,8 @@ def _canonical(item: dict[str, Any]) -> str | None:
     typ = str(item.get("type") or "word")
     src = str(item.get("source_id") or item.get("label") or "")
     if typ in {"word", "sentence", "cefr", "warehouse"}:
-        return course.word_key(item.get("word_id") or item.get("label") or "")
+        slug = item.get("source_id") if typ == "word" else ""       # другие языки: у слова нет номера
+        return course.word_key(item.get("word_id") or slug or item.get("label") or "")
     if typ == "verb":
         return course.verb_key(src)
     if typ == "grammar":
@@ -141,7 +142,8 @@ def _canonical(item: dict[str, Any]) -> str | None:
 def _assigned_and_worked(
     db: Session, teacher: Pilot, student_id: int, language: str
 ) -> tuple[set[str], set[str], list[dict[str, Any]]]:
-    tasks = db.query(PracticeTask).filter_by(creator_id=teacher.id, pilot_id=student_id).all()
+    tasks = [t for t in db.query(PracticeTask).filter_by(creator_id=teacher.id, pilot_id=student_id)
+             if (t.lang or "en") == language]
     assigned: set[str] = set()
     worked: set[str] = set(course.worked_keys(db, student_id, language))
     for task in tasks:

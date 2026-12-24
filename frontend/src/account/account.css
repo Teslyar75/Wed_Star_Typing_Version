@@ -24,3 +24,4 @@
 .acc-note { margin: 0; overflow-wrap: anywhere; }
 .acc-link { align-self: start; padding: 0; font: inherit; cursor: pointer; background: none; border: 0;
   color: var(--st-cyan); text-decoration: underline; }
+.acc-list .acc-share { flex-basis: 100%; cursor: pointer; }

@@ -73,6 +73,7 @@ def init_db() -> None:
     from app import api_comm as _comm  # noqa: F401
     from app import api_monkeytype as _mt  # noqa: F401
     from app import teacher_access as _teacher  # noqa: F401
+    from app import teacher_cabinet as _cabinet  # noqa: F401 — письма-сводки учителю
     from app import course_progress as _course  # noqa: F401
     from app import api_orion as _orion  # noqa: F401 — orion_* таблицы нужны _ensure_columns
     from app import content_models as _content  # noqa: F401 — общая база контента
@@ -136,6 +137,17 @@ def _ensure_columns() -> None:
         ("orion_messages", "clip_id", "VARCHAR(40) DEFAULT ''"),
         ("practice_tasks", "items", "TEXT DEFAULT '[]'"),
         ("practice_reps", "item_key", "VARCHAR(48) DEFAULT ''"),
+        ("practice_reps", "checked", "INTEGER DEFAULT 0"),
+        ("practice_reps", "misses", "INTEGER DEFAULT 0"),
+        ("practice_reps", "streak", "INTEGER DEFAULT 0"),
+        ("practice_tasks", "lang", "VARCHAR(8) DEFAULT 'en'"),
+        ("practice_tasks", "group_id", "INTEGER DEFAULT 0"),
+        ("practice_tasks", "batch", "VARCHAR(32) DEFAULT ''"),
+        ("practice_tasks", "review", "VARCHAR(12) DEFAULT ''"),
+        ("practice_tasks", "review_note", "VARCHAR(400) DEFAULT ''"),
+        ("practice_task_events", "done_at", "TIMESTAMP"),
+        ("practice_task_events", "day", "VARCHAR(10) DEFAULT ''"),
+        ("teacher_group_members", "share_activity", "BOOLEAN DEFAULT FALSE"),
     ]
     url = _engine_url()
     with engine.begin() as conn:
@@ -203,6 +215,7 @@ def _ensure_practice_rep_index(conn, *, sqlite: bool) -> None:
         # Старый UNIQUE(task,pilot,word) жил прямо в CREATE TABLE как autoindex —
         # его нельзя снять DROP INDEX, поэтому пересобираем маленькую таблицу.
         if any(str(name).startswith("sqlite_autoindex_practice_reps_") for name in names):
+            new = ", ".join(c if c in cols else "0" for c in ("checked", "misses", "streak"))
             conn.execute(text("ALTER TABLE practice_reps RENAME TO practice_reps_old"))
             conn.execute(
                 text(
@@ -210,6 +223,7 @@ def _ensure_practice_rep_index(conn, *, sqlite: bool) -> None:
                     "id INTEGER PRIMARY KEY AUTOINCREMENT, "
                     "task_id INTEGER, pilot_id INTEGER, word_id INTEGER DEFAULT 0, "
                     "item_key VARCHAR(64) DEFAULT '', good INTEGER DEFAULT 0, "
+                    "checked INTEGER DEFAULT 0, misses INTEGER DEFAULT 0, streak INTEGER DEFAULT 0, "
                     "attempts INTEGER DEFAULT 0, last_score INTEGER DEFAULT 0, "
                     "updated_at DATETIME)"
                 )
@@ -217,10 +231,10 @@ def _ensure_practice_rep_index(conn, *, sqlite: bool) -> None:
             conn.execute(
                 text(
                     "INSERT INTO practice_reps "
-                    "(id, task_id, pilot_id, word_id, item_key, good, attempts, last_score, updated_at) "
+                    "(id, task_id, pilot_id, word_id, item_key, good, checked, misses, streak, attempts, last_score, updated_at) "
                     "SELECT id, task_id, pilot_id, word_id, "
                     "COALESCE(NULLIF(item_key, ''), 'w:' || word_id), "
-                    "good, attempts, last_score, updated_at FROM practice_reps_old"
+                    f"good, {new}, attempts, last_score, updated_at FROM practice_reps_old"
                 )
             )
             conn.execute(text("DROP TABLE practice_reps_old"))

@@ -1,22 +1,21 @@
-/** Группы: ученик вступает по коду и выходит сам; учитель заводит группу и раздаёт код. */
+/** Группы ученика: вступает по коду, сам решает, что показывать учителю, и выходит сам. */
 import { useCallback, useEffect, useState } from "react";
-import { api, errorText, type Group, type OwnGroup } from "./api";
+import { openLog } from "../teacher/api";
+import { tt } from "../teacher/texts";
+import { api, errorText, type Group } from "./api";
 import { ta } from "./texts";
 
 const T = "/api/teacher/";
 
 export default function GroupsCard({ teacher }: { teacher: boolean }) {
   const [mine, setMine] = useState<Group[]>([]);
-  const [own, setOwn] = useState<OwnGroup[]>([]);
   const [code, setCode] = useState("");
   const [ask, setAsk] = useState<Group | null>(null);
-  const [name, setName] = useState("");
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     setMine((await api<{ groups: Group[] }>(T + "mine")).groups);
-    if (teacher) setOwn((await api<{ groups: OwnGroup[] }>(T + "groups")).groups);
-  }, [teacher]);
+  }, []);
   const run = (work: () => Promise<unknown>) => {
     setError("");
     work().then(load).catch((e: unknown) => setError(errorText(e)));
@@ -35,16 +34,6 @@ export default function GroupsCard({ teacher }: { teacher: boolean }) {
       setAsk(null);
       setCode("");
     });
-  const create = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim()) return;
-    run(async () => {
-      const g = await api<OwnGroup>(T + "groups", { name: name.trim() });
-      await api(`${T}groups/${g.id}/code`, {});
-      setName("");
-    });
-  };
-
   return (
     <>
       <section className="inst-panel ach-section" data-acc="groups">
@@ -59,12 +48,21 @@ export default function GroupsCard({ teacher }: { teacher: boolean }) {
                 <button type="button" className="hud-btn" onClick={() => run(() => api(`${T}groups/${g.id}/leave`, {}))}>
                   {ta("leave")}
                 </button>
+                <label className="acc-check acc-share">
+                  <input type="checkbox" checked={!!g.share_activity}
+                    onChange={(e) => {
+                      const on = e.target.checked;
+                      run(() => api(`${T}groups/${g.id}/share`, { on }));
+                    }} />
+                  <span>{tt("share")}</span>
+                </label>
               </li>
             ))}
           </ul>
         ) : (
           <p className="muted">{ta("groups_none")}</p>
         )}
+        {mine.length ? <p className="muted">{tt("share_about")}</p> : null}
         {ask ? (
           <div role="group" aria-label={ask.name}>
             <p>{ta("join_ask", ask.name, ask.teacher)}</p>
@@ -92,30 +90,10 @@ export default function GroupsCard({ teacher }: { teacher: boolean }) {
       </section>
       {teacher ? (
         <section className="inst-panel ach-section" data-acc="teach">
-          <h3>{ta("teach")}</h3>
-          <p className="muted">{ta("teach_about")}</p>
-          <ul className="acc-list">
-            {own.map((g) => (
-              <li key={g.id}>
-                <span>
-                  <strong>{g.name}</strong> <span className="muted">{ta("students", g.student_count)}</span>
-                </span>
-                {g.join_code ? <span className="acc-code small">{g.join_code}</span> : null}
-                <button type="button" className="hud-btn" onClick={() => run(() => api(`${T}groups/${g.id}/code`, {}))}>
-                  {ta("new_code")}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <form className="acc-row" onSubmit={create}>
-            <label className="acc-inline">
-              {ta("new_group")}
-              <input name="group-name" value={name} maxLength={128} onChange={(e) => setName(e.target.value)} />
-            </label>
-            <button type="submit" className="hud-btn">
-              {ta("create")}
-            </button>
-          </form>
+          <p>{tt("teach_moved")}</p>
+          <button type="button" className="hud-btn" onClick={() => openLog("teach")}>
+            {tt("teacher")}
+          </button>
         </section>
       ) : null}
     </>

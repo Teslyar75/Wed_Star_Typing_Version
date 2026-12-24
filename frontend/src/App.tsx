@@ -42,6 +42,9 @@ import RadioMinibar from "./radio/RadioMinibar";
 import RadioAudioHost from "./radio/RadioAudioHost";
 import MobileModuleWidget from "./mobileModule/MobileModuleWidget";
 import AchievementToast from "./achievements/AchievementToast";
+import TaskNews from "./teacher/TaskNews";
+import { OPEN_LOG } from "./teacher/api";
+import type { LogPage } from "./flightlog/FlightLogPanel";
 import { PROGRESS_EVENT } from "./mobileModule/moduleBridge";
 import { useCabin } from "./settings/cabinStore";
 import { installStageFit } from "./shell/stageFit";
@@ -104,6 +107,7 @@ export default function App() {
   const [commUnread, setCommUnread] = useState(0);
   const [crewOpen, setCrewOpen] = useState(false);
   const [showAch, setShowAch] = useState(0);
+  const [logPage, setLogPage] = useState<{ page: LogPage; n: number }>();
   const [, bump] = useState(0);
   const skin = useSkin((s) => s.skin);
   const uiVariant = useUiVariant((s) => s.variant);
@@ -158,6 +162,15 @@ export default function App() {
       useZenith.getState().openXpWork();
     }
   }, []);
+
+  useEffect(() => {
+    const open = (e: Event) => {
+      setLogPage((old) => ({ page: (e as CustomEvent<LogPage>).detail, n: (old?.n ?? 0) + 1 }));
+      setTab("log");
+    };
+    window.addEventListener(OPEN_LOG, open);
+    return () => window.removeEventListener(OPEN_LOG, open);
+  }, [setTab]);
 
   const setZone = useCallback(
     (zone: ZoneId) => {
@@ -643,7 +656,7 @@ export default function App() {
           <CargoPanel onOpenBridge={() => setTab("bridge")} />
         </LazyTab>
         <LazyTab when={tab === "log"}>
-          <FlightLogPanel onOpenBridge={() => setTab("bridge")} onOpenHonor={() => setTab("settings")} achievements={showAch} />
+          <FlightLogPanel onOpenBridge={() => setTab("bridge")} onOpenHonor={() => setTab("settings")} achievements={showAch} open={logPage} />
         </LazyTab>
         <LazyTab when={tab === "bridgeSettings"}>
           <BridgeSettingsPage />
@@ -705,6 +718,7 @@ export default function App() {
           setTab("log");
         }}
       />
+      <TaskNews pilot={pilotName} />
       <IdleSlideshow />
             <GuideDialog />
       <GuideEvents />

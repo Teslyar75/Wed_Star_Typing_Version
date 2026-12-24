@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app import limits
 from app.accounts import CODE_CHARS, CODE_LEN, clean_code
-from app.api_english import PracticeTask, _practice_view
+from app.api_english import PracticeTask, _practice_views
 from app.auth_deps import client_ip, get_current_pilot
 from app.config import settings
 from app.db import get_db
@@ -25,6 +25,8 @@ from app.teacher_access import (
     teacher_group_ids_for_students,
     teacher_student_ids,
 )
+
+from app.teacher_cabinet import give_current
 
 router = APIRouter(prefix="/api/teacher", tags=["teacher"])
 
@@ -219,6 +221,7 @@ def add_group_member(
     if exists is None:
         db.add(TeacherGroupMember(group_id=group.id, pilot_id=student.id))
         db.commit()
+        give_current(db, group, student.id)
     sids = group_student_ids(db, group.id)
     return {"ok": True, "students": _students_for_ids(db, sids)}
 
@@ -261,9 +264,26 @@ def new_join_code(group_id: int, db: Session = Depends(get_db), teacher: Pilot =
 @router.get("/mine")
 def my_groups(db: Session = Depends(get_db), pilot: Pilot = Depends(get_current_pilot)) -> dict:
     """Группы, где пилот — ученик."""
-    rows = (db.query(TeacherGroup).join(TeacherGroupMember, TeacherGroupMember.group_id == TeacherGroup.id)
+    rows = (db.query(TeacherGroup, TeacherGroupMember)
+            .join(TeacherGroupMember, TeacherGroupMember.group_id == TeacherGroup.id)
             .filter(TeacherGroupMember.pilot_id == pilot.id).order_by(TeacherGroup.id).all())
-    return {"groups": [_join_view(db, g) for g in rows]}
+    return {"groups": [{**_join_view(db, g), "share_activity": bool(m.share_activity)} for g, m in rows]}
+
+
+class ShareIn(BaseModel):
+    on: bool
+
+
+@router.post("/groups/{group_id}/share")
+def share_activity(group_id: int, body: ShareIn, db: Session = Depends(get_db),
+                   pilot: Pilot = Depends(get_current_pilot)) -> dict:
+    """Ученик открывает или закрывает учителю свои занятия вне заданий."""
+    row = db.query(TeacherGroupMember).filter_by(group_id=group_id, pilot_id=pilot.id).first()
+    if row is None:
+        raise HTTPException(404, "group not found")
+    row.share_activity = body.on
+    db.commit()
+    return {"share_activity": body.on}
 
 
 class JoinIn(BaseModel):
@@ -289,6 +309,7 @@ def join_group(body: JoinIn, request: Request, db: Session = Depends(get_db),
     if body.agree and not joined:
         db.add(TeacherGroupMember(group_id=group.id, pilot_id=pilot.id))
         db.commit()
+        give_current(db, group, pilot.id)
         joined = True
     return {**_join_view(db, group), "joined": joined}
 
@@ -328,8 +349,7 @@ def _teacher_tasks(db: Session, teacher: Pilot, group_id: int | None) -> list[di
     }
     group_map = teacher_group_ids_for_students(db, teacher.id, student_ids)
     out = []
-    for task in rows:
-        view = _practice_view(db, task, teacher.id)
+    for task, view in zip(rows, _practice_views(db, rows, teacher.id)):
         view["student"] = students.get(task.pilot_id, {
             "id": task.pilot_id,
             "callsign": f"#{task.pilot_id}",

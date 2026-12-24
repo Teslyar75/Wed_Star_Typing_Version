@@ -4,8 +4,7 @@ import { ta } from "./texts";
 export type Info = { public: boolean; mail: boolean; password_min: number; pilot: string; account: string };
 export type Session = { sid: string; client: string; device: string; current: boolean; last_seen_at: string | null };
 export type Github = { enabled: boolean; login: string; developer: boolean; repo: string };
-export type Group = { id: number; name: string; teacher: string; joined?: boolean };
-export type OwnGroup = { id: number; name: string; join_code: string; student_count: number };
+export type Group = { id: number; name: string; teacher: string; joined?: boolean; share_activity?: boolean };
 export type Me = { id: number; callsign: string; skin: string; xp: number; is_guest: boolean; is_teacher: boolean };
 
 export class ApiError extends Error {
