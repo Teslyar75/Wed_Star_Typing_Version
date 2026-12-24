@@ -5,6 +5,7 @@ import { useRadio } from "../radio/radioStore";
 import { setDeepRoute, setZoneScreens } from "../shell/routeStore";
 import { isAbortError } from "../shell/requestEpoch";
 import { LANGUAGES_PAGES } from "../shell/routes";
+import PathPage from "./PathPage";
 import LanguagesOverview from "./LanguagesOverview";
 import LanguagesSetsPage from "./LanguagesSetsPage";
 import LanguagesPracticePage from "./LanguagesPracticePage";
@@ -27,6 +28,7 @@ import PageGroups, { SettingsGear } from "./PageGroups";
  *  чтобы подписи вкладок читались по-русски, а не сырыми ключами. */
 const LANG_LABEL: Record<LangPage, string> = {
   overview: "en_overview",
+  path: "lang_group_path",
   sets: "en_sets_hub",
   practice: "en_missions",
   reading: "en_reading",
@@ -46,6 +48,7 @@ const PAGES: { id: LangPage; labelKey: string }[] = LANGUAGES_PAGES.map((id) => 
 
 export const LANG_SURFACE: Record<LangPage, string> = {
   overview: ".lang-overview",
+  path: ".path-page",
   sets: ".lang-sets",
   practice: ".lang-practice",
   reading: ".lang-reading",
@@ -402,6 +405,8 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
           onBack={backToGrid}
         />
       )}
+
+      {currentLang && page === "path" && <PathPage key={currentLang} code={currentLang} onDuck={onDuck} />}
 
       {currentLang && page === "sets" && (langProfile || STUB_PROG) && (
         <LanguagesSetsPage

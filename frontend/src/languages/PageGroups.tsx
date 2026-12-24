@@ -1,5 +1,5 @@
 /**
- * Вкладки отсека языка: четыре группы и страницы открытой группы (десктоп — stamina/english/screen.py, GROUPS).
+ * Вкладки отсека языка: пять групп и страницы открытой группы (десктоп — stamina/english/screen.py, GROUPS).
  * «Настройки» — значок ⚙ у поиска.
  */
 import { useRef, type ReactNode } from "react";
@@ -7,6 +7,7 @@ import { t } from "../i18n";
 
 export const PAGE_GROUPS: { id: string; labelKey: string; pages: string[] }[] = [
   { id: "today", labelKey: "lang_group_today", pages: ["overview", "practice", "reading", "review"] },
+  { id: "path", labelKey: "lang_group_path", pages: ["path"] },
   { id: "words", labelKey: "lang_group_words", pages: ["sets", "warehouse", "lists", "book"] },
   { id: "grammar", labelKey: "en_grammar_tab", pages: ["grammar", "phrasal-verbs", "word-formation"] },
   { id: "log", labelKey: "en_log", pages: ["log"] },

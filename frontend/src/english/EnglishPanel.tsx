@@ -9,6 +9,7 @@ import { useReadingPos } from "../reading/positionStore";
 import { registerGoHandler, setDeepRoute, setZoneScreens } from "../shell/routeStore";
 import { isAbortError } from "../shell/requestEpoch";
 import PageGroups, { SettingsGear } from "../languages/PageGroups";
+import PathPage from "../languages/PathPage";
 import EnglishOverview from "./EnglishOverview";
 import FromBookPage from "./FromBookPage";
 import GrammarPage from "./GrammarPage";
@@ -25,6 +26,7 @@ import type { EnPage, EnProgress, EnSettings } from "./types";
 
 const EN_LABEL: Record<EnPage, string> = {
   overview: "en_overview",
+  path: "lang_group_path",
   sets: "en_sets_hub",
   practice: "en_missions",
   review: "en_systems_check",
@@ -41,6 +43,7 @@ const EN_LABEL: Record<EnPage, string> = {
 /** Порядок верхних вкладок — как на десктопе (stamina/english/screen.py: subpages_for("en")). */
 const PAGES: { id: EnPage; labelKey: string }[] = [
   { id: "overview", labelKey: EN_LABEL.overview },
+  { id: "path", labelKey: EN_LABEL.path },
   { id: "sets", labelKey: EN_LABEL.sets },
   { id: "practice", labelKey: EN_LABEL.practice },
   { id: "review", labelKey: EN_LABEL.review },
@@ -57,6 +60,7 @@ const PAGES: { id: EnPage; labelKey: string }[] = [
 /** Корневые селекторы активной EN-поверхности — скрытая подстраница не должна оставаться в DOM. */
 export const EN_SURFACE: Record<EnPage, string> = {
   overview: ".en-overview-grid",
+  path: ".path-page",
   sets: ".en-starmaps",
   practice: ".en-missions, .en-mission-flight, .en-mission-debrief",
   review: ".en-review",
@@ -475,6 +479,8 @@ export default function EnglishPanel({ lead }: { lead?: ReactNode } = {}) {
           onScanWord={(w) => openScanner(w, "overview")}
         />
       )}
+
+      {page === "path" && <PathPage code="en" onDuck={onDuck} />}
 
       {page === "sets" && (
         <SetsHubPage

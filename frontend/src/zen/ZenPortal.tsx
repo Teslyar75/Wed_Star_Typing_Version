@@ -187,26 +187,25 @@ export default function ZenPortal({ text, index, onAdvance, onExit }: Props) {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [account, exit, restart, tabArmed, result, test, finishTest]);
 
-  /* Каретка и прокрутка: 3 видимые строки, активная — на второй */
+  /* Каретка и прокрутка: 3 видимые строки, активная — на второй. Считаем по букве, а не по слову:
+     слово без пробелов (ссылка) может само занять несколько строк. */
   useLayoutEffect(() => {
     const box = wordsRef.current;
     if (!box || result) return;
     const w = box.querySelector<HTMLElement>(".zen-word.active");
     if (!w) return;
-    const lineH = w.offsetHeight + 4;
-    const top = w.offsetTop;
-    const want = Math.max(0, top - lineH);
-    if (want !== scroll && top - scroll > lineH * 1.5) setScroll(want);
-    else if (top < scroll) setScroll(Math.max(0, top - lineH));
     const inp = test.inputs[test.wi] || "";
     const letters = w.querySelectorAll<HTMLElement>(".zen-l");
     const at = letters[inp.length];
-    if (at) setCaretBox({ x: at.offsetLeft, y: top, w: at.offsetWidth, h: at.offsetHeight });
-    else {
-      const last = letters[letters.length - 1];
-      const cw = last ? last.offsetWidth : 12;
-      setCaretBox({ x: last ? last.offsetLeft + last.offsetWidth : w.offsetLeft, y: top, w: cw, h: last?.offsetHeight || 24 });
-    }
+    const last = letters[letters.length - 1];
+    const el = at ?? last ?? w;
+    // строка — это высота слова из одной строки; у переносимого слова её задаёт line-height
+    const lineH = parseFloat(getComputedStyle(box).lineHeight) + 6;
+    const y = el.offsetTop;
+    const row = Math.max(0, y - (el === w ? 0 : (letters[0]?.offsetTop ?? w.offsetTop) - w.offsetTop));
+    if (row - scroll > lineH * 1.5 || row < scroll - 1) setScroll(Math.max(0, row - lineH));
+    if (at) setCaretBox({ x: at.offsetLeft, y, w: at.offsetWidth, h: at.offsetHeight });
+    else setCaretBox({ x: last ? last.offsetLeft + last.offsetWidth : w.offsetLeft, y, w: last?.offsetWidth || 12, h: last?.offsetHeight || 24 });
   });
 
   const counts = cfg.mode === "time" ? COUNTS.time : cfg.mode === "words" ? COUNTS.words : null;

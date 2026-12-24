@@ -33,7 +33,7 @@ describe("useModuleBridge", () => {
   const sent: Record<string, unknown>[] = [];
   const frame = { postMessage: (m: Record<string, unknown>) => sent.push(m) } as unknown as Window;
   const onPilotChanged = vi.fn();
-  const fetchMock = vi.fn((..._args: unknown[]) => Promise.resolve(new Response("{}")));
+  const fetchMock = vi.fn<(...args: unknown[]) => Promise<Response>>(() => Promise.resolve(new Response("{}")));
 
   function Host({ callsign }: { callsign: string | null }) {
     const ref = useRef({ contentWindow: frame } as HTMLIFrameElement);

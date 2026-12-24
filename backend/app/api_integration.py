@@ -27,6 +27,7 @@ from sqlalchemy import DateTime, Integer, Text
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app import word_sort
+from app.lesson_path import merge_item
 from app.api_pilots import ACCENTS, AuthOut, PilotOut, _set_cookie, validate_callsign
 from app.auth_deps import get_current_pilot
 from app.db import Base, get_db
@@ -142,42 +143,6 @@ def _loads(raw: str | None) -> dict:
     except ValueError:
         return {}
     return data if isinstance(data, dict) else {}
-
-
-def _num(value: Any) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return 0
-    return value if value == value and abs(value) < 1e15 else 0
-
-
-def _merge_example(a: dict | None, b: dict) -> dict:
-    a = a if isinstance(a, dict) else {}
-    out = dict(b if not a or _num(b.get("at")) > _num(a.get("at")) else a)
-    for key in ("best", "attempts"):
-        out[key] = max(_num(a.get(key)), _num(b.get(key)))
-    out["last"], out["at"] = _num(out.get("last")), _num(out.get("at"))
-    return out
-
-
-def merge_item(mine: dict | None, theirs: dict) -> dict:
-    """Одна карточка «Пути»: новее — побеждает, лучшие оценки не уменьшаются."""
-    mine = mine if isinstance(mine, dict) else {}
-    newer = theirs if not mine or _num(theirs.get("at")) > _num(mine.get("at")) else mine
-    examples = dict(mine.get("examples") or {}) if isinstance(mine.get("examples"), dict) else {}
-    for idx, ex in (theirs.get("examples") or {}).items() if isinstance(theirs.get("examples"), dict) else ():
-        if isinstance(ex, dict) and str(idx).isdigit():
-            examples[str(idx)] = _merge_example(examples.get(str(idx)), ex)
-    out: dict[str, Any] = {"examples": examples}
-    for key in ("known", "sortUnknown"):
-        if isinstance(newer.get(key), bool):
-            out[key] = newer[key]
-    best = max(_num(mine.get("wordBest")), _num(theirs.get("wordBest")))
-    if best:
-        out["wordBest"] = best
-    at = max(_num(mine.get("at")), _num(theirs.get("at")))
-    if at:
-        out["at"] = at
-    return out
 
 
 def merge_marks(mine: dict | None, theirs: dict) -> dict:
@@ -297,6 +262,7 @@ class SyncIn(BaseModel):
     missions: dict[str, int] = Field(default_factory=dict, max_length=5_000)
     keys: dict[str, list[int]] = Field(default_factory=dict, max_length=2_000)
     runs: list[dict[str, Any]] = Field(default_factory=list, max_length=5_000)
+    path: dict[str, dict[str, Any]] = Field(default_factory=dict, max_length=MAX_PATH_ITEMS)
 
 
 SYNC_LANGS = ("en", "de", "es", "fr", "it")

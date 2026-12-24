@@ -9449,94 +9449,95 @@ body.zen-lock {
   color: #d1d0c5;
   background: #323437;
 }
-.zen-ghost { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
-.zen-back {
+/* Старый экран (ZenOverlay). Без .zen-portal эти правила ломали новый портал (zen/zen.css). */
+.zen-portal .zen-ghost { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+.zen-portal .zen-back {
   position: absolute; top: 0.55rem; left: 0.7rem; z-index: 2;
   background: none; border: 0; color: #646669; cursor: pointer;
   font: 0.78rem/1 inherit;
 }
-.zen-back:hover { color: #d1d0c5; }
-.zen-top {
+.zen-portal .zen-back:hover { color: #d1d0c5; }
+.zen-portal .zen-top {
   display: flex; align-items: center; gap: 0.7rem;
   padding: 1.6rem 4.5rem 0.4rem;
   flex: 0 0 auto;
 }
-.zen-logo {
+.zen-portal .zen-logo {
   display: flex; align-items: center; gap: 0.45rem; background: none; border: 0; color: inherit; cursor: pointer; padding: 0;
 }
-.zen-logo-mark {
+.zen-portal .zen-logo-mark {
   width: 1.7rem; height: 1.15rem; border: 2px solid #e2b714; border-radius: 4px;
   display: grid; grid-template-columns: repeat(3, 1fr); align-content: start; gap: 2px; padding: 3px 4px 0;
 }
-.zen-logo-mark i { display: block; height: 2px; background: #e2b714; }
-.zen-logo-mark b { grid-column: 2; color: #e2b714; font-size: 0.55rem; line-height: 1; text-align: center; }
-.zen-logo-name { display: flex; flex-direction: column; align-items: flex-start; }
-.zen-logo-name small { color: #646669; font-size: 0.62rem; letter-spacing: 0.04em; }
-.zen-logo-name strong { font-weight: 400; font-size: 1.35rem; letter-spacing: 0.01em; color: #d1d0c5; }
-.zen-nav { display: flex; gap: 0.85rem; color: #646669; font-size: 1.05rem; }
-.zen-nav button { background: none; border: 0; color: inherit; cursor: pointer; padding: 0; font: inherit; }
-.zen-nav button:hover, .zen-nav button.on { color: #d1d0c5; }
-.zen-user {
+.zen-portal .zen-logo-mark i { display: block; height: 2px; background: #e2b714; }
+.zen-portal .zen-logo-mark b { grid-column: 2; color: #e2b714; font-size: 0.55rem; line-height: 1; text-align: center; }
+.zen-portal .zen-logo-name { display: flex; flex-direction: column; align-items: flex-start; }
+.zen-portal .zen-logo-name small { color: #646669; font-size: 0.62rem; letter-spacing: 0.04em; }
+.zen-portal .zen-logo-name strong { font-weight: 400; font-size: 1.35rem; letter-spacing: 0.01em; color: #d1d0c5; }
+.zen-portal .zen-nav { display: flex; gap: 0.85rem; color: #646669; font-size: 1.05rem; }
+.zen-portal .zen-nav button { background: none; border: 0; color: inherit; cursor: pointer; padding: 0; font: inherit; }
+.zen-portal .zen-nav button:hover, .zen-portal .zen-nav button.on { color: #d1d0c5; }
+.zen-portal .zen-user {
   margin-left: auto; display: flex; align-items: center; gap: 0.45rem;
   background: none; border: 0; color: #d1d0c5; cursor: pointer; font: 0.85rem/1 inherit;
 }
-.zen-user em { background: #646669; color: #323437; border-radius: 4px; padding: 0.08rem 0.32rem; font-style: normal; font-size: 0.75rem; }
-.zen-chrome {
+.zen-portal .zen-user em { background: #646669; color: #323437; border-radius: 4px; padding: 0.08rem 0.32rem; font-style: normal; font-size: 0.75rem; }
+.zen-portal .zen-chrome {
   display: flex; justify-content: center; gap: 0.7rem; flex-wrap: wrap;
   padding: 0.9rem 1rem 0; flex: 0 0 auto;
 }
-.zen-pill {
+.zen-portal .zen-pill {
   display: flex; align-items: center; gap: 0.85rem;
   background: #2c2e31; border-radius: 8px; padding: 0.45rem 0.9rem;
 }
-.zen-pill button {
+.zen-portal .zen-pill button {
   background: none; border: 0; color: #646669; cursor: pointer; font: 0.92rem/1 inherit; padding: 0;
 }
-.zen-pill button.on, .zen-pill button:hover { color: #e2b714; }
-.zen-meta { text-align: center; color: #646669; font-size: 0.95rem; padding: 4.5vh 1rem 0; flex: 0 0 auto; }
-.zen-counter { color: #e2b714; font-size: 1.8rem; padding: 3vh 4.5rem 0; flex: 0 0 auto; }
-.zen-words {
+.zen-portal .zen-pill button.on, .zen-portal .zen-pill button:hover { color: #e2b714; }
+.zen-portal .zen-meta { text-align: center; color: #646669; font-size: 0.95rem; padding: 4.5vh 1rem 0; flex: 0 0 auto; }
+.zen-portal .zen-counter { color: #e2b714; font-size: 1.8rem; padding: 3vh 4.5rem 0; flex: 0 0 auto; }
+.zen-portal .zen-words {
   flex: 1 1 auto; min-height: 0; width: min(72rem, 86vw); margin: 2.4vh auto 0;
   font-size: clamp(1.25rem, 2.35vw, 1.9rem); line-height: 1.55; color: #646669;
   overflow: hidden;
 }
-.zen-w i { font-style: normal; }
-.zen-w i.ok { color: #d1d0c5; }
-.zen-w i.bad { color: #ca4754; }
-.zen-w i.extra { color: #7e2a33; }
-.zen-w i.wait { color: #646669; }
-.zen-w i.caret { color: #323437; background: #e2b714; }
-.zen-words.caret-off i.caret { background: transparent; color: #646669; }
-.zen-w.errw { text-decoration: underline; text-decoration-color: #ca4754; }
-.zen-result {
+.zen-portal .zen-w i { font-style: normal; }
+.zen-portal .zen-w i.ok { color: #d1d0c5; }
+.zen-portal .zen-w i.bad { color: #ca4754; }
+.zen-portal .zen-w i.extra { color: #7e2a33; }
+.zen-portal .zen-w i.wait { color: #646669; }
+.zen-portal .zen-w i.caret { color: #323437; background: #e2b714; }
+.zen-portal .zen-words.caret-off i.caret { background: transparent; color: #646669; }
+.zen-portal .zen-w.errw { text-decoration: underline; text-decoration-color: #ca4754; }
+.zen-portal .zen-result {
   flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: 2.4rem; justify-content: center; align-items: center; text-align: center;
 }
-.zen-result span { display: block; color: #646669; font-size: 0.9rem; }
-.zen-result strong { font-size: 3.2rem; color: #e2b714; }
-.zen-hint { color: #646669; font-size: 0.85rem; }
-.zen-hints { color: #646669; padding: 0.4rem 1rem; text-align: center; font-size: 0.82rem; flex: 0 0 auto; }
-.zen-hints div { margin: 0.18rem 0; }
-.zen-hints kbd {
+.zen-portal .zen-result span { display: block; color: #646669; font-size: 0.9rem; }
+.zen-portal .zen-result strong { font-size: 3.2rem; color: #e2b714; }
+.zen-portal .zen-hint { color: #646669; font-size: 0.85rem; }
+.zen-portal .zen-hints { color: #646669; padding: 0.4rem 1rem; text-align: center; font-size: 0.82rem; flex: 0 0 auto; }
+.zen-portal .zen-hints div { margin: 0.18rem 0; }
+.zen-portal .zen-hints kbd {
   display: inline-block; background: #646669; color: #323437; border-radius: 4px;
   padding: 0.05rem 0.35rem; font: inherit; margin: 0 0.12rem;
 }
-.zen-foot {
+.zen-portal .zen-foot {
   display: flex; flex-wrap: wrap; gap: 0.85rem 1.1rem; align-items: center;
   padding: 0.45rem 1.4rem 0.7rem; color: #646669; font-size: 0.72rem; flex: 0 0 auto;
 }
-.zen-foot span { margin-left: auto; }
-.zen-acct-page {
+.zen-portal .zen-foot span { margin-left: auto; }
+.zen-portal .zen-acct-page {
   flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
   padding: 0.6rem 4.5rem 0; overflow: hidden;
 }
-.zen-acct-bar {
+.zen-portal .zen-acct-bar {
   display: flex; align-items: center; gap: 1.1rem; flex: 0 0 auto; margin-bottom: 0.55rem;
 }
-.zen-acct-bar button { background: none; border: 0; color: #646669; cursor: pointer; font: 0.95rem/1 inherit; padding: 0; }
-.zen-acct-bar button.on { color: #d1d0c5; }
-.zen-acct-bar .zen-back-test { margin-left: auto; color: #646669; font-size: 0.8rem; }
-.zen-acct-page .mt-acct { flex: 1 1 auto; min-height: 0; overflow: hidden; }
-.zen-acct-page .mt-heat { flex: 1 1 auto; min-height: 0; }
+.zen-portal .zen-acct-bar button { background: none; border: 0; color: #646669; cursor: pointer; font: 0.95rem/1 inherit; padding: 0; }
+.zen-portal .zen-acct-bar button.on { color: #d1d0c5; }
+.zen-portal .zen-acct-bar .zen-back-test { margin-left: auto; color: #646669; font-size: 0.8rem; }
+.zen-portal .zen-acct-page .mt-acct { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.zen-portal .zen-acct-page .mt-heat { flex: 1 1 auto; min-height: 0; }
 /* ручка перетаскивания плашки радио; плавающая плашка — поверх отсеков */
 .radio-mini-grip {
   cursor: grab;

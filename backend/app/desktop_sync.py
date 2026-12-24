@@ -135,6 +135,8 @@ def collect(db: Session, pilot) -> dict[str, Any]:
     from app.api_missions import DrillProgress, PilotKeyStat
     from app.sessions import TypingSession
 
+    from app.api_path import export_progress
+
     pid = pilot.id
     langs = {"en": _collect_english(db, pid)}
     for lang in LANGS:
@@ -143,7 +145,7 @@ def collect(db: Session, pilot) -> dict[str, Any]:
             .order_by(TypingSession.id.desc()).limit(MAX_RUNS).all())
     return {
         "v": 1, "callsign": pilot.callsign, "xp": int(pilot.xp or 0), "skin": pilot.skin or "spaceship",
-        "langs": langs,
+        "langs": langs, "path": export_progress(db, pid),
         "missions": {d.mission_id: int(d.best_stars or 0)
                      for d in db.query(DrillProgress).filter_by(pilot_id=pid).all()},
         "keys": {k.key: [int(k.hits or 0), int(k.errors or 0)]
@@ -443,6 +445,10 @@ def apply(db: Session, pilot, body) -> dict[str, int]:
     pilot.xp = max(int(pilot.xp or 0), body.xp)
     for lang, delta in body.langs.items():
         report[lang] = _apply_english(db, pid, delta) if lang == "en" else _apply_language(db, pid, lang, delta)
+    if body.path:
+        from app.api_path import import_progress
+
+        report["path"] = import_progress(db, pid, body.path)
     if body.missions:
         have = {r.mission_id: r for r in db.query(DrillProgress).filter_by(pilot_id=pid).all()}
         for mid, stars in body.missions.items():

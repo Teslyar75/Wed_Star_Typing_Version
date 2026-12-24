@@ -41,7 +41,6 @@ import { COMM_UNREAD_EVENT } from "./comm/commApi";
 import RadioMinibar from "./radio/RadioMinibar";
 import RadioAudioHost from "./radio/RadioAudioHost";
 import MobileModuleWidget from "./mobileModule/MobileModuleWidget";
-import { useMobileModule } from "./mobileModule/mobileModuleStore";
 import { PROGRESS_EVENT } from "./mobileModule/moduleBridge";
 import { useCabin } from "./settings/cabinStore";
 import { installStageFit } from "./shell/stageFit";

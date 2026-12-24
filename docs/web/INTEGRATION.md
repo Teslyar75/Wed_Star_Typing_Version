@@ -35,6 +35,20 @@ Cookie `st_token` общая, поэтому второго входа нет. �
 - Обмен: оценки, повторы и опыт только растут; «знаю» снимается только явным
   списком `unmark`; повторная отправка ничего не меняет; чужой позывной — 409.
 
+## «Путь» в стандартной версии
+
+Уроки A1–C2 собирает `backend/app/lesson_path.py` — тот же файл лежит в десктопе
+(`stamina/languages/lesson_path.py`), правки вносить в оба. API — `backend/app/api_path.py`:
+
+| Метод | Назначение |
+|---|---|
+| `GET /api/languages/{code}/path?level=A1` | уроки уровня со статусами |
+| `GET …/path/{level}/{n}`, `…/{n}/card?key=` | урок и карточка |
+| `POST …/path/{level}/{n}/result` | оценка речи или отметка «Знаю» / «Повторить» |
+
+Прогресс — та же таблица `path_progress`, что у модуля. В обмене с десктопом английское слово
+идёт под именем (`w:case`): номера у каждой базы свои. Экран — `frontend/src/languages/PathPage.tsx`.
+
 ## Язык перевода карточек
 
 Веб называет язык интерфейса cookie `st_ui_lang`, модуль — заголовком `X-UI-Lang`. Слой
@@ -51,4 +65,4 @@ Cookie `st_token` общая, поэтому второго входа нет. �
 
 ## Проверка
 
-`backend/tests/test_integration.py`, `frontend/src/mobileModule/moduleBridge.test.tsx`.
+`backend/tests/test_integration.py`, `backend/tests/test_path.py`, `frontend/src/languages/PathPage.test.tsx`, `frontend/src/mobileModule/moduleBridge.test.tsx`.
