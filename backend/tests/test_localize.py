@@ -115,3 +115,14 @@ def test_lazy_translation_needs_a_pilot():
 
     r = TestClient(app).post("/api/localize", json={"study": "en", "dst": "uk", "texts": ["кот"]})
     assert r.status_code in (401, 403)
+
+
+def test_task_words_follow_the_language_of_the_task(me, net):  # noqa: F811
+    """Интерфейс английский, задание немецкое: русский перевод всё равно переводим."""
+    import json
+
+    body = json.dumps({"tasks": [{"lang": "de", "exercises": [{"translation": "зорк"}]},
+                                 {"lang": "en", "exercises": [{"translation": "зорк"}]}]}).encode()
+    de, en = json.loads(localize.localize_body(body, "en", "en", tasks=True))["tasks"]
+    assert de["exercises"][0]["translation"] == "en<ru:зорк"
+    assert en["exercises"][0]["translation"] == "зорк"

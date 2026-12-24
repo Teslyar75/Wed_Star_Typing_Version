@@ -211,10 +211,14 @@ def localize(data: Any, study: str, dst: str) -> bool:
     return changed
 
 
-def localize_body(body: bytes, study: str, dst: str) -> bytes:
+def localize_body(body: bytes, study: str, dst: str, tasks: bool = False) -> bytes:
+    """`tasks` — ответ о заданиях: у каждого свой изучаемый язык."""
     try:
         data = json.loads(body)
-        if localize(data, study, dst):
+        parts = [data]
+        if tasks and isinstance(data, dict):
+            parts = data["tasks"] if isinstance(data.get("tasks"), list) else [data]
+        if any([localize(p, p.get("lang") or study if tasks else study, dst) for p in parts]):
             return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     except Exception:  # noqa: BLE001 — лучше исходный перевод, чем ошибка раздела
         pass
@@ -234,7 +238,7 @@ async def middleware(request, call_next):
     from starlette.responses import Response
 
     body = b"".join([chunk async for chunk in response.body_iterator])
-    body = await run_in_threadpool(localize_body, body, study, dst)
+    body = await run_in_threadpool(localize_body, body, study, dst, "/practice/" in request.url.path)
     out = Response(content=body, status_code=200, media_type="application/json", background=response.background)
     # заголовки (Set-Cookie может повторяться) — как были, кроме длины
     out.raw_headers = [h for h in response.raw_headers if h[0].lower() != b"content-length"]

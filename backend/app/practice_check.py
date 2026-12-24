@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 import difflib
-import json
 import re
 from typing import Any
 
@@ -245,11 +244,3 @@ def find_words(db: Session, lang: str, words: list[str]) -> dict:
         elif hit not in items:
             items.append(hit)
     return {"items": items, "missing": missing}
-
-
-def loads(raw: str | None) -> list:
-    try:
-        data = json.loads(raw or "[]")
-    except (ValueError, TypeError):
-        return []
-    return data if isinstance(data, list) else []

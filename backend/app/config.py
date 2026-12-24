@@ -60,6 +60,8 @@ class Settings(BaseSettings):
     # Права разработчика соавторам репозитория: вход кодом устройства. Client ID — не секрет.
     github_client_id: str = "Ov23liYTo28G7TRW4otX"
     github_repo: str = "Teslyar75/My_Stamina"
+    # Вход через Google. Client ID тоже не секрет; пусто — кнопки нет. Секретный ключ клиента не нужен.
+    google_client_id: str = ""
     # Runtime-файл моста (порт после автовыбора). В Docker: /runtime/opencode_bridge.json
     orion_opencode_runtime: str = "/runtime/opencode_bridge.json"
     web_update_url: str = "http://host.docker.internal:8766"

@@ -144,14 +144,14 @@ def _own(db: Session, acc: Account, pilot: Pilot) -> None:
 
 def register(
     db: Session, nick: str, password: str, display_name: str = "", client: str = "web",
-    *, me: Pilot | None = None, keep: bool = False, pin: str | None = None, consent: str = "",
+    *, me: Pilot | None = None, keep: bool = False, pin: str | None = None, consent: str = "", google=None,
 ) -> tuple[Account, Pilot]:
-    """Новый аккаунт по нику. Пароль обязателен.
+    """Новый аккаунт по нику. Пароль обязателен; с `google` (google_login.GoogleUser) — не нужен.
 
     Готовый профиль достаётся аккаунту, только если человек доказал, что профиль его:
     он вошёл этим пилотом (`me` и `keep`) или знает код доступа занятого позывного.
     """
-    err = validate_nick(nick) or validate_password(password)
+    err = validate_nick(nick) or ("" if google else validate_password(password))
     if err:
         raise AuthError(err, 400)
     if settings.is_public() and consent not in ("self", "parent"):
@@ -176,7 +176,7 @@ def register(
     acc = Account(
         nickname=nick,
         display_name=(display_name or nick).strip(),
-        password_hash=hash_password(password),
+        password_hash="" if google else hash_password(password),
         age_consent=consent if consent in ("self", "parent") else "",
         accepted_terms_at=now,
         last_login_at=now,
@@ -188,7 +188,10 @@ def register(
     else:
         pilot.is_guest = False
         _own(db, acc, pilot)
-    _audit(db, acc.id, "register", client)
+    if google:
+        from app import google_login
+        google_login.link(db, acc, google)
+    _audit(db, acc.id, "register", client, "google" if google else "")
     db.commit()
     db.refresh(acc)
     db.refresh(pilot)
@@ -232,9 +235,14 @@ def login(db: Session, nick: str, password: str, client: str = "web") -> tuple[A
     acc = find_account(db, nick)
     if not check_password(acc, password):
         raise AuthError("bad_credentials", 401)
+    return enter(db, acc, client)
+
+
+def enter(db: Session, acc: Account, client: str, how: str = "") -> tuple[Account, Pilot]:
+    """Личность уже доказана паролем или Google."""
     acc.last_login_at = datetime.now(timezone.utc).replace(tzinfo=None)
     pilot = primary_pilot(db, acc)
-    _audit(db, acc.id, "login", client)
+    _audit(db, acc.id, "login", client, how)
     db.commit()
     db.refresh(acc)
     db.refresh(pilot)

@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app import accounts as svc
-from app import limits, mailer
+from app import google_login, limits, mailer
 from app.accounts_models import Account
 from app.auth_deps import COOKIE, client_ip, current
 from app.config import settings
@@ -57,6 +57,27 @@ class LinkIn(BaseModel):
 
 class EmailIn(BaseModel):
     email: str = Field(max_length=254)
+    password: str = Field(default="", max_length=128)
+    google: str = Field(default="", max_length=4096)     # вместо пароля, если его в аккаунте нет
+
+
+class GoogleIn(BaseModel):
+    """Без ника — войти или узнать, что аккаунта ещё нет; с ником — создать его."""
+    credential: str = Field(min_length=20, max_length=4096)
+    nickname: str = Field(default="", max_length=64)
+    client: str = Field(default="web", max_length=24)
+    device: str = Field(default="", max_length=120)
+    keep_current: bool = False
+    pin: str = Field(default="", max_length=64)
+    consent: Literal["", "self", "parent"] = ""
+
+
+class GoogleLinkIn(BaseModel):
+    credential: str = Field(min_length=20, max_length=4096)
+    password: str = Field(max_length=128)
+
+
+class ConfirmIn(BaseModel):
     password: str = Field(max_length=128)
 
 
@@ -75,8 +96,9 @@ class ResetIn(BaseModel):
 
 
 class PasswordIn(BaseModel):
-    old: str = Field(max_length=128)
+    old: str = Field(default="", max_length=128)
     new: str = Field(max_length=128)
+    google: str = Field(default="", max_length=4096)
 
 
 class Who:
@@ -121,10 +143,17 @@ def _guess_limits(request: Request, nick: str) -> str:
 
 
 @router.get("/auth/info")
-def info(who: Who = Depends()) -> dict:
+def info(db: Session = Depends(get_db), who: Who = Depends()) -> dict:
     """Что умеет этот сервер. Клиенты спрашивают до входа."""
     return {"public": settings.is_public(), "mail": mailer.enabled(), "password_min": svc.PASSWORD_MIN,
-            "pilot": who.pilot.callsign if who.pilot else "", "account": who.acc.nickname if who.acc else ""}
+            "pilot": who.pilot.callsign if who.pilot else "", "account": who.acc.nickname if who.acc else "",
+            "google": settings.google_client_id if google_login.enabled() else "",
+            "google_as": _google_as(db, who.acc), "has_password": bool(who.acc is None or who.acc.password_hash)}
+
+
+def _google_as(db: Session, acc: Account | None) -> str:
+    row = google_login.of(db, acc) if acc is not None else None
+    return (row.display or "Google") if row is not None else ""
 
 
 @router.post("/auth/register")
@@ -149,6 +178,97 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
         raise _fail(exc) from exc
     limits.clear(key)
     return _entered(db, acc, pilot, body.client, body.device, request, response)
+
+
+# ---------------------------------------------------------------- Google
+@router.get("/auth/google/nonce")
+def google_nonce(response: Response, st_gnonce: str | None = Cookie(default=None)) -> dict:
+    """Одноразовая метка для кнопки: Google впишет её в пропуск, а cookie докажет, что браузер тот же."""
+    if not google_login.enabled():
+        raise HTTPException(503, {"code": "google_off"})
+    nonce = st_gnonce if st_gnonce and len(st_gnonce) == 32 else google_login.new_nonce()   # вторая вкладка — та же
+    response.set_cookie(google_login.NONCE_COOKIE, nonce, max_age=HOUR, httponly=True, samesite="lax",
+                        path="/api/v1/auth")
+    return {"nonce": nonce}
+
+
+def _google_user(request: Request, credential: str) -> google_login.GoogleUser:
+    limits.hit(f"google:{client_ip(request)}", 40, 15 * MINUTE)
+    try:
+        return google_login.verify(credential, request.cookies.get(google_login.NONCE_COOKIE, ""))
+    except svc.AuthError as exc:
+        raise _fail(exc) from exc
+
+
+@router.post("/auth/google")
+def google_enter(body: GoogleIn, request: Request, response: Response, db: Session = Depends(get_db),
+                 who: Who = Depends()) -> dict:
+    user = _google_user(request, body.credential)
+    acc = google_login.account(db, user)
+    try:
+        if acc is not None and body.keep_current and who.pilot is not None and who.acc is None:
+            raise svc.AuthError("google_taken", 409)     # просил аккаунт этому пилоту, а не вход в другой
+        if acc is not None:
+            acc, pilot = svc.enter(db, acc, body.client, "google")
+        elif google_login.same_mail(db, user):
+            raise svc.AuthError("google_link_first", 409)
+        elif not body.nickname.strip():
+            return {"new": True, "nickname": google_login.suggest(db, user), "email": user.email}
+        else:
+            limits.hit(f"new:{client_ip(request)}", 20 if settings.is_public() else 300, HOUR)
+            acc, pilot = svc.register(db, body.nickname, "", display_name=body.nickname, client=body.client,
+                                      me=who.pilot, keep=body.keep_current, pin=body.pin, consent=body.consent,
+                                      google=user)
+    except svc.AuthError as exc:
+        db.rollback()
+        raise _fail(exc) from exc
+    response.delete_cookie(google_login.NONCE_COOKIE, path="/api/v1/auth")
+    return _entered(db, acc, pilot, body.client, body.device, request, response)
+
+
+@router.post("/auth/google/link")
+def google_link(body: GoogleLinkIn, request: Request, db: Session = Depends(get_db), who: Who = Depends()) -> dict:
+    """Привязать Google к своему аккаунту: дальше можно входить и так, и паролем."""
+    acc = who.account()
+    limits.hit(f"password:{acc.id}", 10, 15 * MINUTE)
+    if not svc.check_password(acc, body.password):
+        raise HTTPException(403, {"code": "bad_password"})
+    user = _google_user(request, body.credential)
+    try:
+        google_login.link(db, acc, user)
+    except svc.AuthError as exc:
+        db.rollback()
+        raise _fail(exc) from exc
+    svc._audit(db, acc.id, "google_link", "web")
+    db.commit()
+    return {"google_as": user.email or "Google"}
+
+
+@router.post("/auth/google/unlink")
+def google_unlink(body: ConfirmIn, db: Session = Depends(get_db), who: Who = Depends()) -> dict:
+    acc = who.account()
+    limits.hit(f"password:{acc.id}", 10, 15 * MINUTE)
+    if not acc.password_hash:
+        raise HTTPException(409, {"code": "need_password"})     # иначе войти стало бы нечем
+    if not svc.check_password(acc, body.password):
+        raise HTTPException(403, {"code": "bad_password"})
+    row = google_login.of(db, acc)
+    if row is not None:
+        db.delete(row)
+        svc._audit(db, acc.id, "google_unlink", "web")
+        db.commit()
+    return {"google_as": ""}
+
+
+def _confirm(db: Session, acc: Account, request: Request, password: str, credential: str) -> None:
+    """Владелец ли у экрана: пароль, а если его нет — свежий вход через тот же Google."""
+    if acc.password_hash or not credential:
+        if not svc.check_password(acc, password):
+            raise HTTPException(403, {"code": "bad_password"})
+        return
+    row = google_login.of(db, acc)
+    if row is None or _google_user(request, credential).subject != row.subject:
+        raise HTTPException(403, {"code": "google_other"})
 
 
 @router.post("/auth/logout")
@@ -211,12 +331,11 @@ def ticket(db: Session = Depends(get_db), who: Who = Depends()) -> dict:
 
 # ------------------------------------------------------------ почта и пароль
 @router.post("/auth/email")
-def set_email(body: EmailIn, tasks: BackgroundTasks, db: Session = Depends(get_db), who: Who = Depends()) -> dict:
+def set_email(body: EmailIn, request: Request, tasks: BackgroundTasks, db: Session = Depends(get_db), who: Who = Depends()) -> dict:
     """Почта для восстановления. Пустая — убрать. Меняет её только тот, кто знает пароль."""
     acc = who.account()
     limits.hit(f"mail:{acc.id}", 5, HOUR)
-    if not svc.check_password(acc, body.password):
-        raise HTTPException(403, {"code": "bad_password"})
+    _confirm(db, acc, request, body.password, body.google)
     addr = body.email.strip()
     if addr and not mailer.valid_email(addr):
         raise HTTPException(400, {"code": "bad_email"})
@@ -283,8 +402,7 @@ def change_password(body: PasswordIn, request: Request, response: Response, db: 
                     who: Who = Depends()) -> dict:
     acc = who.account()
     limits.hit(f"password:{acc.id}", 10, 15 * MINUTE)
-    if not svc.check_password(acc, body.old):
-        raise HTTPException(403, {"code": "bad_password"})
+    _confirm(db, acc, request, body.old, body.google)
     try:
         svc.set_password(db, acc, body.new, "change_password")
     except svc.AuthError as exc:
