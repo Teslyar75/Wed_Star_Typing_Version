@@ -8,6 +8,7 @@ const SECTION: Record<string, string> = {
   typing: "typing", speaking: "speaking", speech: "speaking", review: "words", warehouse: "words", practice: "words",
   phrasal: "words", formation: "words", verbs: "words", word: "words", grammar: "grammar", speedread: "reading",
   reading: "reading", book: "reading", drills: "drills", path: "drills",
+  dictation: "drills", gender: "drills", sounds: "drills", meaning: "drills", shadow: "speaking",
 };
 
 export function Received({ done, got }: { done: string; got: string }) {

@@ -3,10 +3,16 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { initI18n } from "../i18n/setup";
+import { speakUtterance } from "../english/speak";
 import DrillsPage, { type DrillLaunch } from "./DrillsPage";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("../english/speak", () => ({ speakUtterance: vi.fn(() => () => undefined), stopSpeaking: vi.fn() }));
+vi.mock("../english/MicTransmit", () => ({
+  default: ({ onResult }: { onResult: (s: number, h: string, a: string[]) => void }) => (
+    <button type="button" data-mic onClick={() => onResult(10, "der hund", ["der hund", "der hund schläft"])} />
+  ),
+}));
 
 const stats = { total: 5, known: 1, again: 0, started: 2 };
 const nouns = ["Hund", "Katze"].map((word) => ({
@@ -32,17 +38,26 @@ beforeEach(() => {
     if (init?.method === "POST") {
       const sent = JSON.parse(String(init.body));
       posts.push(sent);
-      body = url.includes("/gender/")
+      body = url.includes("/sounds/") ? { ok: sent.option === "1", right: 1 }
+        : url.includes("/meaning/") ? { ok: sent.option === "0", right: 0, why: "Правило.", mate: { text: "Den Mann sieht der Hund.", ru: "Второй смысл" } }
+        : url.includes("/shadow/") ? { ok: true, score: 90, heard: "der hund schläft", words: ["hier"] }
+        : url.includes("/gender/")
         ? { ok: sent.option === "m", option: "m", gender: "m", full: "der Hund", hint: nouns[0].hint, exception: true }
         : { ok: false, score: 60, marks: [["Der ", "ok"], ["Hund", "miss"]], words: ["Hund"], missed: ["hund-noun"] };
     } else if (url.includes("/drills/gender")) {
       body = { cards: nouns, options: [["m", "der"], ["f", "die"], ["n", "das"]], letters: "" };
+    } else if (url.includes("/drills/sounds")) {
+      body = { cards: ["a", "b"].map((id) => ({ id, text: "schön", title: "o — ö", options: ["schon", "schön"], means: ["уже", "красивый"] })), options: [], letters: "" };
+    } else if (url.includes("/drills/meaning")) {
+      body = { cards: [{ id: "m1", text: "Der Mann sieht den Hund.", options: ["Первый смысл", "Второй смысл"] }], options: [], letters: "" };
+    } else if (url.includes("/drills/shadow")) {
+      body = { cards: ["s1", "s2"].map((id) => ({ id, text, ru: "Собака спит." })), options: [], letters: "" };
     } else if (url.includes("/drills/dictation")) {
       body = { cards: [{ id: "d1", text, ru: "Собака спит.", gaps: [[4, 8], [9, 16]] }], options: [], letters: "äß" };
     } else {
       const lesson = Number(new URL(url, "http://x").searchParams.get("lesson"));
       body = { level: "A1", levels: ["A1", "A2"], lesson, unlocked: true,
-        drills: [{ name: "dictation", stats }, { name: "gender", stats }] };
+        drills: ["dictation", "shadow", "gender", "sounds", "meaning"].map((name) => ({ name, stats })) };
     }
     return new Response(JSON.stringify(body), { status: 200 });
   }));
@@ -126,4 +141,40 @@ it("из урока открывается сразу, а метка урока 
   expect($("[data-drill-lesson]")!.textContent).toContain("Урок 3");
   await click("[data-drill-lesson]");
   expect($("[data-drill-lesson]")).toBeNull();
+});
+
+it("звуки: слово читает диктор этого языка, переводы видны после ответа, ошибка — в конец", async () => {
+  await open();
+  await click('[data-drill-start="sounds-full"]');
+  const said = vi.mocked(speakUtterance).mock.lastCall![0];
+  expect(said).toMatchObject({ text: "schön", engine: "hd" });
+  expect(said.voice).toMatch(/^de-DE-/);
+  expect(box.textContent).not.toContain("красивый");
+  await key("1");
+  expect(posts[0]).toMatchObject({ id: "a", option: "0" });
+  expect($('.drills-pair [data-right="true"]')!.textContent).toContain("красивый");
+  await key("Enter");
+  expect($("[data-drill-card]")!.textContent).toContain("2 / 3");
+});
+
+it("смысл фразы: правило и фраза-двойник только после ответа", async () => {
+  await open();
+  await click('[data-drill-start="meaning-full"]');
+  expect(box.textContent).not.toContain("Правило.");
+  await click('[data-drill-option="0"]');
+  expect(box.textContent).toContain("Правило.");
+  expect(box.textContent).toContain("Den Mann sieht der Hund.");
+});
+
+it("повтор: распознанное уходит на сервер, задание можно пропустить без записи", async () => {
+  await open();
+  await click('[data-drill-start="shadow-full"]');
+  await click("[data-drill-skip]");
+  expect(posts).toHaveLength(0);
+  expect($("[data-drill-card]")!.dataset.drillCard).toBe("s2");
+  await click("[data-mic]");
+  expect(posts[0]).toMatchObject({ id: "s2", said: ["der hund", "der hund schläft"] });
+  expect(box.textContent).toContain("Точность 90%");
+  await key("Enter");
+  expect($("[data-drill-end]")!.textContent).toContain("Верно 1 из 1");
 });

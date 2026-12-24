@@ -35,3 +35,11 @@
 @media (max-width: 720px) { .drills-options .hud-btn { flex: 1 1 40%; min-width: 0; } }
 /* «ß» заглавными превращается в «SS», а артикли пишутся строчными. */
 .drills-page [data-drill-letter], .drills-options .hud-btn { text-transform: none; }
+/* «Смысл фразы»: толкования длинные — столбиком и без заглавных; «Звуки»: сравнить оба слова. */
+.drills-phrase { font-size: 1.5rem; color: var(--st-cyan); overflow-wrap: anywhere; }
+.drills-options.is-long { flex-direction: column; }
+.drills-options.is-long .hud-btn { flex: 0 0 auto; width: 100%; height: auto; font-size: 1.05rem; text-align: left; white-space: normal; letter-spacing: normal; }
+.drills-options.is-long small { margin: 0 0.5rem 0 0; }
+.drills-pair { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
+.drills-pair .hud-btn { text-transform: none; }
+.drills-pair [data-right="true"] { color: var(--st-ok); }

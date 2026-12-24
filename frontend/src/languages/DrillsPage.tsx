@@ -1,16 +1,18 @@
 /**
- * «Тренажёры» языка: «Диктант» и «Род и артикль» (десктоп — stamina/languages/drills_page.py).
+ * «Тренажёры» языка: диктант, повтор за диктором, род, звуки, смысл фразы (десктоп — stamina/languages/drills_page.py).
  * Задания даёт и ответы проверяет сервер: backend/app/api_drills.py.
  */
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { t } from "../i18n";
 import Tr from "../i18n/lazyTr";
+import MicTransmit from "../english/MicTransmit";
 import SpeakButton from "../english/SpeakButton";
 import { speakUtterance, stopSpeaking } from "../english/speak";
+import { CAST, loadPrefs } from "../english/voices";
 import { isAbortError } from "../shell/requestEpoch";
 import { PathError } from "./pathApi";
 import {
-  fetchDrills, fetchSession, postAnswer,
+  CHOICE, fetchDrills, fetchSession, postAnswer,
   type DrillAnswer, type DrillCard, type DrillName, type DrillResult, type DrillsHome, type DrillSession,
   type DrillStats,
 } from "./drillsApi";
@@ -223,13 +225,19 @@ function Session({ code, level, lesson, run, onDuck, onError, onLeave, onMore }:
       const got = await postAnswer(code, run.name, { level, id: card.id, ...body });
       setResult(got);
       if (got.ok) setGood((x) => x + 1);
-      else if (run.name === "gender") setQueue((q) => [...q, card]); // как «Не знаю»: в конец списка
+      else if (CHOICE.includes(run.name)) setQueue((q) => [...q, card]); // как «Не знаю»: в конец списка
       onError("");
     } catch (e) {
       onError(errorText(e));
     } finally {
       busy.current = false;
     }
+  };
+
+  /** Без микрофона задание пропускают: оно не записывается и в итог не входит. */
+  const skip = () => {
+    stopSpeaking();
+    setQueue((q) => q.filter((_, i) => i !== at));
   };
 
   if (!card) {
@@ -247,7 +255,10 @@ function Session({ code, level, lesson, run, onDuck, onError, onLeave, onMore }:
   return (
     <section className="inst-panel drills-card" data-drill-card={card.id}>
       <p className="muted">{lesson ? fill("path_lesson_n", lesson) : level} · {at + 1} / {queue.length}</p>
-      {run.name === "dictation" ? <Dictation key={at} {...props} mode={run.mode} /> : <Gender key={at} {...props} />}
+      {run.name === "dictation" && <Dictation key={at} {...props} mode={run.mode} />}
+      {run.name === "gender" && <Gender key={at} {...props} />}
+      {(run.name === "sounds" || run.name === "meaning") && <Choice key={at} {...props} byEar={run.name === "sounds"} />}
+      {run.name === "shadow" && <Shadow key={card.id} {...props} onSkip={skip} />}
     </section>
   );
 }
@@ -412,6 +423,128 @@ function Gender({ code, card, data, result, onAnswer, onNext, onDuck }: CardProp
           {rule && <p className="muted">{rule}{result.exception ? `. ${t("drill_exception")}` : ""}</p>}
           {result.el && <p className="muted">{t("drill_el")}</p>}
           {card.example?.en && <p className="muted" lang={code}>{card.example.en}</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** «Звуки»: слово на слух. «Смысл фразы»: предложение и два толкования. */
+function Choice({ code, card, result, onAnswer, onNext, onDuck, byEar }: CardProps & { byEar: boolean }) {
+  const lang = LOCALE[code] ?? "en-US";
+  const text = card.text ?? "";
+  const options = card.options ?? [];
+  const means = card.means ?? [];
+  const [voice] = useState(() => {
+    const cast = byEar && loadPrefs().engine === "hd" ? CAST[code] ?? [] : [];
+    return cast[Math.floor(Math.random() * cast.length)];
+  });
+  const say = useCallback(
+    () => speakUtterance({ text, lang, ...(voice ? { voice, engine: "hd" as const } : {}) }), [text, lang, voice]);
+  const answer = useRef(onAnswer);
+  answer.current = onAnswer;
+
+  useEffect(() => {
+    if (byEar) return say();
+  }, [byEar, say]);
+  useEffect(() => {
+    if (!byEar && result) return say();
+  }, [byEar, result, say]);
+
+  useEffect(() => {
+    if (result) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+      if (e.key === "1" || e.key === "2") answer.current({ option: String(Number(e.key) - 1) });
+      else if (e.key === " " && byEar) {
+        e.preventDefault(); // пробел повторяет слово, а не нажимает кнопку под фокусом
+        say();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [result, byEar, say]);
+
+  const right = result?.right ?? 0;
+  return (
+    <div className="drills-form">
+      {!byEar && <p className="drills-phrase" lang={code}>{text}</p>}
+      <div className="drills-bar">
+        <SpeakButton
+          text={text} lang={lang} voice={voice} className="hud-btn amber" onDuck={onDuck}
+          label={`🔊 ${t("drill_listen")}${byEar ? " ␣" : ""}`}
+        />
+        {byEar && <span className="muted">{card.title}</span>}
+      </div>
+      {!byEar && <p className="muted">{t("drill_what")}</p>}
+      <div className={`drills-options${byEar ? "" : " is-long"}`}>
+        {options.map((o, i) => (
+          <button
+            key={o} type="button" className="hud-btn" data-drill-option={i} disabled={!!result} lang={byEar ? code : undefined}
+            data-right={result ? i === right : undefined} onClick={() => onAnswer({ option: String(i) })}
+          >
+            <small>{i + 1}</small> {byEar ? o : <Tr text={o} />}
+          </button>
+        ))}
+      </div>
+      {result && (
+        <>
+          <Verdict ok={result.ok} onNext={onNext} text={t(result.ok ? "drill_perfect" : "drill_not_that")} />
+          {byEar ? (
+            <div className="drills-pair">
+              {options.map((o, i) => (
+                <div key={o} data-right={i === right}>
+                  <SpeakButton text={o} lang={lang} voice={voice} label={`🔊 ${o}`} onDuck={onDuck} /> <Tr text={means[i] ?? ""} />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <>
+              <p className="drills-warn"><Tr text={result.why ?? ""} /></p>
+              {result.mate && (
+                <p className="muted">
+                  {t("drill_compare")} <span lang={code}>{result.mate.text}</span> — <Tr text={result.mate.ru} />
+                </p>
+              )}
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function Shadow({ code, card, result, onAnswer, onNext, onDuck, onSkip }: CardProps & { onSkip: () => void }) {
+  const lang = LOCALE[code] ?? "en-US";
+  const text = card.text ?? "";
+  useEffect(() => speakUtterance({ text, lang }), [text, lang]);
+  return (
+    <div className="drills-form">
+      <p className="drills-phrase" lang={code}>{text}</p>
+      {card.ru && <p className="muted"><Tr text={card.ru} /></p>}
+      <div className="drills-bar">
+        <SpeakButton text={text} lang={lang} label={`🔊 ${t("drill_listen")}`} className="hud-btn amber" onDuck={onDuck} />
+        <SpeakButton text={text} lang={lang} rate={0.6} label={`🐢 ${t("drill_slow")}`} onDuck={onDuck} />
+      </div>
+      {!result && (
+        <>
+          <MicTransmit
+            expected={text} lang={lang} onDuck={onDuck} hideMatch onListening={(on) => { if (on) stopSpeaking(); }}
+            onResult={(_score, heard, more) => {
+              const said = [...new Set([heard, ...more])].filter((x) => x.trim()).slice(0, 5);
+              if (said.length) onAnswer({ said });
+            }}
+          />
+          <div className="drills-bar">
+            <button type="button" className="hud-btn" data-drill-skip onClick={onSkip}>{t("drill_skip")} ›</button>
+          </div>
+        </>
+      )}
+      {result && (
+        <>
+          <Verdict ok={result.ok} onNext={onNext} text={fill("drill_score", result.score ?? 0)} />
+          <p>{fill("drill_heard", result.heard ?? "")}</p>
+          {!!result.words?.length && <p className="drills-warn">{fill("drill_differs", result.words.join(", "))}</p>}
         </>
       )}
     </div>

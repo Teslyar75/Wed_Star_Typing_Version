@@ -1,7 +1,9 @@
 /** «Тренажёры» языка — backend/app/api_drills.py. */
 import { PathError } from "./pathApi";
 
-export type DrillName = "dictation" | "gender";
+export type DrillName = "dictation" | "gender" | "sounds" | "meaning" | "shadow";
+/** Ответ выбирают; ошибка возвращает задание в конец захода. */
+export const CHOICE: DrillName[] = ["gender", "sounds", "meaning"];
 export type DrillStats = { total: number; known: number; again: number; started: number };
 export type DrillsHome = {
   level: string;
@@ -14,7 +16,7 @@ export type DrillsHome = {
 export type DrillRule = { end: string; gender: string; article: string };
 export type DrillCard = {
   id: string;
-  ru: string;
+  ru?: string;
   /** диктант */
   text?: string;
   gaps?: [number, number][];
@@ -22,6 +24,10 @@ export type DrillCard = {
   word?: string;
   example?: { en: string; ru: string };
   hint?: DrillRule | null;
+  /** звуки и смысл фразы: два варианта; у звуков ещё переводы и название контраста */
+  options?: string[];
+  means?: string[];
+  title?: string;
 };
 export type DrillSession = { cards: DrillCard[]; options: [string, string][]; letters: string };
 export type DrillMark = [string, "ok" | "wrong" | "miss" | "extra" | "given"];
@@ -37,6 +43,11 @@ export type DrillResult = {
   hint?: DrillRule | null;
   exception?: boolean;
   el?: boolean;
+  /** звуки и смысл: номер верного варианта, правило и фраза-двойник */
+  right?: number;
+  why?: string;
+  mate?: { text: string; ru: string };
+  heard?: string;
 };
 export type DrillAnswer = {
   level: string;
@@ -45,6 +56,7 @@ export type DrillAnswer = {
   text?: string;
   words?: string[];
   option?: string;
+  said?: string[];
 };
 
 async function call<T>(url: string, init?: RequestInit): Promise<T> {

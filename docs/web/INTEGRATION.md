@@ -90,16 +90,16 @@ Cookie `st_token` общая, поэтому второго входа нет. �
 
 ## Тренажёры
 
-Задания и проверку считает `backend/app/drills.py`, род слов — `backend/app/genders.json`; оба файла
-те же, что в десктопе (`stamina/languages/`), правки вносить в оба. API — `backend/app/api_drills.py`:
+Задания и проверку считает `backend/app/drills.py`, род слов — `backend/app/genders.json`, пары
+звуков и фраз — `backend/app/contrasts.json`; файлы те же, что в десктопе (`stamina/languages/`), правки вносить в оба. API — `backend/app/api_drills.py`:
 
 | Метод | Назначение |
 |---|---|
 | `GET /api/languages/{code}/drills?level=&lesson=` | какие тренажёры есть и сколько пройдено |
-| `GET …/drills/{dictation\|gender}?level=&lesson=` | задания захода; ответа по роду в них нет |
+| `GET …/drills/{dictation\|shadow\|gender\|sounds\|meaning}?level=&lesson=` | задания захода; ответа в них нет |
 | `POST …/drills/{имя}/answer` | проверка на сервере, прогресс, запись в журнал с `checked` |
 
-Прогресс — в том же `path_progress`, ключи `de:d:…` и `de:a:…`; мобильный модуль их хранит, но не показывает.
+Прогресс — в том же `path_progress`, ключи `de:d:…`, `de:a:…`, `de:s:…`, `de:m:…`, `de:v:…`; мобильный модуль их хранит, но не показывает.
 Слова диктанта с ошибками встают в повторение на сегодня.
 
 ## Язык перевода карточек

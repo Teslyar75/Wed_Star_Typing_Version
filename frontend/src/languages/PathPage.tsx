@@ -238,7 +238,7 @@ export default function PathPage({ code, onDrill, onDuck }: Props) {
                 {onDrill && !cardKey && (
                   <span className="path-drills" data-path-drills>
                     <span className="muted">{t("drill_lesson")}</span>
-                    {(code === "en" ? (["dictation"] as const) : (["dictation", "gender"] as const)).map((name) => (
+                    {(code === "en" ? (["dictation", "shadow"] as const) : (["dictation", "shadow", "gender"] as const)).map((name) => (
                       <button
                         key={name} type="button" className="hud-btn amber" data-path-drill={name}
                         onClick={() => onDrill({ name, level: place.level, lesson: place.n })}

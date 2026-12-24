@@ -1,4 +1,4 @@
-"""«Тренажёры» раздела «Языки»: «Диктант» и «Род и артикль».
+"""«Тренажёры» раздела «Языки»: диктант, повтор за диктором, род, звуки и смысл фразы.
 
 GET  /api/languages/{code}/drills?level=&lesson=              какие есть и сколько пройдено
 GET  /api/languages/{code}/drills/{name}?level=&lesson=       задания одного захода
@@ -26,7 +26,7 @@ from app.pilots import Pilot
 
 router = APIRouter(prefix="/api/languages/{code}/drills", tags=["drills"])
 
-_KEEP = 8
+_KEEP = 24
 _cards: OrderedDict[tuple, tuple[list, list[dict]]] = OrderedDict()
 
 
@@ -67,7 +67,7 @@ def drills_home(code: str, level: str = "", lesson: int = Query(0, ge=0), db: Se
            **api_path._gate(db, pilot, code, level)}
     recs = _progress(db, pilot)
     out["drills"] = [{"name": n, "stats": drills.stats(_pick(db, code, level, n, lesson), recs)}
-                     for n in drills.names(code)] if out["unlocked"] else []
+                     for n in drills.names(code, lesson)] if out["unlocked"] else []
     return out
 
 
@@ -90,8 +90,10 @@ class AnswerIn(BaseModel):
     mode: str = Field(default="full", pattern="^(full|gaps)$")
     text: str = Field(default="", max_length=400)
     words: list[str] = Field(default_factory=list, max_length=8)
-    #: род: выбранный артикль
+    #: род: выбранный артикль; звуки и смысл: номер варианта
     option: str = Field(default="", max_length=4)
+    #: повтор за диктором: что распознало устройство, до пяти вариантов
+    said: list[str] = Field(default_factory=list, max_length=8)
 
 
 @router.post("/{name}/answer")
@@ -107,6 +109,12 @@ def drills_answer(code: str, name: str, body: AnswerIn, db: Session = Depends(ge
     if name == drills.GENDER:
         got = drills.answer(code, card, body.option)
         score = 100 if got["ok"] else 0
+    elif name in drills.CHOICE:
+        got = drills.choose(card, body.option)
+        score = 100 if got["ok"] else 0
+    elif name == drills.SHADOW:
+        got = drills.heard(card["text"], [v[:400] for v in body.said])
+        score = got["score"]
     else:
         got = (drills.check(card["text"], body.text) if body.mode == "full"
                else drills.check_gaps(card, [w[:80] for w in body.words]))
@@ -120,7 +128,9 @@ def drills_answer(code: str, name: str, body: AnswerIn, db: Session = Depends(ge
     progress = api_path._load(row)
     progress[card["key"]] = drills.record(progress.get(card["key"]), name, score)
     row.progress = json.dumps(progress, ensure_ascii=False)
-    study_log.add(db, pilot.id, section=name, lang=code, ref=card["key"], score=score, ok=got["ok"], checked=True)
+    # речь распознаёт браузер ученика — учитель видит такую оценку с пометкой «с устройства»
+    study_log.add(db, pilot.id, section=name, lang=code, ref=card["key"], score=score, ok=got["ok"],
+                  checked=name != drills.SHADOW)
     db.commit()
     if got.get("missed"):
         _repeat(db, pilot, code, got["missed"])
