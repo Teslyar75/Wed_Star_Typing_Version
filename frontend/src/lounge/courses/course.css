@@ -57,5 +57,5 @@
   .course-body { grid-template-columns: minmax(0, 1fr); }
   .course-menu { max-height: 9.5rem; }
 }
-.lounge-prev text { fill: var(--st-text); font: 11px ui-monospace, Consolas, monospace; }
+.lounge-prev text { white-space: pre; fill: var(--st-text); font: 7.4px ui-monospace, Consolas, monospace; }
 .lounge-prev text.head { fill: var(--st-cyan); }

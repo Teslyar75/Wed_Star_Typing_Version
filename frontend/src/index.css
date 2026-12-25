@@ -11122,3 +11122,43 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
   .en-wf-levels { flex-wrap: wrap; }
   .en-wf-head-title { font-size: 1.05rem; }
 }
+
+/* Вкладка «Уроки» — карточки тематических уроков, как в «Мобильном модуле». */
+.en-lessons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-height: 0;
+  flex: 1 1 auto;
+  padding: 0.35rem 0.55rem 0.8rem;
+  color: var(--st-text, #d6f4ff);
+}
+.en-lessons-lead { margin: 0; font-size: 0.82rem; }
+.en-lessons-list { display: flex; flex-direction: column; gap: 0.5rem; }
+.en-lesson-card {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--st-line, #1d344d);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--st-panel, #081221) 88%, #0a1520);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+.en-lesson-card:hover,
+.en-lesson-card:focus-visible {
+  border-color: var(--st-accent, #ffb000);
+  background: color-mix(in srgb, var(--st-panel, #081221) 78%, var(--st-cyan, #34d6ff) 22%);
+  outline: none;
+}
+.en-lesson-icon { flex: 0 0 auto; font-size: 1.65rem; line-height: 1; }
+.en-lesson-text { display: flex; flex-direction: column; gap: 0.18rem; flex: 1 1 auto; min-width: 0; }
+.en-lesson-title { font-size: 0.98rem; font-weight: 700; }
+.en-lesson-hint { color: var(--st-muted, #8aa4bf); font-size: 0.8rem; line-height: 1.35; }
+.en-lesson-arrow { flex: 0 0 auto; color: var(--st-cyan, #34d6ff); font-size: 1.1rem; font-weight: 700; }

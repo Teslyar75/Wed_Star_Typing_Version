@@ -47,6 +47,9 @@ describe("LoungePanel", () => {
       "sql", "mongo", "python", "golang", "datascience", "ml", "neural", "pytorch",
       "algorithms", "patterns", "architecture", "html", "css", "javascript",
     ]);
+    const emblems = [...host.querySelectorAll("[data-emblem]")].map((node) => node.getAttribute("data-emblem"));
+    expect(emblems).toHaveLength(18);                     // все, кроме четырёх аркад
+    expect(emblems).not.toContain("tetris");
 
     await act(async () => {
       host!.querySelector<HTMLElement>('[data-game-id="terraformer"] button')!.click();

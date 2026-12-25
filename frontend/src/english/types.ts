@@ -2,6 +2,7 @@
 
 export type EnPage =
   | "overview"
+  | "lessons"
   | "sets"
   | "practice"
   | "review"

@@ -6,7 +6,7 @@ import { useRef, type ReactNode } from "react";
 import { t } from "../i18n";
 
 export const PAGE_GROUPS: { id: string; labelKey: string; pages: string[] }[] = [
-  { id: "today", labelKey: "lang_group_today", pages: ["overview", "practice", "reading", "review"] },
+  { id: "today", labelKey: "lang_group_today", pages: ["overview", "lessons", "practice", "reading", "review"] },
   { id: "path", labelKey: "lang_group_path", pages: ["path"] },
   { id: "drills", labelKey: "lang_group_drills", pages: ["drills"] },
   { id: "words", labelKey: "lang_group_words", pages: ["sets", "warehouse", "lists", "book"] },
