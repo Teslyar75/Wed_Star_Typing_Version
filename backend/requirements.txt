@@ -7,6 +7,7 @@ pytest>=8.3
 httpx>=0.28
 psycopg[binary]>=3.2
 python-multipart>=0.0.9
+pillow>=11.0
 pypdf>=4.0
 bcrypt>=4.2
 PyJWT[crypto]>=2.9

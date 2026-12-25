@@ -71,6 +71,9 @@ def erase(db: Session, pilot: Pilot) -> None:
     tables, pid = Base.metadata.tables, pilot.id
     own, links = _texts(db, pid), tables["account_pilots"]
     accounts = list(db.scalars(select(links.c.account_id).where(links.c.pilot_id == pid)))
+    from app.api_comm import forget
+
+    forget(db, pid)                     # «Эфир»: диалоги, картинки и отклики на его сообщения
     # Сначала дети: списки и группы нужны, пока ищем их содержимое; версии документов держит внешний ключ.
     parts = list(_own(pid))
     order = {t: i for i, t in enumerate(reversed(Base.metadata.sorted_tables))}

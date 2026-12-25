@@ -66,10 +66,8 @@ def test_two_pilots_send_receive_reply() -> None:
 def test_empty_and_trim() -> None:
     a, _ = _pilot("Ce")
     assert a.post("/api/comm", json={"text": "   "}).status_code == 400
-    long = "я" * 600
-    r = a.post("/api/comm", json={"text": long})
-    assert r.status_code == 200
-    assert len(r.json()["text"]) == 500
+    assert len(a.post("/api/comm", json={"text": "я" * 2000}).json()["text"]) == 2000
+    assert a.post("/api/comm", json={"text": "я" * 2001}).status_code == 413  # молча не обрезаем
 
 
 def test_comm_image_attachment_and_legacy_text() -> None:
@@ -88,7 +86,9 @@ def test_comm_image_attachment_and_legacy_text() -> None:
     body = r.json()
     assert body["text"] == ""
     assert len(body["images"]) == 1
-    assert body["images"][0].startswith("data:image/png;base64,")
+    pic = a.get(body["images"][0])
+    assert pic.headers["content-type"] == "image/webp"
+    assert TestClient(app).get(body["images"][0]).status_code == 401
 
     feed = a.get("/api/comm").json()
     assert "limits" in feed

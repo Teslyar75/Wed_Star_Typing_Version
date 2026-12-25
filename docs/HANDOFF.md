@@ -4,6 +4,14 @@
 Репозиторий: `D:\Star Typing Web`.
 Ветка: `agent/orion/web-parity-2026-12-19` (отправлена в `origin`, PR #62: https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/62). В неё собраны коммит `cfe590e` и предыдущие локальные наработки; `origin/master` на GitHub — `c423244`.
 
+## Сделано 25.12 — «Эфир» (ветка `agent/claude/crew-comm`)
+
+- Сервер: `api_comm.py`, `comm_models.py`, `comm_images.py`, `comm_translate.py`; веб: `frontend/src/comm/`. Описание — `docs/web/COMM_ETHER_WEB.md`.
+- **При установке** поставить зависимости бэкенда (`pip install -r requirements.txt`): добавился `pillow`. Прежняя лента переносится сама при первом запуске.
+- Окно личной переписки поверх отсеков: `MiniChat.tsx`, `MiniWindow.tsx`, клавиши — `miniKeys.ts`.
+- Проверено вживую двумя пилотами через копию Go-сервера с двумя процессами Python.
+- Далее: учёт `comm_files` в квоте Go-сервера (сейчас предел держит Python), официальный или свой переводчик, комнаты учителя.
+
 ## Сделано 25.12 — курсы и тренажёры «Отдыха» (ветка `agent/claude/lounge-courses`)
 
 - Ещё шесть курсов (ветка `agent/claude/lounge-courses-cs`): алгоритмы, паттерны и SOLID, архитектура ПО, HTML, CSS, JavaScript.

@@ -37,7 +37,8 @@ import OrionCallButton from "./guide/OrionCallButton";
 import MarksCapture from "./orion/MarksCapture";
 import { useElementFullscreen } from "./shell/useElementFullscreen";
 import { clearDeepRoute } from "./shell/routeStore";
-import { COMM_UNREAD_EVENT } from "./comm/commApi";
+import { COMM_UNREAD_EVENT, type CommCounts } from "./comm/commApi";
+import MiniChat, { MiniChatButton } from "./comm/MiniChat";
 import RadioMinibar from "./radio/RadioMinibar";
 import RadioAudioHost from "./radio/RadioAudioHost";
 import MobileModuleWidget from "./mobileModule/MobileModuleWidget";
@@ -104,7 +105,7 @@ export default function App() {
   );
   const [muted, setMuted] = useState(() => soundsMuted());
   const [pilot, setPilot] = useState<PilotChip | null>(null);
-  const [commUnread, setCommUnread] = useState(0);
+  const [{ unread: commUnread, dm: dmUnread }, setCommUnread] = useState<CommCounts>({ unread: 0, dm: 0 });
   const [crewOpen, setCrewOpen] = useState(false);
   const [showAch, setShowAch] = useState(0);
   const [logPage, setLogPage] = useState<{ page: LogPage; n: number }>();
@@ -222,23 +223,22 @@ export default function App() {
 
   useEffect(() => {
     if (!pilotName) {
-      setCommUnread(0);
+      setCommUnread({ unread: 0, dm: 0 });
       return;
     }
     let stop = false;
     const tick = () => {
       void fetch("/api/comm/unread", { credentials: "include" })
-        .then((r) => (r.ok ? r.json() : { unread: 0 }))
-        .then((d: { unread?: number }) => {
-          if (!stop) setCommUnread(Number(d.unread) || 0);
+        .then((r) => (r.ok ? r.json() : {}))
+        .then((d: Partial<CommCounts>) => {
+          if (!stop) setCommUnread({ unread: Number(d.unread) || 0, dm: Number(d.dm) || 0 });
         })
         .catch(() => {
           /* гость / сеть — бейдж молчит */
         });
     };
     const onEvt = (e: Event) => {
-      const n = Number((e as CustomEvent).detail);
-      if (!stop && Number.isFinite(n)) setCommUnread(n);
+      if (!stop) setCommUnread((e as CustomEvent<CommCounts>).detail);
     };
     tick();
     const id = window.setInterval(tick, 15000);
@@ -548,6 +548,7 @@ export default function App() {
               ))}
             </nav>
             <div className="top-right" data-nav-group="chrome-tools">
+              {pilotName ? <MiniChatButton unread={dmUnread} /> : null}
               {pilot ? (
                 <button type="button" className="pilot-chip" onClick={() => setCrewOpen(true)}>
                   <strong>{pilot.callsign}</strong>
@@ -719,6 +720,8 @@ export default function App() {
         }}
       />
       <TaskNews pilot={pilotName} />
+      {pilotName ? <MiniChat key={pilotName} pilot={pilotName} /> : null}
+      {pilotName && experienced ? <MiniChatButton unread={dmUnread} floating /> : null}
       <IdleSlideshow />
             <GuideDialog />
       <GuideEvents />
