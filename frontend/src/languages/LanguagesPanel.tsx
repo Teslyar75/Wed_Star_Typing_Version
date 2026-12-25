@@ -16,6 +16,7 @@ import LanguagesListsPage from "./LanguagesListsPage";
 import LanguagesLogPage from "./LanguagesLogPage";
 import LanguagesSettingsPage from "./LanguagesSettingsPage";
 import LanguagesGrammarPage from "./LanguagesGrammarPage";
+import LessonsPage, { PLUGIN_SECTIONS, type LessonTarget } from "../english/LessonsPage";
 const EnglishPanel = lazy(() => import("../english/EnglishPanel"));
 import type { LangCode, LangPage, LanguagePlugin, LanguageProfile, LanguageProgress } from "./types";
 import { fetchLanguages, fetchLanguageProfile, fetchLanguageProgress, withEnglishCard } from "./api";
@@ -26,6 +27,7 @@ import { LanguagesModeChooser } from "../mobileModule/MobileModuleWidget";
  *  чтобы подписи вкладок читались по-русски, а не сырыми ключами. */
 const LANG_LABEL: Record<LangPage, string> = {
   overview: "en_overview",
+  lessons: "en_lessons_tab",
   sets: "en_sets_hub",
   practice: "en_missions",
   reading: "en_reading",
@@ -45,6 +47,7 @@ const PAGES: { id: LangPage; labelKey: string }[] = LANGUAGES_PAGES.map((id) => 
 
 export const LANG_SURFACE: Record<LangPage, string> = {
   overview: ".lang-overview",
+  lessons: ".lang-lessons",
   sets: ".lang-sets",
   practice: ".lang-practice",
   reading: ".lang-reading",
@@ -118,6 +121,7 @@ function writeLastScan(lang: string, word: string) {
 export default function LanguagesPanel({ initialLang = null }: Props) {
   const [plugins, setPlugins] = useState<LanguagePlugin[]>(() => withEnglishCard([], t("english")));
   const [page, setPage] = useState<LangPage>("overview");
+  const [setsTab, setSetsTab] = useState<"freq" | "cefr">("freq");
   const [currentLang, setCurrentLang] = useState<LangCode | null>(initialLang);
   useEffect(() => {
     if (initialLang) {
@@ -232,10 +236,48 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
 
   const go = (name: LangPage) => {
     if (name === "sets") {
+      setSetsTab("freq");
       setScanBack("sets");
       setScanPin(false);
     }
     setPage(name);
+  };
+
+  /** Переход из вкладки «Уроки» в раздел «Стандартного варианта» (как в мобильном модуле). */
+  const openLesson = (target: LessonTarget) => {
+    if (target === "search") {
+      openScanner(currentLang ? readLastScan(currentLang) : "", "lessons");
+      return;
+    }
+    if (target === "warehouse") {
+      go("warehouse");
+      return;
+    }
+    if (target === "books") {
+      go("book");
+      return;
+    }
+    if (target === "grammar") {
+      go("grammar");
+      return;
+    }
+    if (target === "cefr") {
+      setSetsTab("cefr");
+      setScanBack("sets");
+      setScanPin(false);
+      setPage("sets");
+      return;
+    }
+    if (target === "frequency") {
+      setSetsTab("freq");
+      setScanBack("sets");
+      setScanPin(false);
+      setPage("sets");
+      return;
+    }
+    // verbs/phrasal/word_formation у плагинов нет — на всякий случай открываем наборы.
+    setSetsTab("freq");
+    setPage("sets");
   };
 
   const openSets = () => {
@@ -391,6 +433,14 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
         />
       )}
 
+      {currentLang && page === "lessons" && (
+        <LessonsPage
+          className="lang-lessons"
+          sections={langProfile?.sections ?? PLUGIN_SECTIONS}
+          onOpen={openLesson}
+        />
+      )}
+
       {currentLang && page === "overview" && (langProfile || STUB_PROG) && (
         <LanguagesOverview
           plugin={profile}
@@ -409,6 +459,7 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
         <LanguagesSetsPage
           key={currentLang} lang={currentLang}
           profile={profile}
+          initialTab={setsTab}
           initialWord={scanSeed}
           pinWord={scanPin}
           onBack={scanBack !== "sets" ? () => go(scanBack) : undefined}
