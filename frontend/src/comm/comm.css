@@ -1,4 +1,4 @@
-/* Эфир: HUD как у Ориона; pager без прокрутки страницы. */
+/* Эфир: HUD как у Ориона; прокручивается лента, а не страница. */
 .comm-panel {
   height: calc(100vh - 150px);
   min-height: 360px;
@@ -67,7 +67,7 @@
 .comm-acc-purple { color: #c08bff; }
 .comm-when { opacity: 0.65; font-size: 11px; }
 .comm-md { user-select: text; }
-.comm-md img { max-width: 180px; max-height: 120px; object-fit: cover; cursor: zoom-in; }
+.comm-md a { color: var(--st-cyan, #7ec8ff); overflow-wrap: anywhere; }
 .comm-export-wrap { position: relative; display: inline-flex; }
 .comm-export-menu {
   position: absolute;
@@ -95,14 +95,145 @@
 }
 .comm-export-menu button:hover { background: color-mix(in srgb, var(--st-cyan, #7ec8ff) 12%, transparent); }
 .nav-tab.unread { color: var(--st-amber, #e6c45c); }
-.orion-pager {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: center;
-  font-size: 12px;
-  flex: none;
-}
 .orion-compose .hud-btn.listening {
   color: var(--st-accent, #e6c45c);
 }
+.comm-tabs { flex: none; flex-wrap: wrap; }
+.comm-badge {
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 0 0.4em;
+  border-radius: 1em;
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+  color: #10141c;
+  background: var(--st-amber, #e6c45c);
+}
+.comm-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.comm-body.with-side { grid-template-columns: minmax(170px, 230px) minmax(0, 1fr); }
+.comm-main { position: relative; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.comm-side { min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+.comm-side h3, .comm-mod h3 { margin: 10px 0 2px; font-size: 12px; }
+.comm-room {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 7px 9px;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: inherit;
+  background: color-mix(in srgb, #000 30%, transparent);
+  border: 1px solid color-mix(in srgb, var(--st-cyan, #6ec8ff) 20%, transparent);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.comm-room > span:first-child { min-width: 0; }
+.comm-room small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.7; }
+.comm-room.on { border-color: var(--st-amber, #e6c45c); }
+.comm-msg { max-width: 82%; align-self: flex-start; box-sizing: border-box; flex: none; }
+.comm-msg.mine { align-self: flex-end; }
+.comm-msg.marked { border-color: var(--st-amber, #e6c45c); }
+.comm-msg .orion-msg-text { overflow-wrap: anywhere; }
+.comm-msg code { padding: 0 4px; background: color-mix(in srgb, #000 45%, transparent); }
+.comm-void { margin: 2px 0; font-size: 12px; font-style: italic; opacity: 0.75; }
+.comm-menu, .comm-reacts, .comm-pics, .comm-tray { display: flex; flex-wrap: wrap; gap: 5px; margin: 5px 0 2px; }
+.comm-emoji {
+  font-size: 15px;
+  line-height: 1.4;
+  padding: 1px 7px;
+  color: inherit;
+  background: color-mix(in srgb, #000 30%, transparent);
+  border: 1px solid color-mix(in srgb, var(--st-cyan, #6ec8ff) 25%, transparent);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.comm-emoji.mine { border-color: var(--st-amber, #e6c45c); }
+.comm-quote {
+  display: block;
+  max-width: 100%;
+  margin: 4px 0;
+  padding: 3px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  color: inherit;
+  opacity: 0.85;
+  background: none;
+  border: 0;
+  border-left: 3px solid var(--st-cyan, #7ec8ff);
+  cursor: pointer;
+}
+.comm-pic { padding: 0; border: 0; background: none; cursor: zoom-in; }
+.comm-pic img { display: block; max-width: min(260px, 100%); max-height: 200px; border-radius: 5px; }
+.comm-tray-pic { position: relative; }
+.comm-tray-pic img { display: block; height: 58px; border-radius: 4px; }
+.comm-tray-pic button { position: absolute; top: 0; right: 0; border: 0; color: #fff; background: rgba(0, 0, 0, 0.7); cursor: pointer; }
+.comm-composer { flex: none; display: flex; flex-direction: column; gap: 4px; }
+.comm-about, .comm-line, .comm-bar { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; }
+.comm-about span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.comm-bar { flex: none; flex-wrap: wrap; padding: 5px 8px; border: 1px dashed color-mix(in srgb, var(--st-cyan, #6ec8ff) 35%, transparent); }
+.comm-more { align-self: center; flex: none; }
+.comm-mod { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+.comm-side .comm-search, .comm-mod .comm-search, .comm-ask .comm-search {
+  flex: 1;
+  min-width: 0;
+  padding: 0.35rem 0.65rem;
+  font: inherit;
+  font-size: 12px;
+  color: inherit;
+  background: color-mix(in srgb, #000 40%, transparent);
+  border: 1px solid color-mix(in srgb, var(--st-cyan, #7ec8ff) 45%, transparent);
+}
+.comm-ask { max-width: 460px; }
+.comm-ask .comm-search { width: 100%; box-sizing: border-box; }
+.comm-drop {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  background: rgba(4, 10, 18, 0.8);
+  border: 2px dashed var(--st-cyan, #7ec8ff);
+  pointer-events: none;
+}
+@media (max-width: 720px) {
+  .comm-body.with-side { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .comm-side { flex-direction: row; flex-wrap: wrap; max-height: 110px; }
+  .comm-msg { max-width: 96%; }
+  .comm-panel .orion-compose { flex-direction: column; }
+  .comm-panel .orion-compose-side { flex-wrap: wrap; }
+}
+/* Окно личной переписки поверх отсеков */
+.mini-chat.comm-panel {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  z-index: 1100;
+  width: min(360px, calc(100vw - 16px));
+  height: min(460px, calc(100vh - 16px));
+  min-height: 0;
+  padding: 0 8px 8px;
+  box-sizing: border-box;
+  gap: 6px;
+  background: color-mix(in srgb, var(--st-panel, #0a1520) 97%, #000);
+  border: 1px solid var(--st-cyan, #7ec8ff);
+  border-radius: 8px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
+}
+.mini-chat .comm-main, .mini-chat .comm-side { flex: 1 1 auto; }
+.mini-chat-bar { display: flex; align-items: center; gap: 8px; flex: none; margin: 0 -8px; padding: 7px 8px; cursor: move; touch-action: none; user-select: none; border-bottom: 1px solid color-mix(in srgb, var(--st-cyan, #7ec8ff) 30%, transparent); }
+.mini-chat-bar b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-chat-bar [data-testid="mini-close"] { margin-left: auto; }
+.mini-chat .orion-compose { flex-direction: column; gap: 5px; }
+.mini-chat .orion-compose textarea { flex: none; min-height: 44px; }
+.mini-chat .orion-compose-side [data-testid="comm-send"] { margin-left: auto; }
+.mini-chat .orion-compose-side [data-testid="comm-hold"] { display: none; }
+.mini-chat .comm-msg { max-width: 94%; }
+.mini-chat-btn.floating { position: fixed; right: 8px; bottom: 8px; z-index: 1050; }
