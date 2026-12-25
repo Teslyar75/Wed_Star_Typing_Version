@@ -4,6 +4,13 @@
 Репозиторий: `D:\Star Typing Web`.
 Ветка: `agent/orion/web-parity-2026-12-19` (отправлена в `origin`, PR #62: https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/62). В неё собраны коммит `cfe590e` и предыдущие локальные наработки; `origin/master` на GitHub — `c423244`.
 
+## Сделано 26.12 — «Документы»: схемы, макеты, картинки (ветка `agent/claude/docs-diagrams`)
+
+- Сервер: `api_docs.py`, `docs_files.py`, `docs_io.py`, копия десктопа `docs_shared/` (`backend/tools/sync_docs.py <путь к My_Stamina> [--check]`); веб: `frontend/src/docs/scheme/`. Описание — `docs/web/DOCS_WEB.md`.
+- Новая таблица `pilot_doc_files` и колонка `pilot_docs.kind` создаются сами при запуске. Нужен `pillow`. Go-сервер новую таблицу не считает: предел 100 МБ на пилота держит Python.
+- Раскладку меняют в My_Stamina, затем синхронизация и та же правка в `scene.ts`; расхождение ловит `scene.test.ts`.
+- Далее: обмен документами с программой без файлов, схема по описанию от Ориона, папки и метки.
+
 ## Сделано 25.12 — «Эфир» (ветка `agent/claude/crew-comm`)
 
 - Сервер: `api_comm.py`, `comm_models.py`, `comm_images.py`, `comm_translate.py`; веб: `frontend/src/comm/`. Описание — `docs/web/COMM_ETHER_WEB.md`.

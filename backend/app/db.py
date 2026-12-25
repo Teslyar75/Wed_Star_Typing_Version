@@ -134,6 +134,7 @@ def _ensure_columns() -> None:
         ("card_progress", "wh_avg", "DOUBLE PRECISION DEFAULT 0" if not _engine_url().startswith("sqlite") else "FLOAT DEFAULT 0"),
         ("card_progress", "wh_q", "TEXT DEFAULT ''"),
         ("pilot_docs", "deleted_at", "TIMESTAMP"),
+        ("pilot_docs", "kind", "VARCHAR(8) DEFAULT 'text'"),
         ("comm_messages", "images_json", "TEXT DEFAULT '[]'"),
         ("comm_messages", "room_id", "INTEGER DEFAULT 0"),
         ("comm_messages", "fold", "TEXT DEFAULT ''"),

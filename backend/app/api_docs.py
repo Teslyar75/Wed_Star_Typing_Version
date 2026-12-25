@@ -2,7 +2,7 @@
 шаблоны, экспорт/импорт.
 
 Изоляция только по cookie-пилоту (get_current_pilot). Поля pilot_id из тела не читаем.
-Смысл десктопа stamina/docs*.py (v3.8.3). PDF — браузерный Print→PDF (см. docs_io).
+Смысл десктопа stamina/docs*.py. Картинки, блок-схемы и макеты — docs_files.py; PDF — браузерная печать.
 """
 
 from __future__ import annotations
@@ -15,11 +15,12 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func
-from sqlalchemy.orm import Mapped, mapped_column, Session
+from sqlalchemy.orm import Mapped, mapped_column, Session, object_session
 
 from app.auth_deps import get_current_pilot
 from app.db import Base, get_db
-from app import docs_io
+from app import docs_files, docs_io
+from app.docs_shared import scheme_core, scheme_templates
 from app.pilots import Pilot
 
 router = APIRouter(prefix="/api/docs", tags=["docs"])
@@ -28,7 +29,7 @@ VERSION_EVERY = timedelta(minutes=10)
 VERSION_KEEP = 20
 TITLE_MAX = 512
 BODY_MAX = 1_500_000
-IMPORT_MAX = 8_000_000
+IMPORT_MAX = 24_000_000                  # Go-сервер пропускает 25 МБ
 
 SORT_KEYS = ("updated", "created", "title")
 
@@ -41,6 +42,7 @@ class PilotDoc(Base):
     title: Mapped[str] = mapped_column(String(TITLE_MAX), default="")
     body: Mapped[str] = mapped_column(Text, default="")
     rev: Mapped[int] = mapped_column(Integer, default=1)
+    kind: Mapped[str] = mapped_column(String(8), default="text")      # text | flow | site
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
@@ -67,8 +69,18 @@ class DocIn(BaseModel):
     body: str = Field(default="", max_length=BODY_MAX)
 
 
+class SchemePatch(BaseModel):
+    """Правка схемы вместе с текстом: ключ в тексте и новые данные."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    key: str = Field(max_length=16)
+    data: dict
+
+
 class DocSaveIn(DocIn):
     rev: int = Field(ge=1)
+    scheme: SchemePatch | None = None
 
 
 class RestoreIn(BaseModel):
@@ -77,8 +89,24 @@ class RestoreIn(BaseModel):
     version_id: int
 
 
+class SchemeIn(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    data: dict
+
+
+class SchemeDocIn(SchemeIn):
+    title: str = Field(default="", max_length=TITLE_MAX)
+
+
+class StepsIn(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    text: str = Field(max_length=200_000)
+
+
 def _words(body: str) -> int:
-    return len(body.split()) if body.strip() else 0
+    return len(docs_files.visible(body).split())
 
 
 def _out(row: PilotDoc) -> dict:
@@ -87,6 +115,8 @@ def _out(row: PilotDoc) -> dict:
         "title": row.title,
         "body": row.body,
         "rev": row.rev,
+        "kind": row.kind or "text",
+        "schemes": docs_files.scheme_keys(object_session(row), row),
         "words": _words(row.body),
         "deleted_at": row.deleted_at.isoformat() if row.deleted_at else None,
         "created_at": row.created_at.isoformat() if row.created_at else None,
@@ -99,8 +129,9 @@ def _list_item(r: PilotDoc) -> dict:
         "id": r.id,
         "title": r.title,
         "rev": r.rev,
+        "kind": r.kind or "text",
         "words": _words(r.body),
-        "snippet": " ".join((r.body or "").split())[:120],
+        "snippet": " ".join(docs_files.visible(r.body).split())[:120],
         "deleted_at": r.deleted_at.isoformat() if r.deleted_at else None,
         "created_at": r.created_at.isoformat() if r.created_at else None,
         "updated_at": r.updated_at.isoformat() if r.updated_at else None,
@@ -149,13 +180,18 @@ def _snapshot(db: Session, row: PilotDoc, *, force: bool = False) -> None:
     )
     for old in extra:
         db.delete(old)
+    db.flush()
+    bodies = db.query(PilotDocVersion.body).filter(PilotDocVersion.doc_id == row.id).all()
+    docs_files.sweep(db, row, [row.body, *(b for (b,) in bodies)])
 
 
-def _match_query(row: PilotDoc, q: str) -> bool:
+def _match_query(row: PilotDoc, q: str, schemes: dict) -> bool:
+    """Все слова запроса — в заголовке, тексте или надписях схем документа."""
     words = q.lower().split()
     if not words:
         return True
-    hay = f"{row.title}\n{row.body}".lower()
+    inside = " ".join(schemes.get((row.id, m.group(3)), "") for m in docs_files.TOKEN.finditer(row.body))
+    hay = f"{row.title}\n{docs_files.visible(row.body)}\n{inside}".lower()
     return all(w in hay for w in words)
 
 
@@ -267,7 +303,8 @@ def list_docs(
         rows = [r for r in rows if r.deleted_at is None]
         rows = _sort_rows(rows, sort)
     if q.strip():
-        rows = [r for r in rows if _match_query(r, q)]
+        schemes = docs_files.scheme_words(db, pilot.id)
+        rows = [r for r in rows if _match_query(r, q, schemes)]
     return {"items": [_list_item(r) for r in rows], "sort": sort, "trash": trash}
 
 
@@ -279,6 +316,8 @@ def create_doc(
 ) -> dict:
     row = PilotDoc(pilot_id=pilot.id, title=body.title.strip(), body=body.body, rev=1)
     db.add(row)
+    db.flush()
+    docs_files.adopt(db, row, row.body)
     db.commit()
     db.refresh(row)
     return _out(row)
@@ -295,18 +334,113 @@ async def import_doc(
     name = file.filename or "doc.txt"
     raw = await read_upload_limited(file, max_bytes=IMPORT_MAX, label="document")
     try:
-        title, body = docs_io.import_bytes(name, raw)
-    except ValueError as e:
-        raise HTTPException(400, str(e)) from e
-    except Exception as e:  # noqa: BLE001
-        raise HTTPException(400, f"import failed: {e}") from e
-    if len(body) > BODY_MAX:
-        raise HTTPException(413, "body too large")
-    row = PilotDoc(pilot_id=pilot.id, title=(title or "")[:TITLE_MAX], body=body, rev=1)
+        title, segments, images, schemes, kind = docs_io.read_file(name, raw)
+    except Exception as e:  # noqa: BLE001 — чужой файл ломается по-разному
+        raise HTTPException(400, f"import failed: {str(e)[:200]}") from e
+    row = PilotDoc(pilot_id=pilot.id, title=(title or "")[:TITLE_MAX], body="", rev=1, kind=kind)
     db.add(row)
+    db.flush()
+    body = docs_files.unpack_data(db, row, docs_files.from_segments(db, row, segments, images, schemes))
+    if len(body) > BODY_MAX:
+        db.rollback()
+        raise HTTPException(413, "body too large")
+    row.body = body
     db.commit()
     db.refresh(row)
     return _out(row)
+
+
+# -- блок-схемы и макеты ---------------------------------------------------------------------
+@router.get("/scheme/templates")
+def list_scheme_templates(pilot: Pilot = Depends(get_current_pilot)) -> dict:
+    """Заготовки с русскими надписями-ключами: переводит клиент."""
+    return {"items": [{"id": tid, "kind": kind, "label": label, "data": build()}
+                      for tid, kind, label, build in scheme_templates.templates()],
+            "blocks": {k: scheme_templates.new_block(k, "new") for k in scheme_core.BLOCKS}}
+
+
+@router.post("/scheme/from-steps")
+def scheme_from_steps(body: StepsIn, pilot: Pilot = Depends(get_current_pilot)) -> dict:
+    try:
+        return {"data": scheme_core.from_text(body.text)}
+    except scheme_core.SchemeError as e:
+        raise HTTPException(422, "scheme_bad") from e
+
+
+@router.post("/scheme")
+def create_scheme_doc(
+    body: SchemeDocIn, db: Session = Depends(get_db), pilot: Pilot = Depends(get_current_pilot)
+) -> dict:
+    """Отдельная схема или макет: документ из одной картинки с источником."""
+    kind = body.data.get("kind")
+    row = PilotDoc(pilot_id=pilot.id, title=body.title.strip(), body="", rev=1, kind=kind if kind in ("flow", "site") else "text")
+    db.add(row)
+    db.flush()
+    key, width = docs_files.add_scheme(db, row, body.data)
+    row.body = docs_files.token(key, min(width, docs_files.SHOWN))
+    db.commit()
+    db.refresh(row)
+    return _out(row)
+
+
+@router.post("/{doc_id}/schemes")
+def add_scheme(
+    doc_id: int, body: SchemeIn, db: Session = Depends(get_db), pilot: Pilot = Depends(get_current_pilot)
+) -> dict:
+    row = _owned(db, pilot, doc_id)
+    key, width = docs_files.add_scheme(db, row, body.data)
+    db.commit()
+    return {"key": key, "width": width, "token": docs_files.token(key, min(width, docs_files.SHOWN))}
+
+
+@router.post("/{doc_id}/files")
+async def add_file(
+    doc_id: int, file: UploadFile = File(...), db: Session = Depends(get_db), pilot: Pilot = Depends(get_current_pilot)
+) -> dict:
+    from app.upload_limits import read_upload_limited
+
+    row = _owned(db, pilot, doc_id)
+    raw = await read_upload_limited(file, max_bytes=docs_files.MAX_IMAGE, label="image")
+    key, width = docs_files.add_image(db, row, raw)
+    db.commit()
+    return {"key": key, "width": width, "token": docs_files.token(key, min(width, docs_files.SHOWN))}
+
+
+#: Файл открывается только как картинка: ни скриптов, ни подмены типа.
+SAFE = {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox"}
+
+
+@router.get("/{doc_id}/files/{key}")
+def get_file(
+    doc_id: int, key: str, db: Session = Depends(get_db), pilot: Pilot = Depends(get_current_pilot)
+) -> Response:
+    data, mime = docs_files.drawn(docs_files.find(db, _owned(db, pilot, doc_id), key))
+    return Response(data, media_type=mime, headers={**SAFE, "Cache-Control": "private, max-age=31536000, immutable"})
+
+
+@router.get("/{doc_id}/schemes/{key}")
+def get_scheme(
+    doc_id: int, key: str, fmt: str = Query(default="json"), db: Session = Depends(get_db),
+    pilot: Pilot = Depends(get_current_pilot),
+) -> Response:
+    """Источник схемы или её выгрузка: json | png | svg | zip (страницы макета)."""
+    doc = _owned(db, pilot, doc_id)
+    row = docs_files.find(db, doc, key)
+    if not row.scheme:
+        raise HTTPException(404, "file not found")
+    data = scheme_core.clean(row.scheme)
+    if fmt == "json":
+        return Response(row.scheme, media_type="application/json", headers=SAFE)
+    if fmt == "png":
+        raw, mime = docs_files.drawn(row)
+    elif fmt == "svg":
+        raw, mime = scheme_core.to_svg(data).encode("utf-8"), "image/svg+xml"
+    elif fmt == "zip" and data["kind"] == "site":
+        raw, mime = scheme_core.site_zip(data), "application/zip"
+    else:
+        raise HTTPException(400, "unknown fmt")
+    return Response(raw, media_type=mime, headers={
+        **SAFE, "Content-Disposition": f"attachment; filename*=UTF-8''{quote(_safe_filename(doc.title, fmt))}"})
 
 
 @router.get("/{doc_id}")
@@ -327,6 +461,9 @@ def save_doc(
     _snapshot(db, row, force=False)
     row.title = body.title.strip()
     row.body = body.body
+    docs_files.adopt(db, row, row.body)
+    if body.scheme is not None:
+        row.body = docs_files.replace_scheme(db, row, body.scheme.key, body.scheme.data)
     row.rev = row.rev + 1
     row.updated_at = datetime.now(timezone.utc)
     db.commit()
@@ -362,6 +499,7 @@ def purge_doc(doc_id: int, db: Session = Depends(get_db), pilot: Pilot = Depends
     if row.deleted_at is None:
         raise HTTPException(400, "purge: only from trash")
     db.query(PilotDocVersion).filter(PilotDocVersion.doc_id == row.id).delete()
+    db.query(docs_files.PilotDocFile).filter(docs_files.PilotDocFile.doc_id == row.id).delete()
     db.delete(row)
     db.commit()
     return {"ok": True, "id": doc_id}
@@ -376,9 +514,12 @@ def export_doc(
 ) -> Response:
     row = _owned(db, pilot, doc_id)
     kind = (fmt or "md").lower()
+    if kind not in (*docs_io.EXPORT_KINDS, "pdf"):
+        raise HTTPException(400, f"fmt must be one of {docs_io.EXPORT_KINDS + ('pdf',)}")
+    content = docs_files.to_segments(db, row, row.body)
     if kind == "pdf":
         # Ближайший веб-эквивалент — Print→PDF; HTML отдаём как printable.
-        data = docs_io.export_html(row.title, row.body)
+        data = docs_io.export_html(row.title, content)
         filename = _safe_filename(row.title, "html")
         return Response(
             content=data,
@@ -388,8 +529,6 @@ def export_doc(
                 "X-Docs-Export-Note": "pdf-via-print",
             },
         )
-    if kind not in docs_io.EXPORT_KINDS:
-        raise HTTPException(400, f"fmt must be one of {docs_io.EXPORT_KINDS + ('pdf',)}")
     makers = {
         "txt": (docs_io.export_txt, "text/plain; charset=utf-8", "txt"),
         "md": (docs_io.export_md, "text/markdown; charset=utf-8", "md"),
@@ -405,12 +544,15 @@ def export_doc(
     if kind == "stdoc":
         data = fn(
             row.title,
-            row.body,
+            content,
+            kind=row.kind or "text",
             created=row.created_at.isoformat() if row.created_at else None,
             modified=row.updated_at.isoformat() if row.updated_at else None,
         )
     else:
-        data = fn(row.title, row.body)
+        data = fn(row.title, content)
+        if kind == "md" and data[:2] == b"PK":        # с картинками — архив
+            mime, ext = "application/zip", "zip"
     filename = _safe_filename(row.title, ext)
     return Response(
         content=data,
@@ -443,6 +585,19 @@ def list_versions(
             for v in vers
         ]
     }
+
+
+@router.get("/{doc_id}/versions/{version_id}")
+def get_version(
+    doc_id: int, version_id: int, db: Session = Depends(get_db), pilot: Pilot = Depends(get_current_pilot)
+) -> dict:
+    """Посмотреть прежнее состояние, ничего не меняя."""
+    row = _owned(db, pilot, doc_id)
+    ver = db.get(PilotDocVersion, version_id)
+    if ver is None or ver.doc_id != row.id or ver.pilot_id != pilot.id:
+        raise HTTPException(404, "version not found")
+    return {"id": ver.id, "rev": ver.rev, "title": ver.title, "body": ver.body,
+            "created_at": ver.created_at.isoformat() if ver.created_at else None}
 
 
 @router.post("/{doc_id}/restore")

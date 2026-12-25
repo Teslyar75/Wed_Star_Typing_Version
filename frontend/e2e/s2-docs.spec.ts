@@ -119,7 +119,7 @@ test("S2 поиск, шаблон, корзина, экспорт md", async ({ 
   await enrollPilot(page, cs);
   await page.locator('.nav-tab[data-zone="docs"]').click();
   await page.getByTestId("docs-templates").click();
-  await page.getByTestId("docs-templates-menu").locator("button").first().click();
+  await page.getByTestId("sch-menu").locator("button").first().click();
   await expect(page.getByTestId("docs-editor")).toBeVisible();
   await page.getByTestId("docs-fmt-b").click();
   await expect(page.getByTestId("docs-status")).toHaveText(/Сохран/i, { timeout: 8000 });
