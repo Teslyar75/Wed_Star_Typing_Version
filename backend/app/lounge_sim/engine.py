@@ -37,21 +37,11 @@ SIM_BY_KIND = {"linux": LinuxSimulator, "docker": DockerSimulator, "powershell":
 Simulator = LinuxSimulator | DockerSimulator | PowerShellSimulator
 
 
-class TrainerContentUnavailable(RuntimeError):
-    def __init__(self, kind: str, section: str) -> None:
-        self.kind = kind
-        self.section = section
-        super().__init__(f"{kind} trainer {section} are not seeded in the shared database")
-
-
 def _missions_from_database(kind: str) -> list[dict[str, Any]]:
     lessons = _DbContentSource().trainer_lessons(kind)
-    if not lessons:
-        raise TrainerContentUnavailable(kind, "missions")
-
-    # Тексты прошлых выпусков (без подсказок) описывают другие задания под теми же id:
-    # пока базу не пересеяли, берём миссии, с которыми поставляется сам сервер.
-    if any("tips" not in lesson for lesson in lessons):
+    # Новая установка с пустой базой или тексты прошлых выпусков (без подсказок): они описывают
+    # другие задания под теми же id. Пока базу не засеяли, берём миссии, с которыми поставляется сервер.
+    if not lessons or any("tips" not in lesson for lesson in lessons):
         return list(MISSIONS_BY_KIND[kind])
 
     checks = {
@@ -69,10 +59,7 @@ def _missions_from_database(kind: str) -> list[dict[str, Any]]:
 
 
 def _references_from_database(kind: str) -> list[dict[str, Any]]:
-    topics = _DbContentSource().trainer_references(kind)
-    if not topics:
-        raise TrainerContentUnavailable(kind, "references")
-    return topics
+    return _DbContentSource().trainer_references(kind) or REF_BY_KIND[kind].topics()
 
 
 def _completions_from_topics(kind: str, topics: list[dict[str, Any]]) -> list[str]:

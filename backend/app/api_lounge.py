@@ -93,8 +93,6 @@ def _check_kind(kind: str) -> str:
 def _terminal_call(operation, *args, **kwargs) -> dict:
     try:
         return operation(*args, **kwargs)
-    except term_eng.TrainerContentUnavailable as exc:
-        raise HTTPException(503, str(exc)) from exc
     except KeyError as exc:
         raise HTTPException(404, "unknown mission") from exc
 

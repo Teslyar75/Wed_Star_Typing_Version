@@ -183,14 +183,17 @@ def test_content_of_previous_release_is_not_mixed_with_new_checks(seeded_db) -> 
         assert titles == [m["title"] for m in MISSIONS_BY_KIND["linux"]]
 
 
-def test_unseeded_terminal_trainer_returns_503(tmp_path, monkeypatch) -> None:
+@pytest.mark.parametrize("kind", VALID_KINDS)
+def test_empty_database_uses_missions_shipped_with_the_server(tmp_path, monkeypatch, kind) -> None:
+    """Новая установка: базу ещё не засеяли, а тренажёр уже работает."""
     engine, Session = _make_session(tmp_path, "empty_terminal.db")
     monkeypatch.setattr(db_source, "SessionLocal", Session)
     try:
         with TestClient(app) as c:
-            res = c.get("/api/lounge/terminal/linux/state")
-            assert res.status_code == 503
-            assert "not seeded" in res.json()["detail"]
+            state = c.get(f"/api/lounge/terminal/{kind}/state")
+            assert state.status_code == 200
+            assert [m["title"] for m in state.json()["missions"]] == [m["title"] for m in MISSIONS_BY_KIND[kind]]
+            assert c.get(f"/api/lounge/terminal/{kind}/reference").status_code == 200
     finally:
         engine.dispose()
 
