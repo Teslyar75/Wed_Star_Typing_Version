@@ -38,6 +38,7 @@ from app.api_achievements import router as achievements_router
 from app.api_language_learning import router as language_learning_router
 from app.api_language_lists import router as language_lists_router
 from app.api_typing_cards import router as typing_cards_router
+from app.api_courses import router as courses_router
 from app.api_lounge import router as lounge_router
 from app.api_trainers import router as trainers_router
 from app.api_trainer_progress import router as trainer_progress_router
@@ -129,6 +130,7 @@ app.include_router(slideshow_router)
 app.include_router(journal_router)  # журнал занятий всех приложений
 app.include_router(slides_router)  # свои фотографии пилота
 app.include_router(lounge_router)
+app.include_router(courses_router)
 app.include_router(trainers_router)
 app.include_router(trainer_progress_router)
 app.include_router(terraformer_router)

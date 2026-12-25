@@ -11,6 +11,10 @@
   flex: 1 1 auto;
 }
 
+.term-entry-info {
+  white-space: pre-wrap;
+}
+
 .term-page-head {
   display: flex;
   align-items: baseline;
@@ -513,7 +517,11 @@
 }
 
 @media (max-width: 760px) {
-  .term-page-head {
+  .term-entry-info {
+  white-space: pre-wrap;
+}
+
+.term-page-head {
     align-items: flex-start;
   }
 

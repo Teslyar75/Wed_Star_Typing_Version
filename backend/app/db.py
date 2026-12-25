@@ -83,6 +83,7 @@ def init_db() -> None:
     from app import accounts_models as _accounts  # noqa: F401 — аккаунты, успехи, рейтинг
     from app import book_cards as _book_cards  # noqa: F401 — карточки предложений из книг
     from app.lounge_sim import engine as _term_eng  # noqa: F401 — терминальные тренажёры
+    from app import api_courses as _courses  # noqa: F401 — прогресс курсов «Отдыха»
 
     _journal.install()
     Base.metadata.create_all(bind=engine)

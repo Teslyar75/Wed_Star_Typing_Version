@@ -44,6 +44,7 @@ describe("LoungePanel", () => {
       "docker",
       "linux",
       "powershell",
+      "sql", "mongo", "python", "golang", "datascience", "ml", "neural", "pytorch",
     ]);
 
     await act(async () => {
