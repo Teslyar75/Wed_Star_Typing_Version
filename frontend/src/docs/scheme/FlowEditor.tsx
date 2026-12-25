@@ -1,5 +1,5 @@
 /** Редактор блок-схемы: фигуры, стрелки, масштаб, выравнивание. Правила правок — model.ts, рисунок — scene.ts. */
-import { type KeyboardEvent, type PointerEvent, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { type KeyboardEvent, memo, type PointerEvent, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { t } from "../../i18n";
 import { MenuButton, type MenuItem, MenuList } from "./Menu";
 import { type AlignHow, FlowModel, snap } from "./model";
@@ -23,6 +23,16 @@ type Drag =
   | { mode: "size"; id: string; dx: number; dy: number }
   | { mode: "link"; from: string; side: Side; x: number; y: number };
 type Editing = { id: string; edge: boolean; x: number; y: number; w: number; h: number; text: string };
+
+/** Фигура или стрелка (у неё есть путь): перерисовывается, только когда сменился её рисунок. */
+const Part = memo(function Part({ id, items, pts, on }: { id: string; items: Prim[]; pts?: number[][]; on?: boolean }) {
+  return (
+    <g data-ref={id} className={pts ? "sch-edge" + (on ? " on" : "") : "sch-node"}>
+      {pts ? <polyline className="sch-reach" points={pts.join(" ")} /> : null}
+      <Shapes items={items} />
+    </g>
+  );
+});
 
 /** Свой буфер: фигуры переносятся и между схемами. */
 let clip: Flow | null = null;
@@ -50,26 +60,36 @@ export default function FlowEditor({ data, onChange, onClose, onExport }: Editor
 
   // -- рисунок: у каждой фигуры и стрелки свой готовый набор, меняется только затронутое
   const cache = useRef(new Map<string, { key: string; items: Prim[]; pts?: number[][] }>());
-  const nodeKeys = new Map(model.nodes.map((n) => [n.id, `${n.shape}|${n.x}|${n.y}|${n.w}|${n.h}|${n.color}|${n.text}`]));
+  const nodeKey = (n: FlowNode) => `${n.shape}|${n.x}|${n.y}|${n.w}|${n.h}|${n.color}|${n.text}`;
   const byId = new Map(model.nodes.map((n) => [n.id, n]));
   const moving = drag?.mode === "move" && drag.moved;
+  // при перетаскивании остальные фигуры и стрелки стоят: их готовый рисунок даже не сверяем
+  const still = (...ids: string[]) => drag?.mode === "move" && drag.moved && !ids.some((id) => drag.ids.has(id));
   const drawnNode = (n: FlowNode) => {
-    const key = nodeKeys.get(n.id)!;
     let got = cache.current.get(n.id);
+    if (got && still(n.id)) return got.items;
+    const key = nodeKey(n);
     if (got?.key !== key) {
       got = { key, items: nodeScene(n) };
       cache.current.set(n.id, got);
     }
     return got.items;
   };
-  const allKey = moving ? "" : [...nodeKeys.values()].join(";");
+  // номер расстановки растёт, когда сдвинулась любая фигура: по нему стрелка узнаёт, что пора обойти препятствия заново
+  const layout = useRef({ key: "", n: 0 });
+  if (!moving) {
+    const key = model.nodes.map(nodeKey).join(";");
+    if (key !== layout.current.key) layout.current = { key, n: layout.current.n + 1 };
+  }
   const drawnEdge = (e: FlowEdge) => {
-    const own = `${JSON.stringify(e)}|${nodeKeys.get(e.from)}|${nodeKeys.get(e.to)}`;
     let got = cache.current.get(e.id);
+    if (got && still(e.from, e.to)) return got;
+    const own = `${JSON.stringify(e)}|${nodeKey(byId.get(e.from)!)}|${nodeKey(byId.get(e.to)!)}`;
     // на лету обход чужих фигур не считаем: точный путь — когда фигуру отпустили
-    if (!got || (moving ? !got.key.startsWith(own) : got.key !== own + "#" + allKey)) {
+    if (!got || (moving ? !got.key.startsWith(own) : got.key !== `${own}#${layout.current.n}`)) {
       const others = moving ? [] : obstacles(model.data, e);
-      got = { key: own + "#" + allKey, items: edgeScene(e, byId, others), pts: edgeRoute(e, byId, others) };
+      const items = edgeScene(e, byId, others);
+      got = { key: `${own}#${moving ? 0 : layout.current.n}`, items, pts: (items[0] as { pts: number[][] }).pts };
       cache.current.set(e.id, got);
     }
     return got;
@@ -434,11 +454,7 @@ export default function FlowEditor({ data, onChange, onClose, onExport }: Editor
     ? `${t("Стрелка")}: ${byId.get(edge.from)?.text || "…"} → ${byId.get(edge.to)?.text || "…"}`
     : single ? `${names[single.shape]}: ${single.text}` : "";
   const colors = useMemo(colorNames, []);
-  const drawNode = (n: FlowNode) => (
-    <g key={n.id} data-ref={n.id} className="sch-node">
-      <Shapes items={drawnNode(n)} />
-    </g>
-  );
+  const drawNode = (n: FlowNode) => <Part key={n.id} id={n.id} items={drawnNode(n)} />;
 
   return (
     <div className="sch" data-testid="sch-flow">
@@ -468,12 +484,7 @@ export default function FlowEditor({ data, onChange, onClose, onExport }: Editor
             {model.nodes.filter((n) => n.shape === "frame").map(drawNode)}
             {model.edges.map((e) => {
               const d = drawnEdge(e);
-              return (
-                <g key={e.id} data-ref={e.id} className={"sch-edge" + (e.id === model.edge ? " on" : "")}>
-                  <polyline className="sch-reach" points={d.pts!.join(" ")} />
-                  <Shapes items={d.items} />
-                </g>
-              );
+              return <Part key={e.id} id={e.id} items={d.items} pts={d.pts} on={e.id === model.edge} />;
             })}
             {model.nodes.filter((n) => n.shape !== "frame").map(drawNode)}
             {model.selected().map((n) => <rect key={n.id} className="sch-sel" x={n.x - 4} y={n.y - 4} width={n.w + 8} height={n.h + 8} />)}

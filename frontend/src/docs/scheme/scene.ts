@@ -12,7 +12,7 @@ const LINE = 18;
 const CHAR = 0.6;
 const STUB = 18;
 const AROUND = 26;
-export const AVOID_LIMIT = 300;
+export const AVOID_LIMIT = 200_000;
 export const DESKTOP = 1200;
 export const PHONE = 390;
 
@@ -251,7 +251,7 @@ export function edgeScene(e: FlowEdge, byId: Map<string, FlowNode>, others: Flow
 }
 
 export function obstacles(data: Flow, e: FlowEdge): FlowNode[] {
-  if (data.nodes.length > AVOID_LIMIT) return [];
+  if (data.nodes.length * data.edges.length > AVOID_LIMIT) return [];
   return data.nodes.filter((n) => n.shape !== "frame" && n.id !== e.from && n.id !== e.to);
 }
 
