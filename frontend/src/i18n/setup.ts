@@ -4,6 +4,8 @@ import { initReactI18next } from "react-i18next";
 /** UI-ключи + stamina JSON (ключ = русская фраза). */
 const UI: Record<string, Record<string, string>> = {
   ru: {
+    cards_no_place: "Предложения из карточек · место в книге не меняется",
+    debrief_book: "▶ Продолжить книгу",
     lang_group_path: "Путь",
     ach_mission: "Первая миссия",
     ach_mission_d: "пройдена первая миссия печати",
@@ -1346,7 +1348,7 @@ const UI: Record<string, Record<string, string>> = {
     lib_stats_bi:
       "ОРИГИНАЛ   {0} зн. · {1} слов\nПЕРЕВОД    {2} слов\nЧТЕНИЕ     слово {3} ({4}%)",
     lib_stats:
-      "ВЕРСИЯ ДЛЯ ЧТЕНИЯ   {0} зн. · {1} слов\nВЕРСИЯ ДЛЯ ПЕЧАТИ   {0} зн.\nЧТЕНИЕ              слово {2} ({3}%)\nПЕЧАТЬ              знак 0 (0%)",
+      "ВЕРСИЯ ДЛЯ ЧТЕНИЯ   {0} зн. · {1} слов\nВЕРСИЯ ДЛЯ ПЕЧАТИ   {0} зн.\nЧТЕНИЕ              слово {2} ({3}%)\nПЕЧАТЬ              знак {4} ({5}%)",
     lib_paste_title: "Вставить текст",
     lib_paste_untitled: "Вставка",
     lib_save_paste: "СОХРАНИТЬ В БИБЛИОТЕКУ",
@@ -1618,6 +1620,8 @@ const UI: Record<string, Record<string, string>> = {
     en_lesson_frequency_plugin_hint: "Частотные наборы выбранного языка. Слова приходят из плагина.",
 },
   en: {
+    cards_no_place: "Sentences from cards · your place in the book stays the same",
+    debrief_book: "▶ Continue the book",
     lang_group_path: "Path",
     ach_mission: "First mission",
     ach_mission_d: "first typing mission completed",
@@ -2966,7 +2970,7 @@ const UI: Record<string, Record<string, string>> = {
     lib_stats_bi:
       "ORIGINAL   {0} ch · {1} words\nTRANSLATION {2} words\nREADING    segment {3} ({4}%)",
     lib_stats:
-      "READING VERSION   {0} ch · {1} words\nREADING            segment {2} ({3}%)",
+      "READING VERSION   {0} ch · {1} words\nREADING           segment {2} ({3}%)\nTYPING            character {4} ({5}%)",
     lib_paste_title: "Paste text",
     lib_paste_untitled: "Paste",
     lib_save_paste: "SAVE TO LIBRARY",
@@ -3240,6 +3244,8 @@ const UI: Record<string, Record<string, string>> = {
     en_lesson_frequency_plugin_hint: "Frequency sets of the selected language. Words come from the plugin.",
   },
   uk: {
+    cards_no_place: "Речення з карток · місце в книзі не змінюється",
+    debrief_book: "▶ Продовжити книгу",
     lang_group_path: "Шлях",
     ach_mission: "Перша місія",
     ach_mission_d: "пройдено першу місію друку",
@@ -4765,7 +4771,7 @@ const UI: Record<string, Record<string, string>> = {
     lib_words_short: "сл.",
     lib_bi_note: "Готовий переклад ({0}→{1}, {2}). Без редагування тексту, без друку, без UPLINK «2 МОВИ». Гіпердрайв — вибір мови потоку, без перекладу під словом.",
     lib_stats_bi: "ОРИГІНАЛ   {0} зн. · {1} слів\nПЕРЕКЛАД   {2} слів\nЧИТАННЯ    слово {3} ({4}%)",
-    lib_stats: "ВЕРСІЯ ДЛЯ ЧИТАННЯ   {0} зн. · {1} слів\nВЕРСІЯ ДЛЯ ДРУКУ     {0} зн.\nЧИТАННЯ              слово {2} ({3}%)\nДРУК                 знак 0 (0%)",
+    lib_stats: "ВЕРСІЯ ДЛЯ ЧИТАННЯ   {0} зн. · {1} слів\nВЕРСІЯ ДЛЯ ДРУКУ     {0} зн.\nЧИТАННЯ              слово {2} ({3}%)\nДРУК                 знак {4} ({5}%)",
     lib_paste_title: "Вставити текст",
     lib_paste_untitled: "Вставка",
     lib_save_paste: "ЗБЕРЕГТИ В БІБЛІОТЕКУ",
@@ -4853,6 +4859,8 @@ const UI: Record<string, Record<string, string>> = {
     en_lesson_frequency_plugin_hint: "Частотні набори обраної мови. Слова надходять із плагіна.",
   },
   de: {
+    cards_no_place: "Sätze aus Karten · deine Stelle im Buch bleibt",
+    debrief_book: "▶ Buch fortsetzen",
     lang_group_path: "Lernweg",
     ach_mission: "Erste Mission",
     ach_mission_d: "erste Tippmission abgeschlossen",
@@ -6341,7 +6349,7 @@ const UI: Record<string, Record<string, string>> = {
     lib_words_short: "Wö.",
     lib_bi_note: "Fertige Übersetzung ({0}→{1}, {2}). Keine Bearbeitung, kein Tippen, kein UPLINK „2 SPRACHEN“. Der Hyperantrieb wählt die Stromsprache, ohne Übersetzung unter dem Wort.",
     lib_stats_bi: "ORIGINAL   {0} Z. · {1} Wörter\nÜBERSETZUNG {2} Wörter\nLESEN      Wort {3} ({4} %)",
-    lib_stats: "LESEFASSUNG    {0} Z. · {1} Wörter\nTIPPFASSUNG    {0} Z.\nLESEN          Wort {2} ({3} %)\nTIPPEN         Zeichen 0 (0 %)",
+    lib_stats: "LESEFASSUNG    {0} Z. · {1} Wörter\nTIPPFASSUNG    {0} Z.\nLESEN          Wort {2} ({3} %)\nTIPPEN         Zeichen {4} ({5} %)",
     lib_paste_title: "Text einfügen",
     lib_paste_untitled: "Eingefügt",
     lib_save_paste: "IN DIE BIBLIOTHEK SPEICHERN",
@@ -6466,6 +6474,8 @@ const UI: Record<string, Record<string, string>> = {
     en_lesson_frequency_plugin_hint: "Häufigkeitssets der gewählten Sprache. Die Wörter kommen aus dem Plugin.",
   },
   es: {
+    cards_no_place: "Frases de las tarjetas · tu lugar en el libro no cambia",
+    debrief_book: "▶ Continuar el libro",
     lang_group_path: "Ruta",
     ach_mission: "Primera misión",
     ach_mission_d: "primera misión de mecanografía completada",
@@ -7067,6 +7077,8 @@ const UI: Record<string, Record<string, string>> = {
     en_lesson_frequency_plugin_hint: "Conjuntos de frecuencia del idioma seleccionado. Las palabras vienen del plugin.",
   },
   fr: {
+    cards_no_place: "Phrases des cartes · votre place dans le livre ne change pas",
+    debrief_book: "▶ Continuer le livre",
     lang_group_path: "Parcours",
     ach_mission: "Première mission",
     ach_mission_d: "première mission de frappe terminée",
@@ -7668,6 +7680,8 @@ const UI: Record<string, Record<string, string>> = {
     en_lesson_frequency_plugin_hint: "Ensembles de fréquence de la langue choisie. Les mots viennent du plugin.",
   },
   it: {
+    cards_no_place: "Frasi dalle schede · il punto nel libro non cambia",
+    debrief_book: "▶ Continua il libro",
     lang_group_path: "Percorso",
     ach_mission: "Prima missione",
     ach_mission_d: "prima missione di battitura completata",

@@ -1,6 +1,7 @@
 /** Окно «Предложения из карточек слов» — порт stamina/english/typing_cards_dialog.py. */
 import { useEffect, useState } from "react";
 import { t } from "../i18n";
+import Tr from "../i18n/lazyTr";
 import {
   CARD_LANGS,
   fetchCardSentences,
@@ -31,9 +32,9 @@ const LS = "st_cargo_cards_opts";
 type Opts = { lang: string; source: string; perWord: number; total: number };
 
 function loadOpts(): Opts {
-  const def: Opts = { lang: "en", source: "study", perWord: 1, total: 20 };
+  const def: Opts = { lang: "en", source: "lesson", perWord: 1, total: 20 };
   try {
-    return { ...def, ...(JSON.parse(localStorage.getItem(LS) || "{}") as Partial<Opts>) };
+    return { ...def, ...(JSON.parse(localStorage.getItem(LS) || "{}") as Partial<Opts>), source: "lesson" }; // всегда с текущего урока
   } catch {
     return def;
   }
@@ -120,9 +121,17 @@ export default function CardSentencesModal({ onClose, onText }: Props) {
           )}
         </p>
         <div className="card-sents-row" data-row="lang">
-          {CARD_LANGS.map((c) => pick(opts.lang === c, t(LANG_TITLE[c]!), () => change({ lang: c, source: "study" }), c))}
+          {CARD_LANGS.map((c) => pick(opts.lang === c, t(LANG_TITLE[c]!), () => change({ lang: c, source: "lesson" }), c))}
         </div>
         <div className="card-sents-row" data-row="source">
+          {page?.lesson
+            ? pick(
+                page.source === "lesson",
+                `${t("ТЕКУЩИЙ УРОК")} ${page.lesson.level} · ${page.lesson.index} · ${page.lesson.count}`,
+                () => change({ source: "lesson" }),
+                "lesson",
+              )
+            : null}
           {(page?.sources ?? []).map((s) =>
             pick(
               page!.source === s.id,
@@ -140,6 +149,11 @@ export default function CardSentencesModal({ onClose, onText }: Props) {
         </div>
         <div className="card-sents-row">
           <strong className="card-sents-info" role="status">
+            {!msg && page?.source === "lesson" && page.lesson ? (
+              <>
+                <Tr text={page.lesson.topic.ru} /> ·{" "}
+              </>
+            ) : null}
             {info}
           </strong>
           <button type="button" className="hud-btn" aria-label="◀" disabled={offset <= 0} onClick={() => setOffset(Math.max(0, offset - opts.total))}>

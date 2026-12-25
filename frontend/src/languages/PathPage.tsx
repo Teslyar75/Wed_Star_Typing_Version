@@ -10,9 +10,9 @@ import SpeakButton from "../english/SpeakButton";
 import { PROGRESS_EVENT } from "../mobileModule/moduleBridge";
 import { isAbortError } from "../shell/requestEpoch";
 import {
-  fetchCard, fetchLesson, fetchLevel, PathError, postResult,
+  fetchCard, fetchLesson, fetchLevel, PathError, placeKey, postResult, readPlace,
   type PathBlock, type PathCard, type PathInfo, type PathItem, type PathKind, type PathLesson, type PathLevel,
-  type PathResult, type PathStatus, type PathTitle,
+  type PathPlace as Place, type PathResult, type PathStatus, type PathTitle,
 } from "./pathApi";
 import type { DrillLaunch } from "./DrillsPage";
 import "./path.css";
@@ -21,19 +21,6 @@ const LOCALE: Record<string, string> = { en: "en-US", de: "de-DE", fr: "fr-FR", 
 const STATUSES: PathStatus[] = ["not_started", "in_progress", "mastered", "needs_review"];
 /** Карточек в маленьком блоке — как в модуле. */
 const MINI = 6;
-
-type Place = { level: string; n: number };
-const placeKey = (code: string) => `st_path:${code}`;
-
-function readPlace(code: string): Place {
-  try {
-    const v = JSON.parse(localStorage.getItem(placeKey(code)) || "null") as Place | null;
-    if (v && typeof v.level === "string" && Number.isInteger(v.n) && v.n > 0) return v;
-  } catch {
-    /* битое значение или приватный режим */
-  }
-  return { level: "", n: 0 };
-}
 
 const fill = (key: string, ...args: (string | number)[]) =>
   args.reduce<string>((s, a, i) => s.replace(`{${i}}`, String(a)), t(key));
