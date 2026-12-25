@@ -7,6 +7,9 @@
 .course-guest, .course-foot { margin: 0; font-size: 0.82rem; }
 .course-body { display: grid; grid-template-columns: minmax(200px, 270px) minmax(0, 1fr); gap: 0.6rem; flex: 1 1 auto; min-height: 0; }
 .course-menu, .course-main { overflow: auto; min-height: 0; padding: 0.6rem; }
+/* Панели прокручиваются сами: рамка-псевдоэлемент уехала бы вместе с текстом, поэтому рамка обычная. */
+.course-body > .inst-panel { border: 1px solid var(--st-line); background: var(--st-panel); }
+.course-body > .inst-panel::before, .course-body > .inst-panel::after { display: none; }
 .course-menu .lab { margin: 0.7rem 0 0.25rem; }
 .course-menu > div:first-child .lab { margin-top: 0; }
 .course-lesson { display: flex; justify-content: space-between; gap: 0.5rem; width: 100%; padding: 0.4rem 0.5rem; border: 0; border-left: 2px solid transparent; background: none; color: var(--st-text); font: inherit; font-size: 0.88rem; text-align: left; cursor: pointer; }
@@ -48,6 +51,8 @@
 .course-output .note { color: #ffd166; }
 .course-output .err { color: #ff8a80; }
 .course-output img { max-width: 100%; background: #fff; }
+.course-live { box-sizing: border-box; width: 100%; height: 320px; margin: 0.5rem 0; border: 1px solid var(--st-line); background: #fff; resize: vertical; }
+.course-frame-hidden { position: fixed; left: -10000px; top: 0; width: 640px; height: 380px; border: 0; }
 @media (max-width: 760px) {
   .course-body { grid-template-columns: minmax(0, 1fr); }
   .course-menu { max-height: 9.5rem; }

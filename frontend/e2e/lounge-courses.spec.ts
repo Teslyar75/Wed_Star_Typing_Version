@@ -68,3 +68,42 @@ test("Linux: подсказка, частичный шаг и переход к 
   await expect(page.locator(".term-welcome-title").last()).toContainText("Миссия 2");      // задание — под разбором
   await page.screenshot({ path: "test-results/linux.png" });
 });
+
+test("JavaScript: страница живая, решение засчитано, вечный цикл остановлен", async ({ page }) => {
+  await openCourse(page, "javascript");
+  await page.locator(".course-lesson", { hasText: "Состояние и хранение" }).click();
+  const code = `const value = document.querySelector("#value"), minus = document.querySelector("#minus");
+let n = 0;
+const draw = () => { value.textContent = n; minus.disabled = n === 0; };
+const add = (d) => { n = Math.max(0, n + d); localStorage.setItem("count", n); draw(); };
+function start() { n = Math.max(0, parseInt(localStorage.getItem("count"), 10) || 0); draw(); }
+document.querySelector("#plus").addEventListener("click", () => add(1));
+minus.addEventListener("click", () => add(-1));
+start();`;
+  const out = await solve(page, "2", code);
+  await expect(out.locator(".ok")).toBeVisible(SLOW);
+  const live = page.frameLocator("[data-testid=course-live]");
+  await live.locator("#plus").click();
+  await live.locator("#plus").click();
+  await expect(live.locator("#value")).toHaveText("2");
+  await page.screenshot({ path: "test-results/course-js.png" });
+  await solve(page, "2", "while (true) {}");
+  await page.waitForTimeout(1000);
+  await expect(page.locator(".course-next")).toBeEnabled();      // страница курса не зависла
+  await expect(out).toContainText("бесконечный цикл", SLOW);
+});
+
+test("CSS и HTML: проверка вида страницы, рамка не видит сайт", async ({ page }) => {
+  await openCourse(page, "css");
+  await page.locator(".course-lesson", { hasText: "Блочная модель" }).click();
+  const out = await solve(page, "3", ".card { width: 300px; padding: 20px; border: 2px solid black; margin: 0 auto; } .card p { margin: 0; }");
+  await expect(out).toContainText("box-sizing", SLOW);
+  await solve(page, "3", ".card { box-sizing: border-box; width: 300px; padding: 20px; border: 2px solid black; margin: 0 auto; } .card p { margin: 0; }");
+  await expect(out.locator(".ok")).toBeVisible(SLOW);
+  await page.screenshot({ path: "test-results/course-css.png" });
+  await openCourse(page, "javascript");
+  await page.locator(".course-steps button", { hasText: /^3$/ }).click();
+  await page.locator("[data-testid=course-editor]").fill("let r; try { r = parent.document.title } catch (e) { r = e.name } console.log(r)");
+  await page.keyboard.press("F5");
+  await expect(out).toContainText("SecurityError", SLOW);
+});

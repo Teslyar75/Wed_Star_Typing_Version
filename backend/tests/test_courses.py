@@ -9,6 +9,7 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
+from app import api_courses
 from app.lounge_courses import loader, progress, py_harness
 from app.main import app
 
@@ -41,7 +42,7 @@ def test_answers_are_not_sent_with_tasks(pilot, course):
             assert not {"solution", "right", "accept", "check", "hint", "explain"} & set(it), it["id"]
 
 
-@pytest.mark.parametrize("course", [c for c, lang in loader.COURSES if lang != "python"])
+@pytest.mark.parametrize("course", [c for c, lang in loader.COURSES if lang not in api_courses.CLIENT])
 def test_solutions_pass_and_score_once(pilot, course, monkeypatch):
     from app import limits
     monkeypatch.setattr(limits, "hit", lambda *a, **k: None)
@@ -75,6 +76,17 @@ def test_python_never_runs_on_the_server(pilot):
     assert job["code"] == marker and job["mode"] == "check"
     source = (loader.DIR.parent.parent / "api_courses.py").read_text(encoding="utf-8")
     assert "py_harness.run_job" not in source and "exec(" not in source
+
+
+@pytest.mark.parametrize("course", ["html", "css", "javascript"])
+def test_pages_run_only_in_the_browser(pilot, course):
+    it = _code(course)[0]
+    body = {"code": it["solution"], "item": it["id"]}
+    assert pilot.post(f"{BASE}/{course}/run", json=body).status_code == 422
+    task = pilot.post(f"{BASE}/{course}/job", json=body).json()
+    assert task["rule"] == "" and task["job"]["check"] == it["check"] and task["job"]["lang"] == loader.LANG[course]
+    assert pilot.post(f"{BASE}/{course}/result", json={"item": it["id"], "ok": True}).json()["xp_gained"] == it["xp"]
+    assert "runWebJob" in pilot.get(f"{BASE}/harness.js").json()["source"]
 
 
 def test_browser_flow_for_python(pilot):

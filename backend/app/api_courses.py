@@ -3,7 +3,8 @@
 Содержание и проверка — копия десктопного ``stamina/lounge/courses`` (tools/sync_lounge.py).
 SQL, mongosh и Go исполняют учебные стенды на сервере: SQLite в памяти и собственные
 интерпретаторы с лимитами. **Python сервер не исполняет никогда** — его запускает Pyodide
-в браузере ученика, а сервер отдаёт задание и записывает результат.
+в браузере ученика, а сервер отдаёт задание и записывает результат. Так же с HTML, CSS и JavaScript:
+их выполняет изолированная рамка на странице курса.
 """
 from __future__ import annotations
 
@@ -29,6 +30,8 @@ router = APIRouter(prefix="/api/lounge/courses", tags=["lounge-courses"])
 #: Одновременно считающихся программ: стенды занимают процессор, остальным страницам он тоже нужен.
 _SLOTS = threading.BoundedSemaphore(3)
 MAX_DRAFT = 20_000
+#: Код на этих языках исполняет браузер ученика.
+CLIENT = ("python", *loader.WEB)
 
 
 class LoungeCourseProgress(Base):
@@ -121,7 +124,8 @@ def _public(it: dict) -> dict:
     if it["kind"] == "quiz":
         out["options"] = it["options"]
     if it["kind"] == "code":
-        out |= {"title": it["title"], "start": it["start"], "need": it["need"].split(), "hints": len(it["hint"])}
+        out |= {"title": it["title"], "start": it["start"], "need": it["need"].split(),
+                "page": it["page"], "hints": len(it["hint"])}
     return out
 
 
@@ -136,6 +140,12 @@ def courses(db: Session = Depends(get_db), pilot: Pilot | None = Depends(get_opt
 def harness() -> dict:
     """Обвязка запуска Python для Pyodide — та же, что на десктопе."""
     return {"source": (loader.DIR.parent / "py_harness.py").read_text(encoding="utf-8")}
+
+
+@router.get("/harness.js")
+def web_harness() -> dict:
+    """Обвязка запуска HTML, CSS и JavaScript — та же, что на десктопе."""
+    return {"source": (loader.DIR.parent / "web_harness.js").read_text(encoding="utf-8")}
 
 
 @router.get("/{course}")
@@ -167,9 +177,9 @@ def answer(course: str, body: AnswerIn, db: Session = Depends(get_db),
 @router.post("/{course}/run")
 def run(course: str, body: CodeIn, request: Request, db: Session = Depends(get_db),
         pilot: Pilot | None = Depends(get_optional_pilot)) -> dict:
-    """SQL, mongosh и Go. Для Python — /job и /result."""
-    if loader.LANG[_course(course)] == "python":
-        raise HTTPException(422, "python runs in the browser")
+    """SQL, mongosh и Go. Для Python и веб-страниц — /job и /result."""
+    if loader.LANG[_course(course)] in CLIENT:
+        raise HTTPException(422, "this code runs in the browser")
     limits.hit(f"course:{pilot.id if pilot else client_ip(request)}", 40, 60)
     it = _item(course, body.item) if body.item else None
     if it is not None and it["kind"] != "code":
@@ -189,14 +199,15 @@ def run(course: str, body: CodeIn, request: Request, db: Session = Depends(get_d
 
 @router.post("/{course}/job")
 def job(course: str, body: CodeIn) -> dict:
-    """Задание для Pyodide. ``rule`` — замечание о способе решения, если результат верный."""
-    if loader.LANG[_course(course)] != "python":
-        raise HTTPException(422, "not a python course")
+    """Задание для браузера. ``rule`` — замечание о способе решения, если результат верный."""
+    lang = loader.LANG[_course(course)]
+    if lang not in CLIENT:
+        raise HTTPException(422, "this code runs on the server")
     it = _item(course, body.item) if body.item else None
     if it is not None and it["kind"] != "code":
         raise HTTPException(422, "not a code task")
-    return {"job": checker.python_job(it, body.code),
-            "rule": checker.rules(it, body.code, "python") if it else "", "after": it["after"] if it else ""}
+    return {"job": checker.python_job(it, body.code) if lang == "python" else checker.web_job(lang, it, body.code),
+            "rule": checker.rules(it, body.code, lang) if it else "", "after": it["after"] if it else ""}
 
 
 @router.post("/{course}/result")
@@ -204,8 +215,8 @@ def result(course: str, body: ResultIn, db: Session = Depends(get_db),
            pilot: Pilot | None = Depends(get_optional_pilot)) -> dict:
     """Итог проверки из браузера: курс учебный, поэтому клиенту здесь верят на слово."""
     it = _item(course, body.item)
-    if loader.LANG[course] != "python" or it["kind"] != "code":
-        raise HTTPException(422, "not a python task")
+    if loader.LANG[course] not in CLIENT or it["kind"] != "code":
+        raise HTTPException(422, "not a browser task")
     return _record(_State(db, pilot, course), it, body.ok)
 
 

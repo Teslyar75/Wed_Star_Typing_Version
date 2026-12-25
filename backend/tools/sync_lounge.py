@@ -14,7 +14,7 @@ from pathlib import Path
 APP = Path(__file__).resolve().parents[1] / "app"
 SIM = ("docker_sim.py", "docker_reference.py", "linux_sim.py", "linux_reference.py", "ps_sim.py",
        "powershell_reference.py", "terminal_sim.py", "terminal_missions.py", "safe_regex.py")
-COURSE = ("__init__.py", "loader.py", "checker.py", "progress.py", "py_harness.py", "sql_run.py", "mongo_sim.py",
+COURSE = ("__init__.py", "loader.py", "checker.py", "progress.py", "py_harness.py", "web_harness.js", "sql_run.py", "mongo_sim.py",
           "go_interp.py", "go_parse.py", "go_run.py")
 
 

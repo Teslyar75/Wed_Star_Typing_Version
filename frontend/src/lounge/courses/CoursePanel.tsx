@@ -4,13 +4,15 @@ import useFullscreenControl from "../useFullscreenControl";
 import { call, runCode, type Brief, type Course, type Item, type RunResult } from "./api";
 import { ct } from "./courseI18n";
 import Markdown from "./Markdown";
+import { SANDBOX } from "./webRunner";
 import "./course.css";
 
-export const COURSE_IDS = ["sql", "mongo", "python", "golang", "datascience", "ml", "neural", "pytorch"] as const;
+export const COURSE_IDS = ["sql", "mongo", "python", "golang", "datascience", "ml", "neural", "pytorch",
+  "algorithms", "patterns", "architecture", "html", "css", "javascript"] as const;
 export type CourseId = (typeof COURSE_IDS)[number];
 
-const LANG_NAMES = { sql: "SQL · SQLite", mongo: "mongosh", go: "Go", python: "Python" };
-const INDENT = { sql: "  ", mongo: "  ", go: "\t", python: "    " };
+const LANG_NAMES = { sql: "SQL · SQLite", mongo: "mongosh", go: "Go", python: "Python", html: "HTML", css: "CSS", js: "JavaScript" };
+const INDENT = { sql: "  ", mongo: "  ", go: "\t", python: "    ", html: "  ", css: "  ", js: "  " };
 
 type Verdict = { ok: boolean; text: string; explain?: string };
 type Props = { id: CourseId; onLobby: () => void; onScore?: (score: number) => void };
@@ -300,7 +302,8 @@ export default function CoursePanel({ id, onLobby, onScore }: Props) {
                 {result?.error && <pre className="err">{result.error}</pre>}
                 {result?.output && <pre>{result.output}</pre>}
                 {result?.image && <img src={`data:image/png;base64,${result.image}`} alt={item.title} />}
-                {result && !result.ok && !result.output && !result.error && !result.message && !result.image && <p className="note">{ct("no_output")}</p>}
+                {result?.live && <iframe className="course-live" sandbox={SANDBOX} srcDoc={result.live} title={ct("live")} data-testid="course-live" />}
+                {result && !result.ok && !result.output && !result.error && !result.message && !result.image && !result.live && <p className="note">{ct("no_output")}</p>}
               </div>
             </section>
           )}

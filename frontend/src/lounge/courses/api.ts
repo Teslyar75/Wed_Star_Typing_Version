@@ -1,5 +1,6 @@
-/** Запросы курсов и запуск кода: SQL, mongosh и Go — на сервере, Python — в браузере. */
+/** Запросы курсов и запуск кода: SQL, mongosh и Go — на сервере, Python и веб-страницы — в браузере. */
 import { ct } from "./courseI18n";
+import { runWeb, webPage, type WebJob } from "./webRunner";
 
 export type Item = {
   id: string;
@@ -10,13 +11,14 @@ export type Item = {
   title?: string;
   start?: string;
   need?: string[];
+  page?: string;
   hints?: number;
 };
 export type Lesson = { id: string; title: string; module: string; theory: string; items: Item[] };
 export type Brief = { done: string[]; due: string[]; score: number; saved: boolean };
 export type Course = Brief & {
   id: string;
-  lang: "sql" | "mongo" | "go" | "python";
+  lang: "sql" | "mongo" | "go" | "python" | "html" | "css" | "js";
   lessons: Lesson[];
   lesson: string;
   drafts: Record<string, string>;
@@ -27,6 +29,10 @@ export type RunResult = {
   ok: boolean;
   message: string;
   image: string;
+  /** страница ученика целиком — показать живой */
+  live?: string;
+  /** остановлен вечный цикл: живую страницу не показываем, она бы снова зависла */
+  endless?: boolean;
   after?: string;
   xp_gained?: number;
 } & Partial<Brief>;
@@ -48,6 +54,8 @@ export async function call<T>(path: string, body?: unknown, method = body === un
 
 let worker: Worker | null = null;
 let harness = "";
+let webHarness = "";
+const isWeb = (lang: Course["lang"]) => lang === "html" || lang === "css" || lang === "js";
 
 function stopPython(): void {
   worker?.terminate();
@@ -95,6 +103,7 @@ export async function runCode(
   course: Course, item: Item, code: string, check: boolean, onStatus: (text: string) => void,
 ): Promise<RunResult> {
   const body = { code, item: check ? item.id : "" };
+  if (isWeb(course.lang)) return runPage(course, item, code, check, onStatus);
   if (course.lang !== "python") {
     onStatus(ct("running"));
     return call<RunResult>(`/${course.id}/run`, body);
@@ -104,6 +113,25 @@ export async function runCode(
   let result = await runPython(job, item.need ?? [], onStatus);
   if (!check) return result;
   if (result.ok && rule) result = { ...result, ok: false, message: rule };
+  return record(course, item, result, after);
+}
+
+async function record(course: Course, item: Item, result: RunResult, after: string): Promise<RunResult> {
   const saved = await call<Brief & { xp_gained: number }>(`/${course.id}/result`, { item: item.id, ok: result.ok });
   return { ...result, ...saved, after: result.ok ? after : "" };
+}
+
+/** HTML, CSS, JavaScript: проверка — в скрытой рамке, готовую страницу показываем живой. */
+async function runPage(
+  course: Course, item: Item, code: string, check: boolean, onStatus: (text: string) => void,
+): Promise<RunResult> {
+  onStatus(ct("running"));
+  webHarness ||= (await call<{ source: string }>("/harness.js")).source;
+  const plain: WebJob = { lang: course.lang, code, page: item.page ?? "", mode: "run" };
+  const task = check ? await call<{ job: WebJob; rule: string; after: string }>(`/${course.id}/job`, { code, item: item.id }) : null;
+  let result = await runWeb(webHarness, task?.job ?? plain);
+  if ((course.lang !== "js" || item.page) && !result.endless && result.error !== ct("web_slow")) result.live = webPage(webHarness, plain);
+  if (!task) return result;
+  if (result.ok && task.rule) result = { ...result, ok: false, message: task.rule };
+  return record(course, item, result, task.after);
 }

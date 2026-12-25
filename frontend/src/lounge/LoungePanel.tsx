@@ -28,6 +28,7 @@ type GameMeta = {
 
 const COURSE_TONES: Record<CourseId, GameMeta["tone"]> = {
   sql: "cyan", mongo: "ok", python: "amber", golang: "cyan", datascience: "ok", ml: "purple", neural: "purple", pytorch: "amber",
+  algorithms: "cyan", patterns: "purple", architecture: "ok", html: "amber", css: "cyan", javascript: "amber",
 };
 
 /** Что показать на превью: пара строк «живого» кода курса. */
@@ -40,6 +41,12 @@ const COURSE_PREVIEW: Record<CourseId, string[]> = {
   ml: ["err = X @ w + b - y", "w -= lr * X.T @ err / n", "loss 4.81", "loss 0.01"],
   neural: ["h = relu(X @ W1 + b1)", "p = softmax(h @ W2 + b2)", "dW2 = h.T @ dz2", "XOR: 0.01 0.99"],
   pytorch: ["opt.zero_grad()", "loss.backward()", "opt.step()", "acc 0.981"],
+  algorithms: ["while lo < hi:", "    mid = (lo + hi) // 2", "    lo = mid + 1", "O(log n)"],
+  patterns: ["class Logistics(ABC):", "    def create_transport(self): ...", "class SeaLogistics(Logistics):", "S · O · L · I · D"],
+  architecture: ["HTTP → порт → ПРАВИЛА", "ПРАВИЛА → порт → база", "R + W > N", "SLO 99,9%"],
+  html: ["<main>", "  <h1>Станция Орион</h1>", "  <button>Старт</button>", "</main>"],
+  css: [".cards {", "  display: grid;", "  gap: 16px;", "▢ ▢ ▢"],
+  javascript: ["const res = await fetch(url);", "list.addEventListener(", "  \"click\", toggle);", "Promise {}"],
 };
 
 const GAMES: GameMeta[] = [
