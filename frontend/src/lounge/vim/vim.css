@@ -34,6 +34,7 @@
 .vim-play-area {
   display: grid;
   grid-template-columns: minmax(270px, 26%) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 18px;
   flex: 1 1 auto;
   min-height: 0;
@@ -45,33 +46,38 @@
   width: 100%;
   max-width: 100%;
   min-height: 0;
+  max-height: 100%;
   overflow: auto;
   padding: 8px 10px;
   box-sizing: border-box;
 }
 
+/* Длинный урок прокручивается внутри панели и не заходит на строку сообщения. */
 .vim-lesson-panel {
   min-width: 0;
-  padding: 10px 6px;
+  max-height: 100%;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 6px;
   color: var(--st-text);
   font-size: 0.9rem;
-  line-height: 1.45;
+  line-height: 1.3;
 }
 
 .vim-lesson-panel h3 {
   color: var(--st-accent);
-  margin: 0 0 8px;
+  margin: 0 0 6px;
   font-size: 1.02rem;
 }
 
 .vim-lesson-panel p {
-  margin: 0 0 10px;
+  margin: 0 0 6px;
 }
 
 .vim-lesson-keys {
   display: block;
   color: var(--st-cyan);
-  margin: 14px 0;
+  margin: 8px 0;
 }
 
 .vim-lesson-hint {
@@ -80,7 +86,7 @@
 }
 
 .vim-lesson-tasks {
-  margin-top: 20px;
+  margin-top: 8px;
 }
 
 .vim-lesson-tasks > strong {
@@ -88,12 +94,12 @@
 }
 
 .vim-lesson-tasks ol {
-  margin: 6px 0 0;
+  margin: 4px 0 0;
   padding-left: 1.5rem;
 }
 
 .vim-lesson-tasks li {
-  padding: 2px 0;
+  padding: 1px 0;
 }
 
 .vim-mode {
@@ -281,7 +287,13 @@
 @media (max-width: 760px) {
   .vim-play-area {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
     overflow: auto;
+  }
+
+  .vim-lesson-panel {
+    max-height: none;
+    overflow: visible;
   }
 
   .vim-board {
