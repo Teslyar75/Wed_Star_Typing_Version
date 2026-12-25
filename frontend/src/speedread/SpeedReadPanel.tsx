@@ -9,8 +9,9 @@ import HyperdriveView from "./HyperdriveView";
 import BookReaderView from "./BookReaderView";
 import { sendTextToBridge } from "../library/sendToBridge";
 import TableExView from "./TableExView";
-import PyramidExView from "./PyramidExView";
-import FlashExView from "./FlashExView";
+import DrillView from "./DrillView";
+import DrillCatalog from "./DrillCatalog";
+import { bestText, fetchCatalog, type DrillCatalog as DrillData } from "./drillApi";
 import { tokenize } from "./rsvpCore";
 import {
   collectFrameKeys,
@@ -30,20 +31,9 @@ import {
 const LibraryPanel = lazy(() => import("../library/LibraryPanel"));
 
 type Page = "overview" | "reader" | "book" | "trainers" | "library" | "journal" | "settings";
-type Mode = "rsvp" | "schulte" | "gorbov" | "quiz" | "tachi" | "epyr" | "ramp";
+type Mode = "rsvp" | "schulte" | "gorbov" | "quiz" | "drill" | "ramp";
 
 type JournalRow = SrSession;
-
-const TRAINERS: SrTrainer[] = [
-  { code: "E-SHL", title: "Таблица Шульте", desc: "Числа или буквы по порядку, 3×3…7×7", ready: true, best: "—" },
-  { code: "E-GRB", title: "Таблица Горбова", desc: "Чёрные ↑ и красные ↓ поочерёдно", ready: true, best: "—" },
-  { code: "E-PYR", title: "Пирамида", desc: "Расширение поля зрения по клину", ready: true, best: "—" },
-  { code: "E-TAC", title: "Вспышка", desc: "Тахистоскоп: слова на 50–300 мс", ready: true, best: "—" },
-  { code: "E-FND", title: "Поиск слов", desc: "Найди заданные слова в тексте", ready: false, best: "" },
-  { code: "E-GAP", title: "Пропущенные буквы", desc: "Прочти слова с пропусками", ready: false, best: "" },
-  { code: "E-EYE", title: "Глазодвигатель", desc: "Точки-мишени, саккады", ready: false, best: "" },
-  { code: "E-PCR", title: "Указка", desc: "Ведущая строка без возвратов", ready: false, best: "" },
-];
 
 function Stepper({
   label,
@@ -93,6 +83,14 @@ export default function SpeedReadPanel({ onOpenBridge }: SpeedProps) {
   const [wpm] = useState(300);
   const [mode, setMode] = useState<Mode>("rsvp");
   const [msg, setMsg] = useState("");
+  const [drills, setDrills] = useState<DrillData | null>(null);
+  const [drill, setDrill] = useState("");
+  const loadDrills = useCallback(() => {
+    fetchCatalog()
+      .then((d) => setDrills(Array.isArray(d?.drills) ? d : null))
+      .catch(() => {});
+  }, []);
+  useEffect(loadDrills, [loadDrills]);
   const [quiz, setQuiz] = useState<QuizItem[]>([]);
   const [qi, setQi] = useState(0);
   const [score, setScore] = useState(0);
@@ -320,11 +318,13 @@ export default function SpeedReadPanel({ onOpenBridge }: SpeedProps) {
     setPage("trainers");
     if (code === "E-SHL") setMode("schulte");
     else if (code === "E-GRB") setMode("gorbov");
-    else if (code === "E-PYR") setMode("epyr");
-    else if (code === "E-TAC") setMode("tachi");
+    else {
+      setDrill(code);
+      setMode("drill");
+    }
   };
 
-  const trainersLobby = page === "trainers" && mode !== "schulte" && mode !== "gorbov" && mode !== "epyr" && mode !== "tachi";
+  const trainersLobby = page === "trainers" && mode !== "schulte" && mode !== "gorbov" && mode !== "drill";
 
   const book: SrBook =
     textId != null && bookReady
@@ -348,6 +348,15 @@ export default function SpeedReadPanel({ onOpenBridge }: SpeedProps) {
           startWpm: wpm,
           hasBook: false,
         };
+
+  const drillInfo = drills?.drills.find((d) => d.code === drill);
+  const trainers: SrTrainer[] = (drills?.drills ?? []).map((d) => ({
+    code: d.code,
+    title: t(d.title),
+    desc: t(d.short),
+    ready: true,
+    best: bestText(d.code, d.best, t),
+  }));
 
   const wpmRows = journal.filter((r) => r.wpm > 0);
   const recordWpm = wpmRows.length ? Math.round(Math.max(...wpmRows.map((r) => r.wpm))) : null;
@@ -400,11 +409,15 @@ export default function SpeedReadPanel({ onOpenBridge }: SpeedProps) {
           effWpm={effWpm}
           streak={0}
           xp={pilotXp}
-          trainers={TRAINERS}
+          trainers={trainers.filter((x) => drills?.today.includes(x.code))}
           onHyperdrive={() => void openHyperdrive()}
           onBook={() => void openBook()}
           onLibrary={() => setPage("library")}
           onTrainer={openTrainer}
+          onAllTrainers={() => {
+            setMode("rsvp");
+            setPage("trainers");
+          }}
         />
       )}
 
@@ -561,49 +574,20 @@ export default function SpeedReadPanel({ onOpenBridge }: SpeedProps) {
         />
       )}
 
-      {page === "trainers" && mode === "epyr" && (
-        <PyramidExView
-          onExit={() => setMode("rsvp")}
-          onResult={(payload) => void saveResult(payload)}
+      {page === "trainers" && mode === "drill" && drillInfo && (
+        <DrillView
+          key={drill}
+          info={drillInfo}
+          textId={textId}
+          onExit={() => {
+            setMode("rsvp");
+            loadDrills();
+          }}
+          onSaved={() => void loadJournal()}
         />
       )}
 
-      {page === "trainers" && mode === "tachi" && (
-        <FlashExView
-          bookText={text}
-          onExit={() => setMode("rsvp")}
-          onResult={(payload) => void saveResult(payload)}
-        />
-      )}
-
-      {page === "trainers" && trainersLobby && (
-        <div className="sr-trainers-page">
-          <h3 className="sr-trainers-title">{t("sr_trainers")}</h3>
-          <p className="muted">{t("sr_trainers_blurb")}</p>
-          <div className="sr-trainers">
-            {TRAINERS.map((tr) => (
-              <button
-                key={tr.code}
-                type="button"
-                className={`sr-trainer${tr.ready ? " ready" : " soon"}`}
-                disabled={!tr.ready}
-                onClick={() => openTrainer(tr.code)}
-              >
-                <span className="sr-tr-code">{tr.code}</span>
-                <span className="sr-tr-title">{tr.title}</span>
-                <span className="sr-tr-desc">{tr.desc}</span>
-                {tr.ready ? (
-                  <span className="sr-tr-best">
-                    {t("sr_best")}: {tr.best}
-                  </span>
-                ) : (
-                  <span className="sr-tr-best">{t("sr_wip")}</span>
-                )}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      {page === "trainers" && trainersLobby && <DrillCatalog data={drills} onOpen={openTrainer} />}
 
       {page === "library" && (
         <Suspense fallback={<p className="muted">…</p>}>
@@ -634,10 +618,15 @@ export default function SpeedReadPanel({ onOpenBridge }: SpeedProps) {
               <option value="">{t("all_modes")}</option>
               <option value="rsvp">RSVP</option>
               <option value="ramp">Ramp</option>
-              <option value="tachi">Tachi</option>
-              <option value="epyr">E-Pyr</option>
-              <option value="schulte">Schulte</option>
-              <option value="gorbov">Gorbov</option>
+              <option value="schulte">{t("Таблица Шульте")}</option>
+              <option value="gorbov">{t("Таблица Горбова")}</option>
+              {(drills?.drills ?? [])
+                .filter((d) => d.kind !== "grid")
+                .map((d) => (
+                  <option key={d.code} value={d.code}>
+                    {t(d.title)}
+                  </option>
+                ))}
             </select>
           </div>
           {chartPoints.length > 1 && (
@@ -664,7 +653,7 @@ export default function SpeedReadPanel({ onOpenBridge }: SpeedProps) {
             <tbody>
               {journal.map((r) => (
                 <tr key={r.id}>
-                  <td>{r.mode}</td>
+                  <td>{trainers.find((x) => x.code === r.mode)?.title ?? r.mode}</td>
                   <td>{Math.round(r.wpm)}</td>
                   <td>{r.words}</td>
                   <td>{r.elapsed.toFixed(1)}</td>

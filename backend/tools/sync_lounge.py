@@ -24,6 +24,7 @@ PLAIN = b"def _t(text: str) -> str:\n    return text\n"
 
 def pairs(desktop: Path):
     lounge = desktop / "stamina" / "lounge"
+    yield desktop / "stamina" / "speedread" / "drill_core.py", APP / "drill_core.py"
     for name in SIM:
         yield lounge / name, APP / "lounge_sim" / name
     for name in COURSE:

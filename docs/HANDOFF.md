@@ -11,6 +11,7 @@
 - Первые восемь курсов: `backend/app/api_courses.py`, `backend/app/lounge_courses/` (копия десктопа), `frontend/src/lounge/courses/`. Python исполняет Pyodide в браузере (`cdn.jsdelivr.net`), сервер чужой Python не запускает.
 - Терминалы: стенды и миссии — копия десктопа, `backend/tools/sync_lounge.py <путь к My_Stamina> [--check]`; у каждого пилота свои файлы.
 - VIM: логика урока — `vim/session.ts`; 44 эталонных решения десктопа — `desktop.parity.test.ts`.
+- Тренажёры скорочтения: `backend/app/drill_core.py` — копия десктопа (`backend/tools/sync_lounge.py --check`), API — `/api/speedread/drills`, экран — `speedread/DrillView.tsx`.
 - «Из карточек слов» открывается на текущем уроке «Пути»: `api_typing_cards.py` `_lesson`, место — `st_path:<язык>` в браузере.
 - Место в книге: набор из карточек не трогает книгу на борту, место каждого текста — `st_cargo_places` в браузере (`cargo/processText.ts`), тест `cargo/bookPlace.test.tsx`.
 - **После слияния обязательно** пересеять контент из новой версии десктопа, иначе VIM отвечает 503 (Docker, Linux и PowerShell на пустой базе берут задания из кода сервера):

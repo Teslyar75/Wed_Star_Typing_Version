@@ -358,7 +358,7 @@ const UI: Record<string, Record<string, string>> = {
     sr_xp: "XP в звание",
     sr_trainers: "Тренажёры обзора",
     sr_trainers_blurb:
-      "ТРЕНАЖЁРЫ ОБЗОРА — расширяют поле зрения и убирают проговаривание. 5–10 минут перед чтением.",
+      "12 тренажёров: чтение на скорость, узнавание слов, поиск и просмотр, разминка.",
     sr_best: "Лучшее",
     sr_wip: "В разработке",
     ex_find: "НАЙДИ",
@@ -1980,7 +1980,7 @@ const UI: Record<string, Record<string, string>> = {
     sr_xp: "XP to rank",
     sr_trainers: "Overview trainers",
     sr_trainers_blurb:
-      "OVERVIEW TRAINERS — widen the visual field and reduce subvocalization. 5–10 minutes before reading.",
+      "12 drills: timed reading, word recognition, searching and skimming, warm-up.",
     sr_best: "Best",
     sr_wip: "In development",
     ex_find: "FIND",
@@ -4028,7 +4028,7 @@ const UI: Record<string, Record<string, string>> = {
     continue_reading: "Продовжити",
     gorbov: "Горбов",
     sr_trainers_blurb:
-      "ТРЕНАЖЕРИ ОГЛЯДУ — розширюють поле зору і прибирають промовляння. 5–10 хвилин перед читанням.",
+      "12 тренажерів: читання на швидкість, впізнавання слів, пошук і перегляд, розминка.",
     ex_find: "ЗНАЙДИ",
     ex_mode: "РЕЖИМ",
     ex_size: "РОЗМІР",
@@ -5606,7 +5606,7 @@ const UI: Record<string, Record<string, string>> = {
     continue_reading: "Weiterlesen",
     gorbov: "Gorbow",
     sr_trainers_blurb:
-      "ÜBERSICHTS-TRAINER — erweitern das Sehfeld und reduzieren Subvokalisierung. 5–10 Minuten vor dem Lesen.",
+      "12 Übungen: Lesen auf Zeit, Worterkennung, Suchen und Überfliegen, Aufwärmen.",
     ex_find: "FINDE",
     ex_mode: "MODUS",
     ex_size: "GRÖSSE",
