@@ -752,7 +752,7 @@ body {
   margin: 0;
 }
 
-.cockpit > *:not(.space-bg):not(.help-overlay):not(.cmd-palette):not(.crew-overlay-host) {
+.cockpit > *:not(.space-bg):not(.help-overlay):not(.cmd-palette):not(.crew-overlay-host):not(.guide-dlg) {
   position: relative;
   z-index: 1;
 }
@@ -5771,16 +5771,18 @@ html {
   --st-frame-line: color-mix(in srgb, var(--st-accent) 55%, var(--st-line));
 }
 
-.lounge-game-title {
+.lounge-card .lounge-game-title {
   margin: 0;
-  font-size: clamp(1.45rem, 2.2vw, 1.85rem);
+  font-size: clamp(1.7rem, 2.3vw, 2.15rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
-.lounge-game-title.tone-cyan { color: var(--st-cyan); }
-.lounge-game-title.tone-ok { color: var(--st-ok); }
-.lounge-game-title.tone-purple { color: #b794ff; }
-.lounge-game-title.tone-amber { color: var(--st-accent); }
+.lounge-card .lounge-game-title.tone-cyan { color: var(--st-cyan); }
+.lounge-card .lounge-game-title.tone-ok { color: var(--st-ok); }
+.lounge-card .lounge-game-title.tone-purple { color: #b794ff; }
+.lounge-card .lounge-game-title.tone-amber { color: var(--st-accent); }
 
 .lounge-blurb {
   margin: 0 0 0.35rem;
