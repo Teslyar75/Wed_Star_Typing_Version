@@ -15,7 +15,8 @@ import app.content_db_source as db_source
 from app.content_models import ContentLesson, ContentReference, ContentVersion
 from app.db import Base, get_db
 from app.lounge_sim.engine import REF_BY_KIND, VALID_KINDS
-from app.lounge_sim.missions import MISSIONS_BY_KIND
+from app.lounge_sim import terminal_missions as tm
+from app.lounge_sim.terminal_missions import MISSIONS_BY_KIND
 from app.main import app
 
 
@@ -98,113 +99,88 @@ def _new_client() -> TestClient:
     return c
 
 
-def test_linux_missions_and_reference(seeded_db) -> None:
+def _exec(c: TestClient, kind: str, cmd: str, mission: str | None = None) -> dict:
+    r = c.post(f"/api/lounge/terminal/{kind}/exec", json={"cmd": cmd, "mission_id": mission})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+@pytest.mark.parametrize("kind", VALID_KINDS)
+def test_every_mission_can_be_solved_over_http(seeded_db, kind) -> None:
     with _new_client() as c:
-        st = c.get("/api/lounge/terminal/linux/state")
-        assert st.status_code == 200
-        data = st.json()
-        assert data["kind"] == "linux"
-        assert len(data["missions"]) == 13
-        assert data["completed_ids"] == []
-
-        ref = c.get("/api/lounge/terminal/linux/reference")
-        assert ref.status_code == 200
-        assert ref.json()["total"] == 50
-        assert len(ref.json()["topics"]) == 10
-
-        # Миссия 1: id
-        r1 = c.post("/api/lounge/terminal/linux/exec", json={"cmd": "id", "mission_id": "mission_1"})
-        assert r1.status_code == 200
-        j1 = r1.json()
-        assert "uid=" in j1["output"]
-        assert j1["solved"] is True
-        assert j1["xp_gained"] == 50
-        assert "mission_1" in j1["completed_ids"]
-
-        # Повторное выполнение не начисляет XP второй раз
-        r1_dup = c.post("/api/lounge/terminal/linux/exec", json={"cmd": "id", "mission_id": "mission_1"})
-        assert r1_dup.json()["xp_gained"] == 0
-
-        # Миссия 2: cd /var/log && cat syslog (сохраняется cwd)
-        r2 = c.post(
-            "/api/lounge/terminal/linux/exec",
-            json={"cmd": "cd /var/log && cat syslog", "mission_id": "mission_2"},
-        )
-        assert r2.status_code == 200
-        j2 = r2.json()
-        assert j2["solved"] is True
-        assert j2["cwd"] == "/var/log"
-        assert j2["score"] == 100
+        state = c.get(f"/api/lounge/terminal/{kind}/state").json()
+        assert [m["id"] for m in state["missions"]] == [m["id"] for m in MISSIONS_BY_KIND[kind]]
+        assert "expected" not in state["missions"][0], "ответ не должен уходить клиенту вместе с заданием"
+        total = 0
+        for mission in MISSIONS_BY_KIND[kind][:-1]:
+            assert c.post(f"/api/lounge/terminal/{kind}/mission", json={"mission_id": mission["id"]}).status_code == 200
+            for cmd in mission["expected"]:
+                last = _exec(c, kind, cmd, mission["id"])
+            assert last["solved"], (mission["id"], last["output"])
+            assert last["after"] and last["xp_gained"] == mission["xp"]
+            total += mission["xp"]
+        assert last["score"] == total
+        assert _exec(c, kind, mission["expected"][-1], mission["id"])["xp_gained"] == 0
 
 
-def test_powershell_missions_and_calls_persistence(seeded_db) -> None:
+def test_reference_counts_come_from_content(seeded_db) -> None:
     with _new_client() as c:
-        st = c.get("/api/lounge/terminal/powershell/state")
-        assert st.status_code == 200
-        assert len(st.json()["missions"]) == 14
-
-        ref = c.get("/api/lounge/terminal/powershell/reference")
-        assert ref.status_code == 200
-        assert ref.json()["total"] == 40
-
-        r1 = c.post(
-            "/api/lounge/terminal/powershell/exec",
-            json={"cmd": "Get-Process", "mission_id": "mission_1"},
-        )
-        assert r1.status_code == 200
-        assert r1.json()["solved"] is True
-
-        # Миссия 6 проверяет sim.calls
-        r6 = c.post(
-            "/api/lounge/terminal/powershell/exec",
-            json={"cmd": "Stop-Process -Name pwsh", "mission_id": "mission_6"},
-        )
-        assert r6.status_code == 200
-        assert r6.json()["solved"] is True
+        for kind in VALID_KINDS:
+            ref = c.get(f"/api/lounge/terminal/{kind}/reference").json()
+            assert ref["total"] == len(REF_BY_KIND[kind].commands())
+            assert len(ref["topics"]) == len(REF_BY_KIND[kind].topics())
 
 
-def test_docker_missions_state_persistence_and_reset(seeded_db) -> None:
+def test_partial_mission_is_not_solved(seeded_db) -> None:
     with _new_client() as c:
-        st = c.get("/api/lounge/terminal/docker/state")
-        assert st.status_code == 200
-        assert len(st.json()["missions"]) == 14
+        first = _exec(c, "linux", "pwd", "mission_1")
+        assert not first["solved"] and "1 из 3" in first["note"]
+        _exec(c, "linux", "whoami", "mission_1")
+        assert _exec(c, "linux", "id", "mission_1")["solved"]
 
-        ref = c.get("/api/lounge/terminal/docker/reference")
-        assert ref.status_code == 200
-        assert ref.json()["total"] == 112
 
-        # Миссия 1: docker run -d ship/radio
-        r1 = c.post(
-            "/api/lounge/terminal/docker/exec",
-            json={"cmd": "docker run -d ship/radio", "mission_id": "mission_1"},
-        )
-        assert r1.status_code == 200
-        assert r1.json()["solved"] is True
-        assert r1.json()["containers_count"] == 1
+def test_hints_open_one_by_one_and_lower_the_reward(seeded_db) -> None:
+    mission = MISSIONS_BY_KIND["linux"][0]
+    with _new_client() as c:
+        for n, tip in enumerate(mission["tips"], 1):
+            h = c.post("/api/lounge/terminal/linux/hint", json={"mission_id": "mission_1"}).json()
+            assert (h["n"], h["tip"], h["solution"]) == (n, tip, [])
+        h = c.post("/api/lounge/terminal/linux/hint", json={"mission_id": "mission_1"}).json()
+        assert h["solution"] == mission["expected"]
+        for cmd in mission["expected"]:
+            last = _exec(c, "linux", cmd, "mission_1")
+        assert last["xp_gained"] == tm.reward(mission, tm.SOLUTION) < mission["xp"]
 
-        # Миссия 2: запуск my_orion — предыдущий контейнер сохранился между запросами
-        r2 = c.post(
-            "/api/lounge/terminal/docker/exec",
-            json={"cmd": "docker run -d -p 9000:9000 --name my_orion ship/orion", "mission_id": "mission_2"},
-        )
-        assert r2.status_code == 200
-        assert r2.json()["solved"] is True
-        assert r2.json()["containers_count"] == 2
 
-        # Миссия 3: docker ps видит my_orion
-        r3 = c.post(
-            "/api/lounge/terminal/docker/exec",
-            json={"cmd": "docker ps", "mission_id": "mission_3"},
-        )
-        assert r3.status_code == 200
-        assert "my_orion" in r3.json()["output"]
-        assert r3.json()["solved"] is True
+def test_state_is_kept_between_requests_but_not_between_pilots(seeded_db) -> None:
+    with _new_client() as a, _new_client() as b:
+        _exec(a, "linux", "cd /var/log && sudo rm syslog")
+        assert "No such file" in _exec(a, "linux", "cat syslog")["output"]
+        assert _exec(b, "linux", "cat /var/log/syslog")["exit_code"] == 0, "чужая команда удалила файл всем"
 
-        # Сброс симулятора (прогресс остаётся)
-        rr = c.post("/api/lounge/terminal/docker/reset", json={"clear_progress": False})
-        assert rr.status_code == 200
-        assert rr.json()["containers_count"] == 0
-        assert len(rr.json()["completed_ids"]) == 3
+
+def test_sandbox_commands_do_not_solve_missions(seeded_db) -> None:
+    with _new_client() as c:
+        res = _exec(c, "docker", "docker run -d ship/radio")
+        assert not res["solved"] and res["containers_count"] == 1
+
+
+def test_reset_clears_stand_and_keeps_progress(seeded_db) -> None:
+    with _new_client() as c:
+        assert _exec(c, "docker", "docker run -d ship/radio", "mission_1")["solved"]
+        rr = c.post("/api/lounge/terminal/docker/reset", json={"clear_progress": False}).json()
+        assert rr["containers_count"] == 0 and rr["completed_ids"] == ["mission_1"]
+
+
+def test_content_of_previous_release_is_not_mixed_with_new_checks(seeded_db) -> None:
+    """База ещё со старыми миссиями: показываем те, что пришли с сервером."""
+    with seeded_db() as db:
+        for row in db.query(ContentLesson).filter_by(trainer="linux"):
+            row.body_json = json.dumps({"id": row.lesson_id, "title": "Старая", "hint": "Старая"})
+        db.commit()
+    with _new_client() as c:
+        titles = [m["title"] for m in c.get("/api/lounge/terminal/linux/state").json()["missions"]]
+        assert titles == [m["title"] for m in MISSIONS_BY_KIND["linux"]]
 
 
 def test_unseeded_terminal_trainer_returns_503(tmp_path, monkeypatch) -> None:

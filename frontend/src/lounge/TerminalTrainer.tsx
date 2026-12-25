@@ -1,6 +1,7 @@
 /** Интерактивный терминальный тренажёр (Linux, Docker, PowerShell) с миссиями, песочницей и учебником F2. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { t } from "../i18n";
+import { ct } from "./courses/courseI18n";
 import { tt, type TerminalKind } from "./terminalI18n";
 import GameHelpOverlay from "./GameHelpOverlay";
 import useFullscreenControl from "./useFullscreenControl";
@@ -12,7 +13,7 @@ type Mission = {
   subtitle: string;
   desc: string;
   hint: string;
-  expected: string[];
+  tips: number;
   xp: number;
   done: boolean;
 };
@@ -59,7 +60,8 @@ type LogEntry =
   | { kind: "cmd"; prompt: string; text: string }
   | { kind: "out"; text: string; err: boolean }
   | { kind: "ok"; text: string }
-  | { kind: "info"; text: string };
+  | { kind: "info"; text: string }
+  | { kind: "task"; mission: Mission };
 
 type Props = {
   kind: TerminalKind;
@@ -68,12 +70,23 @@ type Props = {
   record?: number;
 };
 
+function MissionIntro({ mission }: { mission: Mission }) {
+  return (
+    <>
+      <strong className="term-welcome-title">=== {mission.title} ===</strong>
+      <p>{mission.desc}</p>
+      <p className="term-welcome-task">&gt; {mission.hint}</p>
+    </>
+  );
+}
+
 export default function TerminalTrainer({ kind, onLobby, onScore, record = 0 }: Props) {
   const [state, setState] = useState<StatePayload | null>(null);
   const [refData, setRefData] = useState<RefPayload | null>(null);
   const [mode, setMode] = useState<"missions" | "sandbox">("missions");
   const [paused, setPaused] = useState(false);
   const [missionIdx, setMissionIdx] = useState(0);
+  const [introIdx, setIntroIdx] = useState(0);     // задание, с которого начат этот экран
   const [refOpen, setRefOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [refTopicId, setRefTopicId] = useState<string>("");
@@ -89,14 +102,46 @@ export default function TerminalTrainer({ kind, onLobby, onScore, record = 0 }: 
   const outRef = useRef<HTMLDivElement>(null);
   const fullscreen = useFullscreenControl();
 
+  /** Стенд для миссии готовится до первой команды: её можно начать и с середины списка. */
+  const prepareRef = useRef<(id?: string) => Promise<void>>(async () => undefined);
+  prepareRef.current = async (id) => {
+    if (!id || id === "sandbox") return;
+    try {
+      const res = await fetch(`/api/lounge/terminal/${kind}/mission`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mission_id: id }),
+      });
+      if (!res.ok) return;
+      const j = (await res.json()) as { cwd: string; prompt: string };
+      setState((prev) => (prev ? { ...prev, cwd: j.cwd, prompt: j.prompt } : prev));
+    } catch {
+      /* стенд подготовит и первая команда */
+    }
+  };
+
+  const openMission = (idx: number) => {
+    const mission = state?.missions[idx];
+    if (!mission) return;
+    setMode("missions");
+    setMissionIdx(idx);
+    setIntroIdx(idx);
+    setLog([]);
+    void prepareRef.current(mission.id);
+    inputRef.current?.focus();
+  };
+
   const loadState = useCallback(async () => {
     try {
       const res = await fetch(`/api/lounge/terminal/${kind}/state`, { credentials: "include" });
       if (!res.ok) return;
       const data = (await res.json()) as StatePayload;
       setState(data);
-      const firstOpen = data.missions.findIndex((m) => !m.done);
-      setMissionIdx(firstOpen >= 0 ? firstOpen : 0);
+      const firstOpen = Math.max(0, data.missions.findIndex((m) => !m.done));
+      setMissionIdx(firstOpen);
+      setIntroIdx(firstOpen);
+      void prepareRef.current(data.missions[firstOpen]?.id);
     } catch {
       /* ignore */
     }
@@ -135,6 +180,7 @@ export default function TerminalTrainer({ kind, onLobby, onScore, record = 0 }: 
   }, [log]);
 
   const currentMission = state?.missions[missionIdx] ?? null;
+  const introMission = state?.missions[introIdx] ?? null;
   const insertCommand = useCallback((text: string) => {
     setCmd(text);
     setTimeout(() => inputRef.current?.focus(), 0);
@@ -176,6 +222,8 @@ export default function TerminalTrainer({ kind, onLobby, onScore, record = 0 }: 
           xp_gained: number;
           completed_ids: string[];
           score: number;
+          after: string;
+          note: string;
           containers_count?: number;
         };
         const entries: LogEntry[] = [];
@@ -183,6 +231,9 @@ export default function TerminalTrainer({ kind, onLobby, onScore, record = 0 }: 
         if (j.solved) {
           const bonus = j.xp_gained > 0 ? ` ${tt("xp_plus", j.xp_gained)}` : "";
           entries.push({ kind: "ok", text: `${tt("solved_banner")}${bonus}` });
+          if (j.after) entries.push({ kind: "info", text: ct("after", j.after) });
+        } else if (j.note) {
+          entries.push({ kind: "info", text: j.note });
         }
         if (entries.length) setLog((prev) => [...prev, ...entries]);
 
@@ -200,13 +251,37 @@ export default function TerminalTrainer({ kind, onLobby, onScore, record = 0 }: 
           };
         });
         if (j.xp_gained > 0) onScore?.(j.score);
+        if (j.solved && state && missionIdx + 1 < state.missions.length) {
+          const following = state.missions[missionIdx + 1]!;
+          setMissionIdx(missionIdx + 1);
+          setLog((prev) => [...prev, { kind: "task", mission: following }]);
+          void prepareRef.current(following.id);
+        }
       } finally {
         setBusy(false);
         setTimeout(() => inputRef.current?.focus(), 0);
       }
     },
-    [busy, currentMission?.id, kind, mode, onScore, paused, state?.prompt],
+    [busy, currentMission?.id, kind, missionIdx, mode, onScore, paused, state],
   );
+
+  /** F3: подсказки по одной, после последней — решение. Награда за миссию снижается. */
+  const showTip = async () => {
+    if (busy || mode !== "missions" || !currentMission?.tips) return;
+    const res = await fetch(`/api/lounge/terminal/${kind}/hint`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mission_id: currentMission.id }),
+    }).catch(() => null);
+    if (!res?.ok) return;
+    const j = (await res.json()) as { n: number; total: number; tip: string; solution: string[] };
+    const text = j.solution.length ? `${ct("solution")}\n${j.solution.join("\n")}` : ct("tip_n", j.n, j.total, j.tip);
+    setLog((prev) => [...prev, { kind: "info", text }]);
+    inputRef.current?.focus();
+  };
+  const tipRef = useRef(showTip);
+  tipRef.current = showTip;
 
   const handleReset = async () => {
     if (busy) return;
@@ -221,8 +296,8 @@ export default function TerminalTrainer({ kind, onLobby, onScore, record = 0 }: 
       if (res.ok) {
         const data = (await res.json()) as StatePayload;
         setState(data);
-        const firstOpen = data.missions.findIndex((mission) => !mission.done);
-        setMissionIdx(firstOpen >= 0 ? firstOpen : 0);
+        setIntroIdx(missionIdx);
+        void prepareRef.current(data.missions[missionIdx]?.id);
         setPaused(false);
         setCmd("");
         setHistory([]);
@@ -261,6 +336,10 @@ export default function TerminalTrainer({ kind, onLobby, onScore, record = 0 }: 
         e.preventDefault();
         e.stopPropagation();
         setHelpOpen((v) => !v);
+      } else if (e.key === "F3") {
+        e.preventDefault();
+        e.stopPropagation();
+        void tipRef.current();
       } else if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
@@ -373,6 +452,15 @@ export default function TerminalTrainer({ kind, onLobby, onScore, record = 0 }: 
         >
           📖 {tt("ref_btn")} F2
         </button>
+        <button
+          type="button"
+          className="hud-btn"
+          onClick={() => void showTip()}
+          disabled={busy || mode !== "missions" || !currentMission?.tips}
+          data-testid="terminal-hint"
+        >
+          {ct("hint")}
+        </button>
         <label className="term-checkbox">
           <input
             type="checkbox"
@@ -390,12 +478,8 @@ export default function TerminalTrainer({ kind, onLobby, onScore, record = 0 }: 
           <div className="term-console" onClick={() => inputRef.current?.focus()}>
             <div className="term-output" ref={outRef} data-testid="term-output">
               <div className="term-welcome">
-                {mode === "missions" && currentMission ? (
-                  <>
-                    <strong className="term-welcome-title">=== {currentMission.title} ===</strong>
-                    <p>{currentMission.desc}</p>
-                    <p className="term-welcome-task">&gt; {currentMission.hint}</p>
-                  </>
+                {mode === "missions" && introMission ? (
+                  <MissionIntro mission={introMission} />
                 ) : (
                   <p className="term-welcome-task">{tt("sandbox_banner")}</p>
                 )}
@@ -403,6 +487,9 @@ export default function TerminalTrainer({ kind, onLobby, onScore, record = 0 }: 
                 <p className="term-entry-info">{tt(`${kind}_welcome_help`)}</p>
               </div>
               {log.map((entry, idx) => {
+                if (entry.kind === "task") {
+                  return <div key={idx} className="term-welcome"><MissionIntro mission={entry.mission} /></div>;
+                }
                 if (entry.kind === "cmd") {
                   return (
                     <div key={idx} className="term-entry-cmd">
@@ -495,10 +582,7 @@ export default function TerminalTrainer({ kind, onLobby, onScore, record = 0 }: 
                     key={mission.id}
                     type="button"
                     className={`term-progress-dot${mission.done ? " done" : ""}${idx === missionIdx ? " current" : ""}`}
-                    onClick={() => {
-                      setMode("missions");
-                      setMissionIdx(idx);
-                    }}
+                    onClick={() => openMission(idx)}
                     title={mission.title}
                     aria-label={`${mission.title}${mission.done ? " ✓" : ""}`}
                     aria-current={idx === missionIdx ? "step" : undefined}

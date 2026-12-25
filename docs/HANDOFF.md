@@ -4,6 +4,14 @@
 Репозиторий: `D:\Star Typing Web`.
 Ветка: `agent/orion/web-parity-2026-12-19` (отправлена в `origin`, PR #62: https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/62). В неё собраны коммит `cfe590e` и предыдущие локальные наработки; `origin/master` на GitHub — `c423244`.
 
+## Сделано 25.12 — курсы и тренажёры «Отдыха» (ветка `agent/claude/lounge-courses`)
+
+- Восемь курсов: `backend/app/api_courses.py`, `backend/app/lounge_courses/` (копия десктопа), `frontend/src/lounge/courses/`. Python исполняет Pyodide в браузере (`cdn.jsdelivr.net`), сервер чужой Python не запускает.
+- Терминалы: стенды и миссии — копия десктопа, `backend/tools/sync_lounge.py <путь к My_Stamina> [--check]`; у каждого пилота свои файлы.
+- VIM: логика урока — `vim/session.ts`; 44 эталонных решения десктопа — `desktop.parity.test.ts`.
+- **После слияния обязательно** пересеять контент из новой версии десктопа, иначе уроки VIM 20, 38 и 50 не решаются:
+  `python -m app.seed_content --trainer vim` (и `docker`, `linux`, `powershell`).
+
 ## Сделано 23.12 — интеграция клиентов (ветка `agent/claude/module-integration`)
 
 - Модуль и веб: общий вход, тема, язык, обновление счётчиков; десктоп: вход по билету и обмен прогрессом. Описание — `docs/web/INTEGRATION.md`.

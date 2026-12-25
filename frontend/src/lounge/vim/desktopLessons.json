@@ -1,0 +1,1821 @@
+[
+ {
+  "id": "motion_file",
+  "grid": [
+   "................",
+   "line two........",
+   "line three......",
+   "line four.......",
+   "line five.......",
+   "line six........",
+   "line seven......",
+   "................"
+  ],
+  "cursor": [
+   0,
+   7
+  ],
+  "expect": {
+   "kind": "visit",
+   "targets": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     7
+    ]
+   ]
+  },
+  "keys": [
+   "g",
+   "g",
+   "G"
+  ]
+ },
+ {
+  "id": "motion_char",
+  "grid": [
+   "find (the) quick fox",
+   "jump to x: xxxxxxxx",
+   "...................."
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "visit",
+   "targets": [
+    [
+     5,
+     0
+    ],
+    [
+     9,
+     0
+    ],
+    [
+     19,
+     0
+    ]
+   ]
+  },
+  "keys": [
+   "f",
+   "(",
+   "f",
+   ")",
+   "f",
+   "x"
+  ]
+ },
+ {
+  "id": "motion_bracket",
+  "grid": [
+   " @(alpha) and (beta)",
+   "...................."
+  ],
+  "cursor": null,
+  "expect": {
+   "kind": "visit",
+   "targets": [
+    [
+     8,
+     0
+    ],
+    [
+     2,
+     0
+    ]
+   ]
+  },
+  "keys": [
+   "%",
+   "%"
+  ]
+ },
+ {
+  "id": "replace_char",
+  "grid": [
+   "ac Def",
+   "......."
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "text",
+   "rows": [
+    "CC Def",
+    "......."
+   ]
+  },
+  "keys": [
+   "r",
+   "C",
+   "l",
+   "~"
+  ]
+ },
+ {
+  "id": "text_object",
+  "grid": [
+   "one two three",
+   "............."
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "text",
+   "rows": [
+    " three",
+    "............."
+   ]
+  },
+  "keys": [
+   "d",
+   "i",
+   "w",
+   "w",
+   "d",
+   "a",
+   "w"
+  ]
+ },
+ {
+  "id": "indent",
+  "grid": [
+   "def f():",
+   "print(1)",
+   "  return 2",
+   ".........."
+  ],
+  "cursor": [
+   0,
+   1
+  ],
+  "expect": {
+   "kind": "text",
+   "rows": [
+    "def f():",
+    "  print(1)",
+    "return 2",
+    ".........."
+   ]
+  },
+  "keys": [
+   ">",
+   ">",
+   "j",
+   "<",
+   "<"
+  ]
+ },
+ {
+  "id": "marks",
+  "grid": [
+   "alpha beta",
+   "gamma delta",
+   ".........."
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "visit",
+   "targets": [
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  "keys": [
+   "m",
+   "a",
+   "j",
+   "'",
+   "a"
+  ]
+ },
+ {
+  "id": "registers",
+  "grid": [
+   "copy me",
+   "........"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "text",
+   "rows": [
+    "copy me",
+    "copy me",
+    "........"
+   ]
+  },
+  "keys": [
+   "y",
+   "y",
+   "p"
+  ]
+ },
+ {
+  "id": "dot_repeat",
+  "grid": [
+   "@xxx delete me",
+   ".............."
+  ],
+  "cursor": null,
+  "expect": {
+   "kind": "text",
+   "rows": [
+    " delete me",
+    ".............."
+   ]
+  },
+  "keys": [
+   "x",
+   ".",
+   ".",
+   "."
+  ]
+ },
+ {
+  "id": "substitute_command",
+  "grid": [
+   "vim vim vim",
+   "vim is fun",
+   "..........."
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "text",
+   "rows": [
+    "VIM VIM VIM",
+    "VIM is fun",
+    "..........."
+   ],
+   "require_commands": [
+    "/vim",
+    ":s/vim/VIM/g"
+   ]
+  },
+  "keys": [
+   "/",
+   "v",
+   "i",
+   "m",
+   "return",
+   "n",
+   "n",
+   ":",
+   "s",
+   "/",
+   "v",
+   "i",
+   "m",
+   "/",
+   "V",
+   "I",
+   "M",
+   "/",
+   "g",
+   "return",
+   "k",
+   ":",
+   "s",
+   "/",
+   "v",
+   "i",
+   "m",
+   "/",
+   "V",
+   "I",
+   "M",
+   "/",
+   "g",
+   "return"
+  ]
+ },
+ {
+  "id": "macros",
+  "grid": [
+   "xxxx first line",
+   "xxxx second line",
+   "................"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "macro"
+  },
+  "keys": [
+   "q",
+   "x",
+   "x",
+   "x",
+   "x",
+   "q",
+   "j",
+   "@",
+   "a"
+  ]
+ },
+ {
+  "id": "windows_tabs",
+  "grid": [
+   "split the window  ",
+   "open another tab  ",
+   "switch the buffer ",
+   ".................."
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "commands",
+   "any": [
+    ":sp",
+    ":vsp",
+    ":tabnew",
+    ":q"
+   ]
+  },
+  "keys": [
+   ":",
+   "s",
+   "p",
+   "return",
+   ":",
+   "v",
+   "s",
+   "p",
+   "return",
+   ":",
+   "t",
+   "a",
+   "b",
+   "n",
+   "e",
+   "w",
+   "return",
+   ":",
+   "q",
+   "return"
+  ]
+ },
+ {
+  "id": "course_hml",
+  "grid": [
+   "web: started",
+   "db: connected",
+   "cache: warm",
+   "queue: ready",
+   "worker: up",
+   "cron: tick",
+   "api: healthy",
+   "done: all green"
+  ],
+  "cursor": [
+   0,
+   5
+  ],
+  "expect": {
+   "kind": "visit",
+   "targets": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     0,
+     7
+    ]
+   ]
+  },
+  "keys": [
+   "H",
+   "M",
+   "L"
+  ]
+ },
+ {
+  "id": "course_paragraphs",
+  "grid": [
+   "# servers",
+   "web01",
+   "web02",
+   "",
+   "# databases",
+   "db01",
+   "db02",
+   ""
+  ],
+  "cursor": [
+   0,
+   1
+  ],
+  "expect": {
+   "kind": "visit",
+   "targets": [
+    [
+     0,
+     3
+    ],
+    [
+     0,
+     7
+    ],
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  "keys": [
+   "}",
+   "}",
+   "{",
+   "{"
+  ]
+ },
+ {
+  "id": "course_bigword",
+  "grid": [
+   "path/to/x.py = 1",
+   "user.name: admin",
+   "curl -s host/api"
+  ],
+  "cursor": [
+   2,
+   0
+  ],
+  "expect": {
+   "kind": "visit",
+   "targets": [
+    [
+     5,
+     0
+    ],
+    [
+     13,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     11,
+     0
+    ]
+   ]
+  },
+  "keys": [
+   "w",
+   "W",
+   "B",
+   "E"
+  ]
+ },
+ {
+  "id": "course_star",
+  "grid": [
+   "# TODO: fix cache",
+   "# note: tmp files",
+   "# TODO: add tests",
+   "# config: reload",
+   "# TODO: ship it"
+  ],
+  "cursor": [
+   3,
+   0
+  ],
+  "expect": {
+   "kind": "visit",
+   "targets": [
+    [
+     2,
+     0
+    ],
+    [
+     2,
+     2
+    ],
+    [
+     2,
+     4
+    ]
+   ]
+  },
+  "keys": [
+   "*",
+   "n",
+   "N",
+   "#"
+  ]
+ },
+ {
+  "id": "course_counts",
+  "grid": [
+   "aa bb cc dd ee ff",
+   "11 22 33 44 55 66",
+   "red green blue",
+   "north south east",
+   "aa bb cc dd ee ff",
+   "mon tue wed thu",
+   "sun rain snow",
+   "max min avg"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "text",
+   "rows": [
+    "aa bb cc dd ee ff",
+    "11 22 33 44 55 66",
+    "red green blue",
+    "north south east",
+    "aa bb cc ",
+    "mon tue wed thu",
+    "sun rain snow",
+    "max min avg"
+   ]
+  },
+  "keys": [
+   "3",
+   "w",
+   "2",
+   "e",
+   "4",
+   "j",
+   "b",
+   "d",
+   "3",
+   "w"
+  ]
+ },
+ {
+  "id": "course_motion_practice",
+  "grid": [
+   "# app config",
+   "host = local",
+   "port = 8080",
+   "",
+   "# worker",
+   "threads = 4",
+   "",
+   "# done all green"
+  ],
+  "cursor": [
+   0,
+   4
+  ],
+  "expect": {
+   "kind": "visit",
+   "targets": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     0,
+     6
+    ],
+    [
+     0,
+     7
+    ],
+    [
+     2,
+     7
+    ]
+   ]
+  },
+  "keys": [
+   "H",
+   "}",
+   "}",
+   "}",
+   "w"
+  ]
+ },
+ {
+  "id": "course_append_insert",
+  "grid": [
+   "start: web",
+   "  cache: off",
+   "  db: off"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "text",
+   "rows": [
+    "start: web ok",
+    "  # cache: off",
+    "  db: off ok"
+   ]
+  },
+  "keys": [
+   "A",
+   "space",
+   "o",
+   "k",
+   "escape",
+   "j",
+   "I",
+   "#",
+   "space",
+   "escape",
+   "j",
+   "A",
+   "space",
+   "o",
+   "K",
+   "escape",
+   "~"
+  ]
+ },
+ {
+  "id": "course_substitute_commands",
+  "grid": [
+   "ping host1 down",
+   "log: alpha beta",
+   "tmp: old value",
+   "keep: stable"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "text",
+   "rows": [
+    "Ping host1 down",
+    "log: gamma",
+    "tmp: new",
+    "keep"
+   ]
+  },
+  "keys": [
+   "s",
+   "P",
+   "escape",
+   "j",
+   "S",
+   "l",
+   "o",
+   "g",
+   ":",
+   "space",
+   "g",
+   "a",
+   "m",
+   "m",
+   "a",
+   "escape",
+   "j",
+   "^",
+   "C",
+   "t",
+   "m",
+   "p",
+   ":",
+   "space",
+   "n",
+   "e",
+   "w",
+   "escape",
+   "j",
+   "^",
+   "l",
+   "l",
+   "l",
+   "l",
+   "D"
+  ]
+ },
+ {
+  "id": "course_join_lines",
+  "grid": [
+   "name: orion",
+   "role: pilot",
+   "ship: scout",
+   "note: ready"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "text",
+   "rows": [
+    "name: orion role: pilot ship: scout",
+    "note: ready"
+   ]
+  },
+  "keys": [
+   "3",
+   "J"
+  ]
+ },
+ {
+  "id": "course_case_ops",
+  "grid": [
+   "alpha beta",
+   "Gamma DELTA",
+   "mixed Case"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "text",
+   "rows": [
+    "ALPHA BETA",
+    "gamma delta",
+    "MIXED cASE"
+   ]
+  },
+  "keys": [
+   "g",
+   "U",
+   "U",
+   "j",
+   "g",
+   "u",
+   "u",
+   "j",
+   "g",
+   "~",
+   "~"
+  ]
+ },
+ {
+  "id": "course_operator_count",
+  "grid": [
+   "# old log one",
+   "# old log two",
+   "# old log three",
+   "# keep alpha",
+   "# keep beta",
+   "# keep gamma"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "text",
+   "rows": [
+    "# keep alpha # keep beta",
+    "gamma"
+   ]
+  },
+  "keys": [
+   "3",
+   "d",
+   "d",
+   "2",
+   "J",
+   "j",
+   "d",
+   "2",
+   "w"
+  ]
+ },
+ {
+  "id": "course_inner_objects",
+  "grid": [
+   "run \"old\" now",
+   "call(old, 1)",
+   "cfg {old}",
+   "list [old]"
+  ],
+  "cursor": [
+   6,
+   0
+  ],
+  "expect": {
+   "kind": "all",
+   "of": [
+    {
+     "kind": "text",
+     "rows": [
+      "run \"new\" now",
+      "call(new)",
+      "cfg {new}",
+      "list []"
+     ]
+    },
+    {
+     "kind": "register",
+     "name": "\"",
+     "lines": [
+      "new"
+     ]
+    }
+   ]
+  },
+  "keys": [
+   "c",
+   "i",
+   "\"",
+   "n",
+   "e",
+   "w",
+   "escape",
+   "j",
+   "f",
+   "(",
+   "l",
+   "c",
+   "i",
+   "(",
+   "n",
+   "e",
+   "w",
+   "escape",
+   "j",
+   "f",
+   "{",
+   "l",
+   "c",
+   "i",
+   "{",
+   "n",
+   "e",
+   "w",
+   "escape",
+   "j",
+   "f",
+   "[",
+   "l",
+   "d",
+   "i",
+   "[",
+   "k",
+   "k",
+   "f",
+   "(",
+   "l",
+   "y",
+   "i",
+   "("
+  ]
+ },
+ {
+  "id": "course_paragraph_delete",
+  "grid": [
+   "# engine",
+   "run: ok",
+   "",
+   "# crew",
+   "name: orion",
+   "role: pilot",
+   "",
+   "# done"
+  ],
+  "cursor": [
+   0,
+   1
+  ],
+  "expect": {
+   "kind": "text",
+   "rows": [
+    "",
+    "# done"
+   ]
+  },
+  "keys": [
+   "d",
+   "i",
+   "p",
+   "j",
+   "d",
+   "a",
+   "p"
+  ]
+ },
+ {
+  "id": "course_put_swap",
+  "grid": [
+   "ab",
+   "",
+   "alpha",
+   "beta",
+   "gamma"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "text",
+   "rows": [
+    "ba",
+    "",
+    "beta",
+    "alpha",
+    "gamma",
+    "gamma"
+   ]
+  },
+  "keys": [
+   "d",
+   "l",
+   "p",
+   "j",
+   "j",
+   "d",
+   "d",
+   "p",
+   "j",
+   "y",
+   "y",
+   "p"
+  ]
+ },
+ {
+  "id": "course_s_flags",
+  "grid": [
+   "error error ERROR",
+   "boot: ok",
+   "radio: ok",
+   "engine: ok",
+   "watch: clear"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "text",
+   "rows": [
+    "fix fix fix",
+    "boot: ok",
+    "radio: ok",
+    "engine: ok",
+    "watch: clear"
+   ]
+  },
+  "keys": [
+   ":",
+   "s",
+   "/",
+   "e",
+   "r",
+   "r",
+   "o",
+   "r",
+   "/",
+   "f",
+   "i",
+   "x",
+   "/",
+   "g",
+   "i",
+   "return"
+  ]
+ },
+ {
+  "id": "course_percent_s",
+  "grid": [
+   "fixme: engine",
+   "fixme: rudder",
+   "done: checklist"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "text",
+   "rows": [
+    "fixme!!: engine",
+    "fixme!!: rudder",
+    "done: checklist"
+   ]
+  },
+  "keys": [
+   ":",
+   "%",
+   "s",
+   "/",
+   "f",
+   "i",
+   "x",
+   "m",
+   "e",
+   "/",
+   "&",
+   "!",
+   "!",
+   "/",
+   "g",
+   "return"
+  ]
+ },
+ {
+  "id": "course_patterns",
+  "grid": [
+   "todo: buy milk",
+   "note: check charts",
+   "watch: 06:00"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "text",
+   "rows": [
+    "# todo: get milk.",
+    "note: check charts",
+    "watch: 06:00"
+   ]
+  },
+  "keys": [
+   ":",
+   "s",
+   "/",
+   "^",
+   "/",
+   "#",
+   "space",
+   "/",
+   "g",
+   "return",
+   ":",
+   "s",
+   "/",
+   "$",
+   "/",
+   ".",
+   "/",
+   "g",
+   "return",
+   ":",
+   "s",
+   "/",
+   "\\",
+   "<",
+   "b",
+   "u",
+   "y",
+   "\\",
+   ">",
+   "/",
+   "g",
+   "e",
+   "t",
+   "/",
+   "g",
+   "return"
+  ]
+ },
+ {
+  "id": "course_global_delete",
+  "grid": [
+   "TODO: check engine",
+   "watch: 06:00",
+   "done: rest",
+   "TODO: deploy",
+   "done: eat"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "text",
+   "rows": [
+    "done: rest",
+    "done: eat"
+   ]
+  },
+  "keys": [
+   ":",
+   "g",
+   "/",
+   "T",
+   "O",
+   "D",
+   "O",
+   "/",
+   "d",
+   "return",
+   ":",
+   "v",
+   "/",
+   "d",
+   "o",
+   "n",
+   "e",
+   "/",
+   "d",
+   "return"
+  ]
+ },
+ {
+  "id": "course_ranges",
+  "grid": [
+   "alpha",
+   "bravo",
+   "charlie",
+   "delta",
+   "echo",
+   "foxtrot"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "text",
+   "rows": [
+    "alpha",
+    "echo",
+    "echo",
+    "foxtrot"
+   ]
+  },
+  "keys": [
+   ":",
+   "2",
+   ",",
+   "4",
+   "d",
+   "return",
+   ":",
+   "1",
+   "return",
+   ":",
+   "2",
+   "return",
+   ":",
+   "t",
+   ".",
+   "return"
+  ]
+ },
+ {
+  "id": "course_dot_repeat",
+  "grid": [
+   "#engine start",
+   "#rudder test",
+   "#fuel check"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "text",
+   "rows": [
+    "engine start",
+    "rudder test",
+    "fuel check"
+   ]
+  },
+  "keys": [
+   "x",
+   "j",
+   ".",
+   "j",
+   "."
+  ]
+ },
+ {
+  "id": "course_macro",
+  "grid": [
+   "#engine log",
+   "#rudder log",
+   "#fuel log"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "all",
+   "of": [
+    {
+     "kind": "macro"
+    },
+    {
+     "kind": "text",
+     "rows": [
+      "engine log",
+      "rudder log",
+      "fuel log"
+     ]
+    }
+   ]
+  },
+  "keys": [
+   "q",
+   "x",
+   "q",
+   "j",
+   "@",
+   "j",
+   "@"
+  ]
+ },
+ {
+  "id": "course_registers",
+  "grid": [
+   "watch standing",
+   "log watch"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "text",
+   "rows": [
+    "watch standing",
+    "watch standing",
+    "log watch",
+    "log watch"
+   ]
+  },
+  "keys": [
+   "\"",
+   "a",
+   "y",
+   "y",
+   "\"",
+   "a",
+   "p",
+   "j",
+   "\"",
+   "b",
+   "y",
+   "y",
+   "\"",
+   "b",
+   "p"
+  ]
+ },
+ {
+  "id": "course_normal",
+  "grid": [
+   "engine check",
+   "rudder test",
+   "fuel level"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "text",
+   "rows": [
+    "engine check;",
+    "rudder test;",
+    "fuel level;"
+   ]
+  },
+  "keys": [
+   ":",
+   "%",
+   "n",
+   "o",
+   "r",
+   "m",
+   "a",
+   "l",
+   "space",
+   "A",
+   ";",
+   "return"
+  ]
+ },
+ {
+  "id": "course_log_typos",
+  "grid": [
+   "06:00 watch start",
+   "06:05 engins ok",
+   "06:10 course 090",
+   "06:15 wether ok"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "text",
+   "rows": [
+    "06:00 watch start",
+    "06:05 engines ok",
+    "06:10 course 090",
+    "06:15 weather ok"
+   ]
+  },
+  "keys": [
+   "j",
+   ":",
+   "s",
+   "/",
+   "e",
+   "n",
+   "g",
+   "i",
+   "n",
+   "s",
+   "/",
+   "e",
+   "n",
+   "g",
+   "i",
+   "n",
+   "e",
+   "s",
+   "/",
+   "g",
+   "return",
+   "j",
+   "j",
+   ":",
+   "s",
+   "/",
+   "w",
+   "e",
+   "t",
+   "h",
+   "e",
+   "r",
+   "/",
+   "w",
+   "e",
+   "a",
+   "t",
+   "h",
+   "e",
+   "r",
+   "/",
+   "g",
+   "return"
+  ]
+ },
+ {
+  "id": "course_config",
+  "grid": [
+   "port: 8080",
+   "port: 8080",
+   "host: localhost"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "text",
+   "rows": [
+    "port: 8081",
+    "host: localhost"
+   ]
+  },
+  "keys": [
+   ":",
+   "%",
+   "s",
+   "/",
+   "8",
+   "0",
+   "8",
+   "0",
+   "/",
+   "8",
+   "0",
+   "8",
+   "1",
+   "/",
+   "g",
+   "return",
+   ":",
+   "2",
+   "d",
+   "return"
+  ]
+ },
+ {
+  "id": "course_crew_case",
+  "grid": [
+   "CAPTAIN",
+   "pilot",
+   "pilot"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "text",
+   "rows": [
+    "Captain",
+    "Pilot"
+   ]
+  },
+  "keys": [
+   "j",
+   "d",
+   "d",
+   "k",
+   "g",
+   "u",
+   "u",
+   "~",
+   "j",
+   "~"
+  ]
+ },
+ {
+  "id": "course_exam",
+  "grid": [
+   "captains log 41153",
+   "engins failure",
+   "wether clear",
+   "port: 8080",
+   "port: 8080",
+   "ENGINE ROOM OK"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "all",
+   "of": [
+    {
+     "kind": "text",
+     "rows": [
+      "Captains log 41153",
+      "engines failure",
+      "weather clear",
+      "port: 8081",
+      "engine room ok"
+     ]
+    },
+    {
+     "kind": "commands",
+     "any": [
+      ":s"
+     ]
+    },
+    {
+     "kind": "mode",
+     "mode": "NORMAL"
+    }
+   ]
+  },
+  "keys": [
+   "~",
+   "j",
+   ":",
+   "s",
+   "/",
+   "e",
+   "n",
+   "g",
+   "i",
+   "n",
+   "s",
+   "/",
+   "e",
+   "n",
+   "g",
+   "i",
+   "n",
+   "e",
+   "s",
+   "/",
+   "g",
+   "return",
+   "j",
+   ":",
+   "s",
+   "/",
+   "w",
+   "e",
+   "t",
+   "h",
+   "e",
+   "r",
+   "/",
+   "w",
+   "e",
+   "a",
+   "t",
+   "h",
+   "e",
+   "r",
+   "/",
+   "g",
+   "return",
+   "j",
+   ":",
+   "s",
+   "/",
+   "8",
+   "0",
+   "8",
+   "0",
+   "/",
+   "8",
+   "0",
+   "8",
+   "1",
+   "/",
+   "g",
+   "return",
+   ":",
+   "5",
+   "d",
+   "return",
+   "g",
+   "u",
+   "u"
+  ]
+ },
+ {
+  "id": "daily_config",
+  "grid": [
+   "host: ship",
+   "port: 8080",
+   "mode: test",
+   "debug: on"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "all",
+   "of": [
+    {
+     "kind": "text",
+     "rows": [
+      "host: ship",
+      "port: 9090",
+      "mode: prod",
+      "debug: off"
+     ]
+    },
+    {
+     "kind": "mode",
+     "mode": "NORMAL"
+    }
+   ]
+  },
+  "keys": [
+   "j",
+   "w",
+   "c",
+   "i",
+   "w",
+   "9",
+   "0",
+   "9",
+   "0",
+   "escape",
+   "j",
+   "c",
+   "i",
+   "w",
+   "p",
+   "r",
+   "o",
+   "d",
+   "escape",
+   "j",
+   "c",
+   "i",
+   "w",
+   "o",
+   "f",
+   "f",
+   "escape"
+  ]
+ },
+ {
+  "id": "daily_args",
+  "grid": [
+   "def run(ship, x):",
+   "  go(ship, x)"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "all",
+   "of": [
+    {
+     "kind": "text",
+     "rows": [
+      "def run(crew):",
+      "  go(crew)"
+     ]
+    },
+    {
+     "kind": "mode",
+     "mode": "NORMAL"
+    }
+   ]
+  },
+  "keys": [
+   "f",
+   "(",
+   "c",
+   "i",
+   "(",
+   "c",
+   "r",
+   "e",
+   "w",
+   "escape",
+   "j",
+   "0",
+   "f",
+   "(",
+   "."
+  ]
+ },
+ {
+  "id": "daily_comment",
+  "grid": [
+   "start",
+   "old one",
+   "old two",
+   "old three",
+   "end"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "all",
+   "of": [
+    {
+     "kind": "text",
+     "rows": [
+      "start",
+      "# old one",
+      "# old two",
+      "# old three",
+      "end"
+     ]
+    },
+    {
+     "kind": "mode",
+     "mode": "NORMAL"
+    }
+   ]
+  },
+  "keys": [
+   ":",
+   "2",
+   ",",
+   "4",
+   "s",
+   "/",
+   "^",
+   "/",
+   "#",
+   "space",
+   "/",
+   "return"
+  ]
+ },
+ {
+  "id": "daily_csv",
+  "grid": [
+   "id;name;role",
+   "",
+   "1;Ada;cap",
+   "",
+   "2;Chen;pilot"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "all",
+   "of": [
+    {
+     "kind": "text",
+     "rows": [
+      "id,name,role",
+      "1,Ada,cap",
+      "2,Chen,pilot"
+     ]
+    },
+    {
+     "kind": "mode",
+     "mode": "NORMAL"
+    }
+   ]
+  },
+  "keys": [
+   ":",
+   "g",
+   "/",
+   "^",
+   "$",
+   "/",
+   "d",
+   "return",
+   ":",
+   "%",
+   "s",
+   "/",
+   ";",
+   "/",
+   ",",
+   "/",
+   "g",
+   "return"
+  ]
+ },
+ {
+  "id": "daily_lines",
+  "grid": [
+   "step 2",
+   "step 1",
+   "step 3"
+  ],
+  "cursor": [
+   0,
+   0
+  ],
+  "expect": {
+   "kind": "all",
+   "of": [
+    {
+     "kind": "text",
+     "rows": [
+      "step 1",
+      "step 2",
+      "step 3",
+      "step 4"
+     ]
+    },
+    {
+     "kind": "mode",
+     "mode": "NORMAL"
+    }
+   ]
+  },
+  "keys": [
+   "d",
+   "d",
+   "p",
+   "G",
+   "y",
+   "y",
+   "p",
+   "$",
+   "r",
+   "4"
+  ]
+ }
+]

@@ -22,9 +22,14 @@ export type VimState = {
   seqCount: number;
   marks: Record<string, [number, number]>;
   registers: Record<string, string[]>;
+  /** Регистры с целыми строками (yy, dd, V): p кладёт их отдельной строкой. */
+  linewise: string[];
   pendingRegister: string;
   lastFind: [string, string] | null;
   lastChange: string[];
+  /** Клавиши текущей команды — для точки. */
+  recording: string[];
+  recordBase: string;
   searchPattern: string;
   searchForward: boolean;
   saved: boolean;
@@ -66,9 +71,12 @@ export function initFromGrid(lines: string[]): VimState {
     seqCount: 0,
     marks: {},
     registers: {},
+    linewise: [],
     pendingRegister: "",
     lastFind: null,
     lastChange: [],
+    recording: [],
+    recordBase: "",
     searchPattern: "",
     searchForward: true,
     saved: false,
