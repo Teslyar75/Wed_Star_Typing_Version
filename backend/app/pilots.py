@@ -34,6 +34,8 @@ class Pilot(Base):
     # поэтому переживает выход из приложения и одинаков на телефоне и в вебе.
     learning_language: Mapped[str] = mapped_column(String(16), default="")
     interface_language: Mapped[str] = mapped_column(String(16), default="uk")
+    # Город — по желанию, чтобы искать курсы рядом. Виден только самому пилоту: в списки, рейтинг и учителю не идёт.
+    city: Mapped[str] = mapped_column(String(80), default="")
     # Показывать в общем рейтинге — только если пилот сам включил.
     in_rating: Mapped[bool] = mapped_column(Boolean, default=False)
     # Растёт при смене пароля аккаунта: все выданные раньше токены перестают действовать.
