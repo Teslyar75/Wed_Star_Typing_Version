@@ -102,6 +102,7 @@ class RegisterIn(BaseModel):
     skin: str = "spaceship"
     accent: str = ""
     avatar: str = Field(default="", max_length=8)  # эмблема-эмодзи (пресет)
+    city: str = Field(default="", max_length=80)  # по желанию
 
 
 class LoginIn(BaseModel):
@@ -122,6 +123,7 @@ class PilotOut(BaseModel):
     is_teacher: bool = False  # серверное право видеть все разделы сразу
     learning_language: str = ""
     interface_language: str = ""
+    city: str = ""            # ответ получает только сам пилот
 
     model_config = {"from_attributes": True}
 
@@ -145,6 +147,7 @@ class PilotOut(BaseModel):
                     "is_teacher": _is_teacher(data),
                     "learning_language": data.learning_language or "",
                     "interface_language": data.interface_language or "",
+                    "city": data.city or "",
                 }
         except Exception:
             pass
@@ -247,6 +250,7 @@ def register(body: RegisterIn, request: Request, response: Response, db: Session
         skin=body.skin if body.skin in SKINS else "spaceship",
         accent=accent,
         avatar_data=f"emoji:{body.avatar}" if body.avatar in AVATAR_PRESETS else "",
+        city=body.city.strip(),
     )
     db.add(p)
     db.commit()
@@ -397,6 +401,7 @@ class ProfilePatch(BaseModel):
     avatar: str | None = Field(default=None, max_length=8)
     learning_language: str | None = Field(default=None, max_length=16)
     interface_language: str | None = Field(default=None, max_length=16)
+    city: str | None = Field(default=None, max_length=80)
 
 
 @router.patch("/me", response_model=PilotOut)
@@ -433,6 +438,8 @@ def patch_me(
         if code and code not in set(interface_codes()):
             raise HTTPException(400, "unknown interface language")
         pilot.interface_language = code
+    if body.city is not None:
+        pilot.city = body.city.strip()
     db.commit()
     db.refresh(pilot)
     return pilot
