@@ -8,7 +8,7 @@
 
 - Ещё шесть курсов (ветка `agent/claude/lounge-courses-cs`): алгоритмы, паттерны и SOLID, архитектура ПО, HTML, CSS, JavaScript.
   Страницы выполняет рамка `iframe sandbox="allow-scripts"` — `frontend/src/lounge/courses/webRunner.ts`, обвязка общая с десктопом.
-- Первые восемь курсов: `backend/app/api_courses.py`, `backend/app/lounge_courses/` (копия десктопа), `frontend/src/lounge/courses/`. Python исполняет Pyodide в браузере (`cdn.jsdelivr.net`), сервер чужой Python не запускает.
+- Первые восемь курсов: `backend/app/api_lounge_courses.py`, `backend/app/lounge_courses/` (копия десктопа), `frontend/src/lounge/courses/`. Python исполняет Pyodide в браузере (`cdn.jsdelivr.net`), сервер чужой Python не запускает.
 - Терминалы: стенды и миссии — копия десктопа, `backend/tools/sync_lounge.py <путь к My_Stamina> [--check]`; у каждого пилота свои файлы.
 - VIM: логика урока — `vim/session.ts`; 44 эталонных решения десктопа — `desktop.parity.test.ts`.
 - Тренажёры скорочтения: `backend/app/drill_core.py` — копия десктопа (`backend/tools/sync_lounge.py --check`), API — `/api/speedread/drills`, экран — `speedread/DrillView.tsx`.

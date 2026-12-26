@@ -9,7 +9,7 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
-from app import api_courses
+from app import api_lounge_courses
 from app.lounge_courses import loader, progress, py_harness
 from app.main import app
 
@@ -42,7 +42,7 @@ def test_answers_are_not_sent_with_tasks(pilot, course):
             assert not {"solution", "right", "accept", "check", "hint", "explain"} & set(it), it["id"]
 
 
-@pytest.mark.parametrize("course", [c for c, lang in loader.COURSES if lang not in api_courses.CLIENT])
+@pytest.mark.parametrize("course", [c for c, lang in loader.COURSES if lang not in api_lounge_courses.CLIENT])
 def test_solutions_pass_and_score_once(pilot, course, monkeypatch):
     from app import limits
     monkeypatch.setattr(limits, "hit", lambda *a, **k: None)
@@ -74,7 +74,7 @@ def test_python_never_runs_on_the_server(pilot):
     assert pilot.post(f"{BASE}/python/run", json={"code": marker, "item": it["id"]}).status_code == 422
     job = pilot.post(f"{BASE}/python/job", json={"code": marker, "item": it["id"]}).json()["job"]
     assert job["code"] == marker and job["mode"] == "check"
-    source = (loader.DIR.parent.parent / "api_courses.py").read_text(encoding="utf-8")
+    source = (loader.DIR.parent.parent / "api_lounge_courses.py").read_text(encoding="utf-8")
     assert "py_harness.run_job" not in source and "exec(" not in source
 
 
