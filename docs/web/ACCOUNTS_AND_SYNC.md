@@ -190,6 +190,7 @@ POST /api/v1/auth/email           {email, password}             -> почта; /
 POST /api/v1/auth/forgot, /reset                                -> новый пароль по коду из письма
 GET|DELETE /api/v1/github, POST /start, /finish                 -> права разработчика
 POST /api/teacher/join            {code, agree}                 -> вступить в группу; /groups/{id}/leave
+GET  /api/v1/accounts/count                                     -> {accounts, online}: счётчик окна входа, без входа и имён
 GET  /api/v1/me/summary                                         -> пилот + рейтинг + успехи + «где я»
 GET  /api/v1/achievements                                       -> каталог + взятые
 GET  /api/v1/leaderboard?scope=all|week&limit=50                -> рейтинг
