@@ -183,13 +183,13 @@ export default function TaskRunner({ task, onExit }: { task: Task; onExit: () =>
                 {tt("check")}
               </button>
             )}
-            {!result && ex.kind !== "lesson" && ex.kind !== "say" ? (
+            {!result && !ex.exam && ex.kind !== "lesson" && ex.kind !== "say" ? (
               <button type="button" className="hud-btn" aria-expanded={shown} onClick={() => setShown(!shown)}>
                 {tt(shown ? "hide" : "hint")}
               </button>
             ) : null}
           </div>
-          {!result && ex.kind !== "lesson" ? (
+          {!result && ex.kind !== "lesson" && (!ex.exam || ex.kind === "say") ? (
             <div className="tch-say">
               {ex.kind === "say" ? null : <strong>{tt("say")}</strong>}
               <MicTransmit key={`${ex.key}:${round}`} expected={ex.label} mode={ex.kind === "sentence" ? "sentence" : "word"}
