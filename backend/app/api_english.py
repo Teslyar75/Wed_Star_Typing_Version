@@ -14,6 +14,7 @@ from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy import BigInteger, Date, DateTime, Float, Integer, String, Text, UniqueConstraint, and_, case, func, or_
 from sqlalchemy.exc import IntegrityError
@@ -1159,11 +1160,13 @@ def _asr_wav(raw: bytes) -> bytes:
 
 
 @router.get("/asr/status")
-def english_asr_status() -> dict:
-    """Доступен ли серверный Vosk (модель + pip vosk)."""
-    from app.english_asr import asr_status
+def english_asr_status(lang: str = "en") -> dict:
+    """Доступен ли серверный Vosk (модель + pip vosk) для языка."""
+    from app.english_asr import LANGS, asr_status
 
-    return asr_status()
+    if lang not in LANGS:
+        raise HTTPException(status_code=400, detail="unknown language")
+    return asr_status(lang)
 
 
 @router.post("/asr")
@@ -1174,6 +1177,7 @@ async def english_asr(
     mode: str = Form("sentence"),
     word_id: int = Form(0),
     sounds_like: str = Form(""),
+    lang: str = Form("en"),
     db: Session = Depends(get_db),
     pilot: Pilot | None = Depends(get_optional_pilot),
 ) -> dict:
@@ -1182,10 +1186,13 @@ async def english_asr(
     are transcoded with ffmpeg when available. word mode uses score_word,
     sentence mode uses score_best - same scoring as the desktop service.
     """
-    from app.english_asr import asr_status, recognize_wav
+    from app import lang_score
+    from app.english_asr import LANGS, asr_status, recognize_wav
     from app.english_score import score_best, score_word, tokens, verdict, word_forms
 
-    st = asr_status()
+    if lang not in LANGS:
+        raise HTTPException(status_code=400, detail="unknown language")
+    st = asr_status(lang)
     if not st.get("ok"):
         raise HTTPException(status_code=503, detail=st.get("reason") or "asr unavailable")
 
@@ -1197,14 +1204,20 @@ async def english_asr(
 
     try:
         wav = _asr_wav(raw)
-        alts = recognize_wav(wav)
+        alts = await run_in_threadpool(recognize_wav, wav, lang)
     except HTTPException:
         raise
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=422, detail=f"recognize failed: {exc}") from exc
 
     target = target_word.strip() or None
-    if mode == "word":
+    if lang != "en":
+        if mode == "word":
+            score, heard = lang_score.score_word(expected, alts, lang)
+            marks = [(expected.strip(), score >= 80)]
+        else:
+            score, marks, heard = lang_score.score_best(expected, alts, lang)
+    elif mode == "word":
         forms = word_forms(expected.strip())
         heard = next((a for a in alts if any(t in forms for t in tokens(a))), alts[0] if alts else "")
         like = [s.strip() for s in sounds_like.split(',') if s.strip()]
@@ -1214,10 +1227,17 @@ async def english_asr(
         score, marks, heard = score_best(expected, alts, target)
 
     label, color = verdict(score)
-    _record_speech_attempt(db, pilot, word_id, 'speaking', score, checked=True)
+    if lang == "en":
+        _record_speech_attempt(db, pilot, word_id, 'speaking', score, checked=True)
+    elif pilot is not None:
+        # Карточка и точность в `english_*` — только английские: здесь опыт пилота и общий журнал.
+        pilot.xp += 5 if score >= 85 else (3 if score >= 60 else 0)
+        study_log.add(db, pilot.id, section="speaking", lang=lang, score=score, ok=score >= 60, checked=True)
+        db.commit()
     return {
         "ok": True,
         "engine": "vosk-server",
+        "lang": lang,
         "mode": mode,
         "passed": score >= 80,
         "need": 80,
