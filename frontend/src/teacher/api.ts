@@ -8,8 +8,13 @@ export type Lang = "en" | "de" | "es" | "fr" | "it";
 export type Item = {
   key: string; type: string; word_id?: number | null; source_id?: string; label: string; detail?: string;
   good: number; attempts: number; misses: number; checked: number; done: boolean;
+  /** Только в срезе: `done` там — «ответил», `passed` — «верно». */
+  passed?: boolean; last_score?: number;
 };
+export type Kind = "homework" | "check";
 export type Task = {
+  /** Срез: один ответ на пункт, `result` — итог в процентах. */
+  kind?: Kind; result?: number | null;
   id: number; title: string; note: string; goal: number; lang: Lang; deadline: string; role: "own" | "created" | "assigned";
   state: State; late: boolean; done_at: string; received_at: string; review_note: string; teacher: string; group: string;
   device: boolean; items: Item[]; done_items: number; total_items: number; complete: boolean;
@@ -29,12 +34,13 @@ export type Attempt = {
 export type Cell = {
   task_id: number; title: string; state: State; late: boolean; pct: number; deadline: string; done_at: string;
   received_at: string; device: boolean; done_items: number; total_items: number; attempts: number;
+  kind?: Kind; result?: number | null;
 };
 export type Signal = {
   kind: "overdue" | "soon" | "stuck" | "idle" | "review"; student: { id: number; name: string };
   task: { id: number; title: string; deadline: string }; item: string; attempts: number;
 };
-export type Column = { batch: string; title: string; note: string; lang: Lang; deadline: string; total_items: number };
+export type Column = { batch: string; title: string; note: string; lang: Lang; deadline: string; total_items: number; kind?: Kind };
 export type Table = {
   id: number; name: string; join_code: string; columns: Column[];
   students: { id: number; name: string; cells: Record<string, Cell>; personal: Cell[] }[];
