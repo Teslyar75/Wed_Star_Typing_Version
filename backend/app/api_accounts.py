@@ -446,3 +446,10 @@ def leaderboard(limit: int = 50, db: Session = Depends(get_db), who: Who = Depen
         {"place": i, "callsign": p.callsign, "rank_name": rank_for(int(p.xp or 0))[0], "xp": int(p.xp or 0),
          "best_cpm": _best_cpm(db, p.id)[0], "achievements_done": api_achievements.counts(db, p.id)[0]}
         for i, p in enumerate(rows, 1)]}
+
+
+@router.get("/accounts/count")
+def accounts_count(request: Request, db: Session = Depends(get_db)) -> dict:
+    """Маленький счётчик в окне входа: всего с аккаунтом и сейчас в сети. Вход не нужен."""
+    limits.hit(f"count:{client_ip(request)}", 60, MINUTE)
+    return svc.head_count(db)
