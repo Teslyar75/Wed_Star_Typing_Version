@@ -221,7 +221,63 @@ export function loadTypingSession(): CargoBoard | null {
   return isUnfinishedCargo(b) ? b : null;
 }
 
+/**
+ * Место печати каждого текста — как positions.typing в library.json десктопа.
+ * Ключ — сам подготовленный текст, поэтому место находится и у книги с полки, и у вставленного текста.
+ */
+export const CARGO_PLACES_KEY = "st_cargo_places";
+const KEEP_PLACES = 200;
+export type TypingPlace = { index: number; length: number; textId: number | null; at: number };
+
+let lastKey: { text: string; key: string } | null = null;
+function placeKey(text: string): string {
+  if (lastKey?.text === text) return lastKey.key;
+  let a = 0xdeadbeef;
+  let b = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 2654435761);
+    b = Math.imul(b ^ c, 1597334677);
+  }
+  const key = `${text.length}-${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}`;
+  lastKey = { text, key };
+  return key;
+}
+
+function loadPlaces(): Record<string, TypingPlace> {
+  try {
+    return (JSON.parse(localStorage.getItem(CARGO_PLACES_KEY) || "{}") as Record<string, TypingPlace>) || {};
+  } catch {
+    return {};
+  }
+}
+
+/** 0 — новый старт, его не пишем: старое место живёт до первого набранного знака. Конец текста — место снимается. */
+function keepPlace(board: CargoBoard) {
+  const index = board.index ?? 0;
+  if (index <= 0) return;
+  const places = loadPlaces();
+  const key = placeKey(board.text);
+  if (index >= board.text.length) delete places[key];
+  else places[key] = { index, length: board.text.length, textId: board.textId ?? null, at: Date.now() };
+  const rows = Object.entries(places).sort((x, y) => y[1].at - x[1].at);
+  localStorage.setItem(CARGO_PLACES_KEY, JSON.stringify(Object.fromEntries(rows.slice(0, KEEP_PLACES))));
+}
+
+export function typingPlace(text: string): number {
+  return text ? (loadPlaces()[placeKey(text)]?.index ?? 0) : 0;
+}
+
+/** Место печати книги с полки — для паспорта текста. */
+export function typingPlaceOfBook(textId: number): TypingPlace | null {
+  const rows = Object.values(loadPlaces()).filter((p) => p.textId === textId);
+  return rows.sort((a, b) => b.at - a.at)[0] ?? null;
+}
+
 export function saveCargoBoard(board: CargoBoard) {
+  const prev = loadCargoBoard();
+  if (prev && prev.text !== board.text && isUnfinishedCargo(prev)) keepPlace(prev);
+  keepPlace(board);
   localStorage.setItem(CARGO_BOARD_KEY, JSON.stringify(board));
 }
 

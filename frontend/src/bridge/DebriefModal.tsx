@@ -31,6 +31,8 @@ type Props = {
   data: DebriefData;
   onRepeat: () => void;
   onNext?: () => void;
+  /** Практика по карточкам закончена — вернуться к книге на борту. */
+  onBook?: () => void;
   onRepair?: () => void;
   onClose: () => void;
 };
@@ -47,7 +49,7 @@ function Stars({ n }: { n: number }) {
   return <div className="debrief-stars">{"★".repeat(k)}{"☆".repeat(3 - k)}</div>;
 }
 
-export default function DebriefModal({ data, onRepeat, onNext, onRepair, onClose }: Props) {
+export default function DebriefModal({ data, onRepeat, onNext, onBook, onRepair, onClose }: Props) {
   const accent = data.passed ? "ok" : "bad";
   const headline =
     data.kind === "mission"
@@ -150,6 +152,11 @@ export default function DebriefModal({ data, onRepeat, onNext, onRepair, onClose
           {data.nextId && onNext ? (
             <button type="button" className="hud-btn ok" onClick={onNext}>
               ▶ {t("debrief_next").replace("{0}", (data.nextTitle || data.nextId).toUpperCase())} →
+            </button>
+          ) : null}
+          {onBook ? (
+            <button type="button" className="hud-btn ok" onClick={onBook}>
+              {t("debrief_book")}
             </button>
           ) : null}
           {onRepair ? (

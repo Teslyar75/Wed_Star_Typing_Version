@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import { sendTextToBridge } from "./sendToBridge";
+import { typingPlaceOfBook } from "../cargo/processText";
 import { useReadingPos } from "../reading/positionStore";
 import { setModalStack } from "../shell/routeStore";
 import GutenbergModal from "./GutenbergModal";
@@ -130,6 +131,8 @@ export default function LibraryPanel({
   }, [reload]);
 
   const selected = shelf.find((x) => x.text_id === sel) ?? null;
+
+  const typed = selected ? typingPlaceOfBook(selected.text_id) : null;
 
   const remember = (it: ShelfItem, mode: string) => {
     jump(it.text_id, it.sentence_id);
@@ -491,7 +494,9 @@ export default function LibraryPanel({
                       .replace("{0}", fmtNum(selected.chars || 0))
                       .replace("{1}", fmtNum(selected.words || 0))
                       .replace("{2}", fmtNum(selected.sentence_id || 0))
-                      .replace("{3}", String(Math.round(selected.progress_pct || 0)))}
+                      .replace("{3}", String(Math.round(selected.progress_pct || 0)))
+                      .replace("{4}", fmtNum(typed?.index || 0))
+                      .replace("{5}", String(typed ? Math.round((typed.index / typed.length) * 100) : 0))}
               </pre>
               {msg && <p className="mission-map-hint">{msg}</p>}
             </div>

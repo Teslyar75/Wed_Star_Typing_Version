@@ -72,8 +72,10 @@ describe("окно", () => {
     const got: [string, boolean][] = [];
     box = document.body.appendChild(document.createElement("div"));
     root = createRoot(box);
+    localStorage.setItem("st_path:en", JSON.stringify({ level: "A1", n: 2 }));
+    localStorage.setItem("st_cargo_cards_opts", JSON.stringify({ source: "known" }));
     await act(async () => root.render(<CardSentencesModal onClose={() => {}} onText={(x, a) => got.push([x, a])} />));
-    expect(urls[0]).toContain("/api/typing-cards/en?source=study&per_word=1&offset=0&limit=20");
+    expect(urls[0]).toContain("/api/typing-cards/en?source=lesson&per_word=1&offset=0&limit=20&level=A1&n=2");
     expect(box.textContent).toContain("Предложения 1–2 из 2");
     await act(async () => box.querySelectorAll<HTMLInputElement>("input[type=checkbox]")[0]!.click());
     const btn = [...box.querySelectorAll("button")].find((b) => b.textContent === "ДОБАВИТЬ В КОНЕЦ")!;

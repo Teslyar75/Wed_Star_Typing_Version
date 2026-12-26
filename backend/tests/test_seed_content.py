@@ -19,13 +19,13 @@ def test_vim_lessons_have_ids_and_order():
     from app.seed_content import build_vim_lessons
 
     lessons = build_vim_lessons()
-    assert len(lessons) == 55
-    assert [item["order_no"] for item in lessons] == list(range(1, 56))
-    assert len({item["lesson_id"] for item in lessons}) == 55
+    assert len(lessons) == 60
+    assert [item["order_no"] for item in lessons] == list(range(1, 61))
+    assert len({item["lesson_id"] for item in lessons}) == 60
     first = lessons[0]
     assert first["lesson_id"] == "motion_basic"
     assert first["body"]["grid"], "сетка урока должна ехать в body"
-    exam = lessons[-1]
+    exam = lessons[54]
     assert exam["lesson_id"] == "course_exam"
 
 
@@ -55,7 +55,7 @@ def test_vim_references_carry_theory_and_keys():
 )
 def test_terminal_content_matches_desktop_sources(trainer, source_file):
     from app.config import settings
-    from app.lounge_sim import missions as web_missions
+    from app.lounge_sim import terminal_missions as web_missions
     from app.lounge_sim import docker_reference, linux_reference, powershell_reference
     from app.seed_content import build_terminal_lessons, build_terminal_references
 
@@ -106,10 +106,10 @@ def test_seed_is_idempotent(tmp_path, monkeypatch):
     seed.init_db()
     first = seed.seed_trainer("vim", "2026.12.6")
     second = seed.seed_trainer("vim", "2026.12.6")
-    assert first["lessons"] == second["lessons"] == 55
+    assert first["lessons"] == second["lessons"] == 60
 
     with engine.connect() as conn:
         count = conn.execute(text("SELECT COUNT(*) FROM content_lessons WHERE trainer='vim'")).scalar()
         refs = conn.execute(text("SELECT COUNT(*) FROM content_references WHERE trainer='vim'")).scalar()
-    assert count == 55, "повторный сид не должен плодить дубли"
+    assert count == 60, "повторный сид не должен плодить дубли"
     assert refs == first["references"]

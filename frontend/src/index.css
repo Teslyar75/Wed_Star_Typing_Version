@@ -752,7 +752,7 @@ body {
   margin: 0;
 }
 
-.cockpit > *:not(.space-bg):not(.help-overlay):not(.cmd-palette):not(.crew-overlay-host) {
+.cockpit > *:not(.space-bg):not(.help-overlay):not(.cmd-palette):not(.crew-overlay-host):not(.guide-dlg) {
   position: relative;
   z-index: 1;
 }
@@ -5771,16 +5771,18 @@ html {
   --st-frame-line: color-mix(in srgb, var(--st-accent) 55%, var(--st-line));
 }
 
-.lounge-game-title {
+.lounge-card .lounge-game-title {
   margin: 0;
-  font-size: clamp(1.45rem, 2.2vw, 1.85rem);
+  font-size: clamp(1.7rem, 2.3vw, 2.15rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
-.lounge-game-title.tone-cyan { color: var(--st-cyan); }
-.lounge-game-title.tone-ok { color: var(--st-ok); }
-.lounge-game-title.tone-purple { color: #b794ff; }
-.lounge-game-title.tone-amber { color: var(--st-accent); }
+.lounge-card .lounge-game-title.tone-cyan { color: var(--st-cyan); }
+.lounge-card .lounge-game-title.tone-ok { color: var(--st-ok); }
+.lounge-card .lounge-game-title.tone-purple { color: #b794ff; }
+.lounge-card .lounge-game-title.tone-amber { color: var(--st-accent); }
 
 .lounge-blurb {
   margin: 0 0 0.35rem;
@@ -11122,3 +11124,43 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
   .en-wf-levels { flex-wrap: wrap; }
   .en-wf-head-title { font-size: 1.05rem; }
 }
+
+/* Вкладка «Уроки» — карточки тематических уроков, как в «Мобильном модуле». */
+.en-lessons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-height: 0;
+  flex: 1 1 auto;
+  padding: 0.35rem 0.55rem 0.8rem;
+  color: var(--st-text, #d6f4ff);
+}
+.en-lessons-lead { margin: 0; font-size: 0.82rem; }
+.en-lessons-list { display: flex; flex-direction: column; gap: 0.5rem; }
+.en-lesson-card {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--st-line, #1d344d);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--st-panel, #081221) 88%, #0a1520);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+.en-lesson-card:hover,
+.en-lesson-card:focus-visible {
+  border-color: var(--st-accent, #ffb000);
+  background: color-mix(in srgb, var(--st-panel, #081221) 78%, var(--st-cyan, #34d6ff) 22%);
+  outline: none;
+}
+.en-lesson-icon { flex: 0 0 auto; font-size: 1.65rem; line-height: 1; }
+.en-lesson-text { display: flex; flex-direction: column; gap: 0.18rem; flex: 1 1 auto; min-width: 0; }
+.en-lesson-title { font-size: 0.98rem; font-weight: 700; }
+.en-lesson-hint { color: var(--st-muted, #8aa4bf); font-size: 0.8rem; line-height: 1.35; }
+.en-lesson-arrow { flex: 0 0 auto; color: var(--st-cyan, #34d6ff); font-size: 1.1rem; font-weight: 700; }

@@ -1,8 +1,21 @@
-﻿# HANDOFF — Star Typing Web
+# HANDOFF — Star Typing Web
 
 Обновлено: 2026-12-19 ~10:30 (Europe/Kiev).
 Репозиторий: `D:\Star Typing Web`.
 Ветка: `agent/orion/web-parity-2026-12-19` (отправлена в `origin`, PR #62: https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/62). В неё собраны коммит `cfe590e` и предыдущие локальные наработки; `origin/master` на GitHub — `c423244`.
+
+## Сделано 25.12 — курсы и тренажёры «Отдыха» (ветка `agent/claude/lounge-courses`)
+
+- Ещё шесть курсов (ветка `agent/claude/lounge-courses-cs`): алгоритмы, паттерны и SOLID, архитектура ПО, HTML, CSS, JavaScript.
+  Страницы выполняет рамка `iframe sandbox="allow-scripts"` — `frontend/src/lounge/courses/webRunner.ts`, обвязка общая с десктопом.
+- Первые восемь курсов: `backend/app/api_courses.py`, `backend/app/lounge_courses/` (копия десктопа), `frontend/src/lounge/courses/`. Python исполняет Pyodide в браузере (`cdn.jsdelivr.net`), сервер чужой Python не запускает.
+- Терминалы: стенды и миссии — копия десктопа, `backend/tools/sync_lounge.py <путь к My_Stamina> [--check]`; у каждого пилота свои файлы.
+- VIM: логика урока — `vim/session.ts`; 44 эталонных решения десктопа — `desktop.parity.test.ts`.
+- Тренажёры скорочтения: `backend/app/drill_core.py` — копия десктопа (`backend/tools/sync_lounge.py --check`), API — `/api/speedread/drills`, экран — `speedread/DrillView.tsx`.
+- «Из карточек слов» открывается на текущем уроке «Пути»: `api_typing_cards.py` `_lesson`, место — `st_path:<язык>` в браузере.
+- Место в книге: набор из карточек не трогает книгу на борту, место каждого текста — `st_cargo_places` в браузере (`cargo/processText.ts`), тест `cargo/bookPlace.test.tsx`.
+- **После слияния обязательно** пересеять контент из новой версии десктопа, иначе VIM отвечает 503 (Docker, Linux и PowerShell на пустой базе берут задания из кода сервера):
+  `python -m app.seed_content --trainer vim` (и `docker`, `linux`, `powershell`).
 
 ## Сделано 23.12 — интеграция клиентов (ветка `agent/claude/module-integration`)
 
@@ -18,6 +31,18 @@
 - Ничего не пушить, не публиковать и не деплоить без явного решения Сергея. Коммиты только локальные.
 - Не перезаписывать чужие незакоммиченные изменения и не откатывать существующие правки.
 - Старые worktree `D:\tmp\web-phrasal`, `D:\tmp\web-verbs-12` не трогать.
+
+## Сделано 23.12 (ветка `agent/orion/lessons-tab-2026-12-22`, worktree `D:\tmp\stw-lessons`)
+
+Goal: вкладка «Уроки» в «Стандартном варианте» (EN + языки-плагины) повторяет меню «Учить» мобильного модуля (`LearnMenu.tsx`): 9 карточек в том же порядке, иконки, названия, подсказки, стрелка, фильтр по разделам и переход в соответствующие разделы/подвкладки.
+
+- `frontend/src/english/LessonsPage.tsx` — `LESSONS` (9 карточек), `visibleLessons`, `EN_SECTIONS`, `PLUGIN_SECTIONS`; `LessonsPage` с `data-lesson-id` для тестов.
+- `shell/routes.ts` (`EN_PAGES`, `LANGUAGES_PAGES`), `english/types.ts`, `languages/types.ts` — `lessons` после `overview`.
+- `EnglishPanel.tsx` — `EN_LABEL`/`PAGES`/`EN_SURFACE`, рендер `LessonsPage`, `openLesson` → сканер/склад/книга/грамматика/наборы (`verbs`/`cefr`/`std`)/фразовые/словообразование.
+- `LanguagesPanel.tsx` — `LANG_LABEL`/`LANG_SURFACE`, `setsTab`/`initialTab`, `openLesson` для DE/ES/FR/IT; `LanguagesSetsPage.tsx` — проп `initialTab`.
+- `i18n/setup.ts` — ключи `en_lessons_*`/`en_lesson_*` для ru/en/uk/de/es/fr/it; `index.css` — стили `.en-lessons`.
+- `packages/themes/old_england.json` — подписи скина «Старая Англия» без «склада» и без дубля вкладки «Уроки» (`en_lessons_tab` → «Тематические уроки», `en_lesson_warehouse` → «Картотека слов»).
+- Тесты: `english/LessonsPage.test.tsx`, обновлены `zones.test.ts`, `LanguagesPanel.mount.test.tsx`. Итог: `npx tsc --noEmit` — ok, `npx vitest run` — 87 файлов / 373 теста passed, `npm run build` — ok.
 
 ## Сделано 19.12
 

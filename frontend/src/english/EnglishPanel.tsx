@@ -24,10 +24,12 @@ import SettingsPage from "./SettingsPage";
 import SetsHubPage from "./SetsHubPage";
 import WordFormationPage from "./WordFormationPage";
 import WarehousePage from "./WarehousePage";
+import LessonsPage, { EN_SECTIONS, type LessonTarget } from "./LessonsPage";
 import type { EnPage, EnProgress, EnSettings } from "./types";
 
 const EN_LABEL: Record<EnPage, string> = {
   overview: "en_overview",
+  lessons: "en_lessons_tab",
   path: "lang_group_path",
   drills: "lang_group_drills",
   sets: "en_sets_hub",
@@ -46,6 +48,7 @@ const EN_LABEL: Record<EnPage, string> = {
 /** Порядок верхних вкладок — как на десктопе (stamina/english/screen.py: subpages_for("en")). */
 const PAGES: { id: EnPage; labelKey: string }[] = [
   { id: "overview", labelKey: EN_LABEL.overview },
+  { id: "lessons", labelKey: EN_LABEL.lessons },
   { id: "path", labelKey: EN_LABEL.path },
   { id: "drills", labelKey: EN_LABEL.drills },
   { id: "sets", labelKey: EN_LABEL.sets },
@@ -64,6 +67,7 @@ const PAGES: { id: EnPage; labelKey: string }[] = [
 /** Корневые селекторы активной EN-поверхности — скрытая подстраница не должна оставаться в DOM. */
 export const EN_SURFACE: Record<EnPage, string> = {
   overview: ".en-overview-grid",
+  lessons: ".en-lessons",
   path: ".path-page",
   drills: ".drills-page",
   sets: ".en-starmaps",
@@ -399,6 +403,45 @@ export default function EnglishPanel({ lead }: { lead?: ReactNode } = {}) {
     setPage("sets");
   };
 
+  /** Переход из вкладки «Уроки» в раздел «Стандартного варианта» (как в мобильном модуле). */
+  const openLesson = (target: LessonTarget) => {
+    if (target === "search") {
+      openScanner(lastScanWord(), "lessons");
+      return;
+    }
+    if (target === "warehouse") {
+      go("warehouse");
+      return;
+    }
+    if (target === "books") {
+      go("book");
+      return;
+    }
+    if (target === "grammar") {
+      go("grammar");
+      return;
+    }
+    if (target === "verbs") {
+      setHubTab("verbs");
+      setScanBack("sets");
+      setScanPin(false);
+      setPage("sets");
+      return;
+    }
+    if (target === "phrasal") {
+      go("phrasal-verbs");
+      return;
+    }
+    if (target === "word_formation") {
+      go("word-formation");
+      return;
+    }
+    setHubTab(target === "cefr" ? "cefr" : "std");
+    setScanBack("sets");
+    setScanPin(false);
+    setPage("sets");
+  };
+
   const startMission = (opts: MissionLaunch) => {
     if (opts.setId) setMissionSet(opts.setId);
     setMissionLaunch({
@@ -492,6 +535,8 @@ export default function EnglishPanel({ lead }: { lead?: ReactNode } = {}) {
           onScanWord={(w) => openScanner(w, "overview")}
         />
       )}
+
+      {page === "lessons" && <LessonsPage sections={EN_SECTIONS} onOpen={openLesson} />}
 
       {page === "path" && <PathPage code="en" onDrill={openDrill} onDuck={onDuck} />}
 

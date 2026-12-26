@@ -5,17 +5,19 @@ import {
   detectLangName,
   fmtEta,
   fmtInt,
+  isUnfinishedCargo,
   loadCargoBoard,
   loadCargoOpts,
   PENDING_CARGO_KEY,
   prepareOnServer,
   processText,
   saveCargoBoard,
+  typingPlace,
   type GlueResult,
   type CargoOpts,
 } from "./processText";
 import CardSentencesModal from "./CardSentencesModal";
-import { isForeignCards } from "./cardSentences";
+import { isCardsText, isForeignCards } from "./cardSentences";
 
 type Props = {
   onOpenBridge?: () => void;
@@ -67,7 +69,19 @@ export default function CargoPanel({ onOpenBridge }: Props) {
   );
   const board = useMemo(() => loadCargoBoard(), [boardTick, adapted]);
   const sameBoard = Boolean(board && board.text === adapted && adapted.length > 0);
-  const progressPct = sameBoard && board && board.text.length ? Math.round((board.index / board.text.length) * 100) : 0;
+  /* Продолжить можно текст из поля, а если его ещё не печатали — тот, что ждёт на борту. */
+  const herePlace = useMemo(() => {
+    if (sameBoard && isUnfinishedCargo(board)) return board.index;
+    return typingPlace(adapted);
+  }, [adapted, board, sameBoard]);
+  const resumeHere = sameBoard ? isUnfinishedCargo(board) : herePlace > 0;
+  const resumeBoard = !resumeHere && isUnfinishedCargo(board);
+  const canResume = resumeHere || resumeBoard;
+  const progressPct = resumeHere
+    ? Math.round((herePlace / adapted.length) * 100)
+    : resumeBoard && board
+      ? Math.round((board.index / board.text.length) * 100)
+      : 0;
 
   useEffect(() => {
     localStorage.setItem("st_cargo_opts", JSON.stringify(picked));
@@ -155,15 +169,23 @@ export default function CargoPanel({ onOpenBridge }: Props) {
         setStatus(t("cargo_empty"));
         return;
       }
-      saveCargoBoard({
-        text: adapted,
-        original: source,
-        index: fromIndex,
-      });
-      setBoardTick((x) => x + 1);
-      if (!start) {
-        setStatus(t("cargo_saved"));
-        return;
+      /* Практика по карточкам разовая: книга на борту и её место остаются как были. */
+      const cards = isCardsText(source);
+      if (!cards) {
+        const same = loadCargoBoard();
+        const book = same?.text === adapted ? same : null;
+        saveCargoBoard({
+          text: adapted,
+          original: book?.original || source,
+          index: fromIndex,
+          textId: book?.textId ?? null,
+          title: book?.title,
+        });
+        setBoardTick((x) => x + 1);
+        if (!start) {
+          setStatus(t("cargo_saved"));
+          return;
+        }
       }
       sessionStorage.setItem(
         PENDING_CARGO_KEY,
@@ -173,12 +195,26 @@ export default function CargoPanel({ onOpenBridge }: Props) {
           lang: /[а-яё]/i.test(adapted) ? "ru" : "en",
           index: fromIndex,
           original: source,
+          cards,
         }),
       );
+      if (!start) {
+        setStatus(t("cargo_saved"));
+        return;
+      }
       onOpenBridge?.();
     },
     [finalText, onOpenBridge, source],
   );
+
+  const resume = () => {
+    if (resumeHere) {
+      void saveBoard(true, herePlace);
+      return;
+    }
+    sessionStorage.removeItem(PENDING_CARGO_KEY); // мостик сам поднимет текст с борта
+    onOpenBridge?.();
+  };
 
   const previewInfo = !adapted
     ? t("cargo_empty")
@@ -289,14 +325,14 @@ export default function CargoPanel({ onOpenBridge }: Props) {
             type="button"
             className="hud-btn"
             style={{
-              color: sameBoard ? "var(--st-ok)" : undefined,
-              borderColor: sameBoard ? "color-mix(in srgb, var(--st-ok) 55%, var(--st-line))" : undefined,
-              opacity: sameBoard ? 1 : 0.45,
+              color: canResume ? "var(--st-ok)" : undefined,
+              borderColor: canResume ? "color-mix(in srgb, var(--st-ok) 55%, var(--st-line))" : undefined,
+              opacity: canResume ? 1 : 0.45,
             }}
-            disabled={!sameBoard}
-            onClick={() => void saveBoard(true, board?.index ?? 0)}
+            disabled={!canResume}
+            onClick={resume}
           >
-            {sameBoard ? t("resume_pct").replace("{0}", String(progressPct)) : t("resume_place")}
+            {canResume ? t("resume_pct").replace("{0}", String(progressPct)) : t("resume_place")}
           </button>
           <button type="button" className="hud-btn amber" onClick={() => void saveBoard(true, 0)}>
             ▶ {t("board_and_start")}

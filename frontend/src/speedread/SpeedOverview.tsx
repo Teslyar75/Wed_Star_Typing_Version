@@ -37,6 +37,7 @@ type Props = {
   onBook: () => void;
   onLibrary: () => void;
   onTrainer: (code: string) => void;
+  onAllTrainers: () => void;
 };
 
 function CompRing({ avg }: { avg: number | null }) {
@@ -120,6 +121,7 @@ export default function SpeedOverview({
   onBook,
   onLibrary,
   onTrainer,
+  onAllTrainers,
 }: Props) {
   const readPct = book.totalWords > 0 ? Math.round((100 * book.readWord) / book.totalWords) : 0;
   const typePct =
@@ -214,7 +216,7 @@ export default function SpeedOverview({
         </aside>
       </div>
 
-      <h3 className="sr-trainers-title">{t("sr_trainers")}</h3>
+      <h3 className="sr-trainers-title">{t("СЕГОДНЯ")}</h3>
       <div className="sr-trainers" data-nav-group="sr-trainers">
         {trainers.map((tr) => (
           <button
@@ -224,7 +226,6 @@ export default function SpeedOverview({
             disabled={!tr.ready}
             onClick={() => tr.ready && onTrainer(tr.code)}
           >
-            <span className="sr-tr-code">{tr.code}</span>
             <strong className="sr-tr-title">{tr.title}</strong>
             <span className="muted sr-tr-desc">{tr.desc}</span>
             <span className={`sr-tr-best ${tr.ready ? "ok" : ""}`}>
@@ -232,6 +233,10 @@ export default function SpeedOverview({
             </span>
           </button>
         ))}
+        <button type="button" className="sr-trainer ready" data-all-trainers onClick={onAllTrainers}>
+          <strong className="sr-tr-title">{t("sr_trainers_tab")} →</strong>
+          <span className="muted sr-tr-desc">{t("sr_trainers_blurb")}</span>
+        </button>
       </div>
     </div>
   );

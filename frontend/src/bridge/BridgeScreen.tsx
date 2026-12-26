@@ -5,6 +5,7 @@ import { FINGER_COLORS, HOME_BUMPS, keyForChar, MOD_FINGER, ROWS } from "../typi
 import { t, onLangChange, getLang } from "../i18n";
 import { missionTitle, voiceLookup } from "../theme/voice";
 import {
+  clearTypingSession,
   loadCargoBoard,
   loadTypingSession,
   saveCargoBoard,
@@ -90,6 +91,10 @@ export default function BridgeScreen() {
     boot?.text ? buildUplinkSegments(boot.text, boot.original || null) : [],
   );
   const [activeDrill, setActiveDrill] = useState<string | null>(null);
+  /** Предложения из карточек: место не пишем, книга ждёт на борту. */
+  const [cards, setCards] = useState(false);
+  const cardsRef = useRef(cards);
+  cardsRef.current = cards;
   const [activeMission, setActiveMission] = useState<MissionBrief | null>(null);
   const [keyRates, setKeyRates] = useState<KeyRate[]>([]);
   const [showHeat, setShowHeat] = useState(false);
@@ -287,10 +292,13 @@ export default function BridgeScreen() {
         original?: string;
         text_id?: number;
         title?: string;
+        cards?: boolean;
       };
       if (j.lang) setLang(j.lang);
       const isCargo = j.id === "cargo";
+      const isCards = isCargo && Boolean(j.cards);
       setActiveDrill(isCargo ? null : j.id);
+      setCards(isCards);
       if (isCargo) {
         setActiveMission(null);
       } else {
@@ -312,7 +320,7 @@ export default function BridgeScreen() {
       setUplinkSegs(isCargo ? buildUplinkSegments(j.text, orig || null) : []);
       setTextId(isCargo && j.text_id != null ? j.text_id : null);
       const idx = j.index && j.index > 0 && j.index < j.text.length ? j.index : 0;
-      if (isCargo) {
+      if (isCargo && !isCards) {
         saveCargoBoard({
           text: j.text,
           original: orig || j.text,
@@ -514,6 +522,25 @@ export default function BridgeScreen() {
     setDraft(j.text);
     setDebrief(null);
     reloadEngine(j.text);
+  };
+
+  /** После карточек — обратно к книге, ровно на её место. */
+  const onDebriefBook = () => {
+    const b = loadTypingSession();
+    if (!b) return;
+    setDebrief(null);
+    setCards(false);
+    setActiveDrill(null);
+    setActiveMission(null);
+    setDraft(b.text);
+    setCargoOriginal((b.original || "").trim());
+    setTextId(b.textId ?? null);
+    setSegStarts([]);
+    setEngine(
+      new TypingEngine(b.text, { index: b.index, typed: b.typed ?? b.index, errors: b.errors ?? 0, elapsed: b.elapsed ?? 0 }),
+    );
+    setStatus(t("ready"));
+    setTick((x) => x + 1);
   };
 
   const onDebriefClose = () => {
@@ -768,8 +795,12 @@ export default function BridgeScreen() {
 
   /* Автосохранение сессии груза — порт bridge.persist (session.json + cargo). */
   useEffect(() => {
-    if (activeDrill) return;
-    if (!engine.text || engine.finished) return;
+    if (activeDrill || cards || !engine.text) return;
+    if (engine.finished) {
+      /* текст пройден: в следующий раз он начнётся сначала */
+      if (loadCargoBoard()?.text === engine.text) clearTypingSession();
+      return;
+    }
     const tmr = window.setTimeout(() => {
       const prev = loadCargoBoard();
       saveCargoBoard({
@@ -783,7 +814,7 @@ export default function BridgeScreen() {
       });
     }, 400);
     return () => clearTimeout(tmr);
-  }, [activeDrill, engine.index, engine.typed, engine.errors, engine.text, engine.finished, cargoOriginal, textId]);
+  }, [activeDrill, cards, engine.index, engine.typed, engine.errors, engine.text, engine.finished, cargoOriginal, textId]);
 
   useEffect(() => {
     if (!activeDrill && engine.text && engine.text !== DEFAULT_DRAFT) noteBook(engine.index, engine.text.length);
@@ -792,7 +823,7 @@ export default function BridgeScreen() {
   /* Перед закрытием вкладки — force persist, как leave_current. */
   useEffect(() => {
     const flush = () => {
-      if (activeDrillRef.current) return;
+      if (activeDrillRef.current || cardsRef.current) return;
       const eng = engineRef.current;
       if (!eng.text || eng.finished) return;
       const prev = loadCargoBoard();
@@ -838,6 +869,7 @@ export default function BridgeScreen() {
           data={debrief}
           onRepeat={onDebriefRepeat}
           onNext={debrief.nextId ? onDebriefNext : undefined}
+          onBook={cards && !activeDrill && loadTypingSession() ? onDebriefBook : undefined}
           onRepair={debrief.weak.length || keyRates.length ? () => void onDebriefRepair() : undefined}
           onClose={onDebriefClose}
         />
@@ -849,7 +881,7 @@ export default function BridgeScreen() {
               ? `${t("missions")} · ${missionTitle(activeMission.num, activeMission.title, getLang())}`
               : `${t("own_text")} · ${t("cargo_run")}`}
           </h2>
-          <p className="muted">{t("progress_autosave")}</p>
+          <p className="muted">{t(cards && !activeDrill ? "cards_no_place" : "progress_autosave")}</p>
         </div>
         {activeMission ? <MissionMiniPlaque mission={activeMission} /> : <div className="route-head-spacer" />}
         <div className="route-progress" aria-label={t("route_progress")}>

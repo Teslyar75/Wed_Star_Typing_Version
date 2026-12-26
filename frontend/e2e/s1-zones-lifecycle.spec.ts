@@ -64,9 +64,11 @@ test("S1 speed: тренажёр размонтируется при уходе 
   await page.locator('.nav-tab[data-zone="speedread"]').click();
   await expect(page.locator(".sr-hub")).toBeVisible();
   await page.locator('[data-sr-nav="trainers"]').click();
-  await expect(page.locator(".sr-trainers-page")).toBeVisible();
+  await expect(page.locator(".drills-page")).toBeVisible();
   await page.locator(".sr-trainer.ready").first().click();
   await expect(page.locator(".ex-shell")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("drill-text")).toBeVisible();
   await page.locator('[data-sr-nav="overview"]').click();
   await expect(page.locator(".ex-shell")).toHaveCount(0);
   await expect(page.locator(".sr-hub")).toHaveAttribute("data-sr-page", "overview");
