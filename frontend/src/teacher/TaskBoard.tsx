@@ -21,12 +21,13 @@ function Card({ task, onOpen }: { task: Task; onOpen: () => void }) {
       <div>
         <strong>{task.title}</strong>
         <span className="muted">
-          {[langName(task.lang), task.role === "own" ? tt("own") : task.teacher, task.group].filter(Boolean).join(" · ")}
+          {[task.kind === "check" ? tt("kind_check") : "", langName(task.lang), task.role === "own" ? tt("own") : task.teacher, task.group].filter(Boolean).join(" · ")}
         </span>
         {task.note ? <p>{task.note}</p> : null}
         {task.review_note ? <p className="tch-note">{tt("note_t", task.review_note)}</p> : null}
         <span>
           <StateMark state={task.state} late={task.late} /> · {tt("left", task.done_items, task.total_items)}
+          {task.kind === "check" && closed ? ` · ${tt("result", task.result ?? 0)}` : ""}
           {task.deadline ? ` · ${tt("due", day(task.deadline))}` : ""}
         </span>
       </div>

@@ -162,10 +162,11 @@ export default function TaskRunner({ task, onExit }: { task: Task; onExit: () =>
             </div>
           ) : null}
           {ex.kind === "say" ? null : (
-            <Answers ex={ex} values={values} frozen={!!result || busy} result={result}
+            <Answers ex={ex} values={values} frozen={!!result || busy} result={ex.exam ? null : result}
               set={(id, v) => setValues((old) => ({ ...old, [id]: v }))} />
           )}
           {result ? (
+            ex.exam ? <p role="status">{tt("answer_taken")}</p> :
             <p role="status" className={result.counted ? "acc-ok" : "acc-bad"}>
               {ex.kind === "lesson" && result.parts.length
                 ? tt("score", result.parts.filter((p) => p.ok).length, result.parts.length)
