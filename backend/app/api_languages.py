@@ -93,9 +93,9 @@ def languages(
     """
     _ensure_repo_path()
     try:
-        from stamina.languages.core import get_registry
+        from app.stamina_registry import registry
 
-        plugins = get_registry().all()
+        plugins = registry().all()
     except Exception:
         return {"languages": []}
     rows = []

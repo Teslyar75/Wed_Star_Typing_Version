@@ -17,7 +17,6 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api_languages import _ensure_repo_path
 from app.auth_deps import get_current_pilot, get_optional_pilot
 from app.config import settings
 from app.stamina_registry import registry
