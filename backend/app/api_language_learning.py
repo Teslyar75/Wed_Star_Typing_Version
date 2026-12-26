@@ -17,9 +17,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api_languages import _ensure_repo_path
 from app.auth_deps import get_current_pilot, get_optional_pilot
 from app.config import settings
+from app.stamina_registry import registry
 from app.content_source import get_content_source, get_vocab_source
 
 #: Словари из общей базы (см. `db_vocab.py`). Флаг — в настройках.
@@ -62,13 +62,8 @@ class GrammarCheckIn(BaseModel):
 
 @lru_cache(maxsize=8)
 def _plugin(code: str):
-    _ensure_repo_path()
     try:
-        from stamina.i18n import set_language
-        from stamina.languages.core import get_registry
-
-        set_language("ru")
-        return get_registry().get(code)
+        return registry().get(code)
     except Exception:
         return None
 

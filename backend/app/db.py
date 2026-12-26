@@ -80,6 +80,7 @@ def init_db() -> None:
     from app import study_log as _journal  # журнал занятий: итоги дня, отчёты, достижения
     from app import api_achievements as _achievements  # noqa: F401 — счётчики достижений
     from app import github_rights as _github  # noqa: F401 — начатый вход через GitHub
+    from app import api_course_partners as _course_partners  # noqa: F401 — партнёры «Курсов рядом»
     from app import accounts_models as _accounts  # noqa: F401 — аккаунты, успехи, рейтинг
     from app import book_cards as _book_cards  # noqa: F401 — карточки предложений из книг
     from app.lounge_sim import engine as _term_eng  # noqa: F401 — терминальные тренажёры
@@ -98,6 +99,7 @@ def _ensure_columns() -> None:
         ("pilots", "avatar_data", "TEXT DEFAULT ''"),
         ("pilots", "is_guest", "BOOLEAN DEFAULT FALSE" if not _engine_url().startswith("sqlite") else "BOOLEAN DEFAULT 0"),
         ("pilots", "is_teacher", "BOOLEAN DEFAULT FALSE" if not _engine_url().startswith("sqlite") else "BOOLEAN DEFAULT 0"),
+        ("pilots", "city", "VARCHAR(80) DEFAULT ''"),
         ("pilots", "in_rating", "BOOLEAN DEFAULT FALSE"),
         ("pilots", "auth_epoch", "INTEGER DEFAULT 0"),
         ("pilots", "github_login", "VARCHAR(64) DEFAULT ''"),
@@ -144,6 +146,7 @@ def _ensure_columns() -> None:
         ("practice_tasks", "lang", "VARCHAR(8) DEFAULT 'en'"),
         ("practice_tasks", "group_id", "INTEGER DEFAULT 0"),
         ("practice_tasks", "batch", "VARCHAR(32) DEFAULT ''"),
+        ("practice_tasks", "kind", "VARCHAR(12) DEFAULT 'homework'"),
         ("practice_tasks", "review", "VARCHAR(12) DEFAULT ''"),
         ("practice_tasks", "review_note", "VARCHAR(400) DEFAULT ''"),
         ("practice_task_events", "done_at", "TIMESTAMP"),
