@@ -9,7 +9,7 @@ os.environ.setdefault("ALLOW_DEV_SECRET", "1")
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api_courses import city_key
+from app.api_course_partners import city_key
 from app.config import settings
 from app.main import app
 
