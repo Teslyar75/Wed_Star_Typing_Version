@@ -145,6 +145,7 @@ def _ensure_columns() -> None:
         ("practice_tasks", "lang", "VARCHAR(8) DEFAULT 'en'"),
         ("practice_tasks", "group_id", "INTEGER DEFAULT 0"),
         ("practice_tasks", "batch", "VARCHAR(32) DEFAULT ''"),
+        ("practice_tasks", "kind", "VARCHAR(12) DEFAULT 'homework'"),
         ("practice_tasks", "review", "VARCHAR(12) DEFAULT ''"),
         ("practice_tasks", "review_note", "VARCHAR(400) DEFAULT ''"),
         ("practice_task_events", "done_at", "TIMESTAMP"),

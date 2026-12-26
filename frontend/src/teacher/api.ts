@@ -19,6 +19,8 @@ export type Drill = { id: string; type: string; q: string; options: string[] };
 export type Exercise = {
   key: string; lang: Lang; kind: "word" | "sentence" | "verb" | "lesson" | "say"; label: string; translation: string;
   ipa?: string; sentences?: Example[]; v2?: string; v3?: string; drills?: Drill[]; word?: string;
+  /** Срез: ответов сервер не прислал, подсказки и ответа вслух нет. */
+  exam?: boolean;
 };
 export type Part = { id: string; ok: boolean; answer: string; why: string };
 export type Attempt = {

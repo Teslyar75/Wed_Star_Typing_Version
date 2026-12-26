@@ -3845,6 +3845,8 @@ class PracticeTask(Base):
     # Решение учителя: "" | accepted | returned
     review: Mapped[str] = mapped_column(String(12), default="")
     review_note: Mapped[str] = mapped_column(String(400), default="")
+    # "homework" — повторять до зачёта; "check" — срез: один ответ на пункт, без подсказок, итог в процентах.
+    kind: Mapped[str] = mapped_column(String(12), default="homework")
 
 
 class PracticeRep(Base):
@@ -3957,6 +3959,7 @@ class PracticeTaskIn(BaseModel):
     goal: int = Field(default=2, ge=1, le=20)
     deadline: str = Field(default="", max_length=10)
     lang: str = Field(default="en", max_length=8)
+    kind: str = Field(default="homework", pattern="^(homework|check)$")
 
 
 class PracticeAttemptIn(BaseModel):
@@ -4207,8 +4210,11 @@ def _task_state(task: PracticeTask, view: dict, reps: dict, marks: dict, today: 
 
 
 def _task_view(db: Session, task: PracticeTask, me: int, reps: dict) -> dict:
+    from app import practice_check
+
     items = _practice_items(db, task)
-    goal = max(1, int(task.goal or 1))
+    exam = task.kind == "check"
+    goal = 1 if exam else max(1, int(task.goal or 1))
     view_items = []
     for item in items:
         rep = reps.get(str(item["key"]))
@@ -4226,6 +4232,11 @@ def _task_view(db: Session, task: PracticeTask, me: int, reps: dict) -> dict:
                 "done": good >= goal,
             }
         )
+        if exam:
+            row = view_items[-1]
+            row["passed"], row["done"] = row["done"], row["attempts"] > 0      # срез: отвечено — значит сделано
+            if me != task.creator_id and not row["done"] and practice_check.written_word(task.lang or "en", item):
+                row["label"] = item.get("detail") or "…"                         # ответ до ответа не показываем
 
     # Старое поле words[] оставляем: сканер и старые клиенты работают со словом.
     words = []
@@ -4269,6 +4280,9 @@ def _task_view(db: Session, task: PracticeTask, me: int, reps: dict) -> dict:
         "lang": task.lang or "en",
         "deadline": task.deadline,
         "role": role,
+        "kind": task.kind or "homework",
+        # Итог среза: средняя оценка по всем пунктам, пропущенный пункт — ноль.
+        "result": round(sum(i["last_score"] for i in view_items) / len(view_items)) if exam and view_items else None,
         "created_at": task.created_at.isoformat() if task.created_at else None,
         "words": words,
         "items": view_items,
@@ -4330,6 +4344,7 @@ def practice_task_create(
         word_ids=json.dumps(ids),
         items=json.dumps(items, ensure_ascii=False),
         lang=body.lang,
+        kind=body.kind,
     )
     db.add(task)
     db.commit()
@@ -4385,6 +4400,8 @@ def practice_pack(db: Session = Depends(get_db), pilot: Pilot = Depends(get_curr
     for view in views:
         open_ = view["state"] not in ("done", "accepted")
         view["exercises"] = [practice_check.exercise(db, view["lang"], i) for i in view["items"]] if open_ else []
+        if view["kind"] == "check":
+            view["exercises"] = [practice_check.without_answers(x) for x in view["exercises"]]
     return {"tasks": views}
 
 
@@ -4398,7 +4415,8 @@ def practice_exercise(task_id: int, key: str = Query(max_length=64), db: Session
     item = next((i for i in _practice_items(db, task) if i["key"] == key), None)
     if item is None:
         raise HTTPException(404, "item is not in this task")
-    return practice_check.exercise(db, task.lang or "en", item)
+    ex = practice_check.exercise(db, task.lang or "en", item)
+    return practice_check.without_answers(ex) if task.kind == "check" and pilot.id == task.pilot_id else ex
 
 
 @router.get("/practice/tasks/{task_id}")
@@ -4435,6 +4453,8 @@ def practice_task_update(
     task.word_ids = json.dumps(ids)
     task.items = json.dumps(items, ensure_ascii=False)
     task.lang = body.lang
+    if "kind" in body.model_fields_set:              # старое приложение о срезах не знает: вид не трогаем
+        task.kind = body.kind
     db.commit()
     db.refresh(task)
     return _practice_view(db, task, pilot.id)
@@ -4497,6 +4517,8 @@ def practice_attempt(
     XP и общий журнал уже пишет /api/english/asr, здесь ведётся только
     счётчик задания — иначе повторение начислялось бы дважды.
     """
+    from app import practice_check
+
     task = _practice_task(db, task_id, pilot)
     items = _practice_items(db, task)
     chosen = None
@@ -4531,11 +4553,12 @@ def practice_attempt(
     if not day:
         day = done_at.replace(tzinfo=timezone.utc).astimezone().date().isoformat()
     again = bool(body.event_id) and study_log.exists(db, pilot.id, body.event_id)
+    exam = task.kind == "check"
+    if exam and body.answers is None and practice_check.exercise(db, lang, chosen)["kind"] != "say":
+        raise HTTPException(400, {"code": "answer_in_writing"})     # оценке с устройства срез не верит
 
     score, parts, checked = int(body.score), [], False
     if body.answers is not None:
-        from app import practice_check
-
         verdict = practice_check.check(db, lang, chosen, body.answers)
         if verdict is None:
             raise HTTPException(400, "item has no written check")
@@ -4555,6 +4578,10 @@ def practice_attempt(
             word_id=int(chosen.get("word_id") or 0),
         )
         db.add(rep)
+    # В срезе ответ один: повторный не записываем, а приложение получает прежний итог.
+    locked = exam and int(rep.attempts or 0) > 0
+    if locked:
+        again, score, parts = True, int(rep.last_score or 0), []
     counted = score >= whm.FLIP_OK
     if not again:
         rep.attempts = int(rep.attempts or 0) + 1
@@ -4576,7 +4603,7 @@ def practice_attempt(
     if task.pilot_id == pilot.id:
         goal = max(1, int(view["goal"]))
         for item in view["items"]:
-            if not item.get("done"):
+            if not item.get("passed", item.get("done")):
                 continue
             typ = str(item.get("type") or "word")
             if typ in {"word", "sentence", "cefr", "warehouse"}:
@@ -4608,6 +4635,7 @@ def practice_attempt(
 
     return {
         "ok": True,
+        "locked": locked,
         "counted": counted,
         "score": score,
         "parts": [{k: p[k] for k in ("id", "ok", "answer", "why")} for p in parts],
