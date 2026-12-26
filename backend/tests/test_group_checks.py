@@ -98,5 +98,6 @@ def test_newcomer_gets_check_and_old_app_keeps_kind(crew):  # noqa: F811
     body = {"title": "Новое имя", "items": [w], "goal": 1, "pilot_id": c.pid}
     assert t.put(f"{P}/{task['id']}", json=body).json()["kind"] == "check"
     assert t.post(f"{T}/groups/{g}/assign", json={**body, "kind": "exam"}).status_code == 422
+    assert t.post(f"{T}/groups/{g}/assign", json={**body, "kind": "check"}).json()["kind"] == "check"
     with SessionLocal() as db:
         assert db.get(PracticeTask, task["id"]).title == "Новое имя"

@@ -110,7 +110,7 @@ def assign(group_id: int, body: AssignIn, db: Session = Depends(get_db),
                   batch=("" if everyone else "~") + uuid.uuid4().hex[:24])
     for pid in chosen:
         _copy(db, pid, **common)
-    return {"batch": common["batch"], "tasks": len(chosen)}
+    return {"batch": common["batch"], "tasks": len(chosen), "kind": body.kind}
 
 
 def give_current(db: Session, group: TeacherGroup, pilot_id: int) -> int:
