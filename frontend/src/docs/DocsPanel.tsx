@@ -1,6 +1,6 @@
 /** Зона Документы: список / корзина / редактор, autosave, Markdown-лента, экспорт/импорт. */
-import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
-import { t, getLang } from "../i18n";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
+import { t } from "../i18n";
 import { speakUtterance, stopSpeaking } from "../english/speak";
 import { registerGoHandler, setDeepRoute, setZoneScreens } from "../shell/routeStore";
 import { createEpoch, isAbortError } from "../shell/requestEpoch";
@@ -8,10 +8,12 @@ import { observeBox } from "../shell/resizeGuard";
 import {
   docsApi,
   DocsHttpError,
-  filterItems,
+  download,
   pageOf,
+  picturesOf,
   saveAppliesTo,
   sortItems,
+  when,
   wordCount,
   type DocListItem,
   type DocOut,
@@ -19,7 +21,15 @@ import {
   type DocTemplate,
   type DocVersion,
   type ExportFmt,
+  type SchemePatch,
+  type SchemeTemplate,
 } from "./docsApi";
+import { docTemplates } from "./docsTemplates";
+import { MARKS, schemeItems, StepsDialog } from "./scheme/create";
+import { Dialog } from "./scheme/Dialog";
+import { MenuButton } from "./scheme/Menu";
+import type { Scheme } from "./scheme/types";
+import "./scheme/scheme.css";
 import {
   applyFormat,
   DocUndoStack,
@@ -31,6 +41,8 @@ import {
 } from "./docsFormat";
 import { mdToHtml, mdToPlain } from "./docsMd";
 import "./docs.css";
+
+const SchemePane = lazy(() => import("./scheme/SchemePane"));
 
 type Screen = "list" | "trash" | "edit";
 type SaveUi = "idle" | "dirty" | "saving" | "saved" | "conflict" | "error" | "guest";
@@ -66,8 +78,14 @@ export default function DocsPanel() {
   const [fit, setFit] = useState(4);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<DocSort>("updated");
-  const [templates, setTemplates] = useState<DocTemplate[]>([]);
-  const [tplOpen, setTplOpen] = useState(false);
+  const [schemeTpl, setSchemeTpl] = useState<SchemeTemplate[]>([]);
+  const [steps, setSteps] = useState<"new" | "insert" | null>(null);
+  const [asking, setAsking] = useState<{ id: number; title: string } | null>(null);
+  const [look, setLook] = useState<{ id: number; title: string; body: string } | null>(null);
+  /** Открытая в редакторе схема: ключ её метки в тексте. */
+  const [scheme, setScheme] = useState<string | null>(null);
+  const [schemeKeys, setSchemeKeys] = useState<Set<string>>(new Set());
+  const [fileErr, setFileErr] = useState("");
 
   const [open, setOpen] = useState<DocOut | null>(null);
   const [title, setTitle] = useState("");
@@ -81,7 +99,6 @@ export default function DocsPanel() {
   const [findQ, setFindQ] = useState("");
   const [replQ, setReplQ] = useState("");
   const [moreFmt, setMoreFmt] = useState(false);
-  const [exportOpen, setExportOpen] = useState(false);
   const [speaking, setSpeaking] = useState(false);
 
   const epoch = useRef(createEpoch());
@@ -93,7 +110,9 @@ export default function DocsPanel() {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const imgRef = useRef<HTMLInputElement | null>(null);
   const openId = useRef<number | null>(null);
-  const draft = useRef({ title: "", body: "", rev: 1, dirty: false });
+  const draft = useRef<{ title: string; body: string; rev: number; dirty: boolean; scheme?: SchemePatch | null }>({ title: "", body: "", rev: 1, dirty: false });
+  const saving = useRef<Promise<void> | null>(null);
+  const editor = useRef(0);
   const blocked = useRef(false);
   const mounted = useRef(true);
   const undo = useRef(new DocUndoStack());
@@ -109,22 +128,41 @@ export default function DocsPanel() {
     draft.current = { title: doc.title, body: doc.body, rev: doc.rev, dirty };
     undo.current.reset();
     setSaveUi(dirty ? "dirty" : "saved");
+    setSchemeKeys(new Set(doc.schemes));
     setEditMode("source");
+    setFileErr("");
+    editor.current += 1;
+    setScheme(doc.kind && doc.kind !== "text" ? picturesOf(doc.body)[0]?.key ?? null : null);
   };
 
-  const flush = useCallback(async (opts?: { keepalive?: boolean; id?: number }) => {
+  const flushOnce = useCallback(async (opts?: { keepalive?: boolean; id?: number }) => {
     const id = opts?.id ?? openId.current;
     const d = draft.current;
     if (id == null || !d.dirty) return;
     const snap = { ...d, id };
     if (!opts?.keepalive) setSaveUi("saving");
     try {
-      const saved = await docsApi.save(id, snap.title, snap.body, snap.rev, {
-        keepalive: opts?.keepalive,
-      });
+      const saved = await docsApi.save(id, snap.title, snap.body, snap.rev, { keepalive: opts?.keepalive }, snap.scheme);
       if (!mounted.current) return;
       if (!saveAppliesTo(openId.current, saved.id)) return;
-      if (draft.current.title === snap.title && draft.current.body === snap.body) {
+      if (saved.schemes?.length) setSchemeKeys((ks) => new Set([...ks, ...saved.schemes!]));
+      if (snap.scheme) {
+        // сервер положил правку схемы новой записью: в тексте сменился ключ
+        const i = picturesOf(snap.body).findIndex((p) => p.key === snap.scheme!.key);
+        const now = picturesOf(saved.body)[i];
+        const old = snap.scheme.key;
+        if (now) {
+          const same = draft.current.body === snap.body;
+          const swap = (s: string) => (same ? saved.body : s.split(`(st:${old})`).join(`(st:${now.key})`));
+          draft.current.body = swap(draft.current.body);
+          snap.body = same ? saved.body : snap.body;
+          setBody(draft.current.body);
+          setScheme((k) => (k === old ? now.key : k));
+          const later = draft.current.scheme;
+          draft.current.scheme = later === snap.scheme ? null : later && { ...later, key: now.key };
+        }
+      }
+      if (draft.current.title === snap.title && draft.current.body === snap.body && !draft.current.scheme) {
         draft.current = { title: saved.title, body: saved.body, rev: saved.rev, dirty: false };
         setRev(saved.rev);
         setOpen(saved);
@@ -150,6 +188,19 @@ export default function DocsPanel() {
       setSaveUi("error");
     }
   }, []);
+
+  /** Записи идут по одной: вторая ждёт первую и берёт её rev. */
+  const flush = useCallback(
+    async (opts?: { keepalive?: boolean; id?: number }) => {
+      if (opts?.keepalive) return flushOnce(opts);
+      while (saving.current) await saving.current;
+      saving.current = flushOnce(opts).finally(() => {
+        saving.current = null;
+      });
+      return saving.current;
+    },
+    [flushOnce],
+  );
 
   const schedule = useCallback(() => {
     window.clearTimeout(timer.current);
@@ -179,7 +230,7 @@ export default function DocsPanel() {
       listAc.current = ac;
       const n = epoch.current.next();
       try {
-        const data = await docsApi.list({ trash, sort, signal: ac.signal });
+        const data = await docsApi.list({ trash, sort, q: query.trim() || undefined, signal: ac.signal });
         if (!epoch.current.is(n)) return;
         setGuest(false);
         setListErr("");
@@ -194,8 +245,13 @@ export default function DocsPanel() {
         setListErr(e instanceof Error ? e.message : "err");
       }
     },
-    [screen, sort],
+    [screen, sort, query],
   );
+
+  const loadNow = useRef(loadList);
+  loadNow.current = loadList;
+  const schemeNow = useRef(scheme);
+  schemeNow.current = scheme;
 
   const openDoc = useCallback(
     async (id: number) => {
@@ -229,20 +285,33 @@ export default function DocsPanel() {
     async (tpl?: DocTemplate) => {
       try {
         const doc = await docsApi.create(tpl?.title || t("docs_untitled"), tpl?.body || "");
-        setItems((xs) => [
-          { id: doc.id, title: doc.title, rev: doc.rev, words: doc.words, updated_at: doc.updated_at, created_at: doc.created_at },
-          ...xs,
-        ]);
         applyDoc(doc, true);
         setScreen("edit");
         setVersions([]);
-        setTplOpen(false);
       } catch (e) {
         if (e instanceof DocsHttpError && e.status === 401) setGuest(true);
       }
     },
     [],
   );
+
+  const failed = useCallback((e: unknown) => {
+    if (e instanceof DocsHttpError && e.status === 401) setGuest(true);
+    else if (e instanceof DocsHttpError && e.message === "docs_files_full") setFileErr(t("Место для картинок закончилось: удалите лишние документы из корзины"));
+    else if (e instanceof DocsHttpError && (e.status === 413 || e.message === "image_big")) setFileErr(t("Файл слишком большой"));
+    else setFileErr(t("Не получилось добавить: файл не похож на картинку или нет связи"));
+  }, []);
+
+  /** Отдельный документ-схема. */
+  const createScheme = useCallback(async (data: Scheme, name: string) => {
+    try {
+      applyDoc(await docsApi.createScheme(name, data));
+      setScreen("edit");
+      setVersions([]);
+    } catch (e) {
+      failed(e);
+    }
+  }, [failed]);
 
   const backToList = useCallback(async () => {
     window.clearTimeout(timer.current);
@@ -326,45 +395,48 @@ export default function DocsPanel() {
     }
   }, []);
 
+  /** Печать и PDF: та же страница, что и выгрузка в HTML, — макеты по одной странице на лист. */
+  const printDoc = useCallback(async () => {
+    if (openId.current == null) return;
+    await flush();
+    try {
+      const r = await fetch(docsApi.exportUrl(openId.current, "pdf"), { credentials: "include" });
+      if (!r.ok) throw new Error("print");
+      const html = await r.text();
+      document.getElementById("docs-print-frame")?.remove();
+      const frame = document.createElement("iframe");
+      frame.id = "docs-print-frame";
+      frame.setAttribute("sandbox", "allow-same-origin allow-modals");
+      frame.style.cssText = "position:fixed;left:-9999px;width:800px;height:600px;border:0";
+      frame.onload = () => {
+        frame.contentWindow?.focus();
+        frame.contentWindow?.print();
+      };
+      frame.srcdoc = html;
+      document.body.appendChild(frame);
+    } catch {
+      setSaveUi("error");
+    }
+  }, [flush]);
+
   const doExport = useCallback(
     async (fmt: ExportFmt) => {
       if (openId.current == null) return;
+      if (fmt === "pdf") return printDoc();
       await flush();
-      setExportOpen(false);
-      if (fmt === "pdf") {
-        window.print();
-        return;
-      }
       try {
-        const r = await fetch(docsApi.exportUrl(openId.current, fmt), { credentials: "include" });
-        if (!r.ok) throw new Error("export");
-        const blob = await r.blob();
-        const cd = r.headers.get("Content-Disposition") || "";
-        const m = /filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i.exec(cd);
-        const name = decodeURIComponent(m?.[1] || m?.[2] || `doc.${fmt}`);
-        const href = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = href;
-        a.download = name;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(href);
+        await download(docsApi.exportUrl(openId.current, fmt), `doc.${fmt}`);
       } catch {
         setSaveUi("error");
       }
     },
-    [flush],
+    [flush, printDoc],
   );
 
   const onImport = useCallback(async (file: File | null) => {
     if (!file) return;
     try {
       const doc = await docsApi.importFile(file);
-      setItems((xs) => [
-        { id: doc.id, title: doc.title, rev: doc.rev, words: doc.words, updated_at: doc.updated_at, created_at: doc.created_at },
-        ...xs,
-      ]);
       applyDoc(doc);
       setScreen("edit");
       setVersions([]);
@@ -415,44 +487,93 @@ export default function DocsPanel() {
     schedule();
   };
 
-  const insertImage = async (file: File | null) => {
-    if (!file || !file.type.startsWith("image/")) return;
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const img = new Image();
-      const url = URL.createObjectURL(file);
-      img.onload = () => {
-        const max = 900;
-        let w = img.width;
-        let h = img.height;
-        if (w > max) {
-          h = Math.round((h * max) / w);
-          w = max;
-        }
-        const canvas = document.createElement("canvas");
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          URL.revokeObjectURL(url);
-          reject(new Error("canvas"));
-          return;
-        }
-        ctx.drawImage(img, 0, 0, w, h);
-        URL.revokeObjectURL(url);
-        resolve(canvas.toDataURL("image/jpeg", 0.82));
-      };
-      img.onerror = () => {
-        URL.revokeObjectURL(url);
-        reject(new Error("img"));
-      };
-      img.src = url;
-    });
+  /** Вставить метку в место курсора; позиция запоминается до запроса к серверу. */
+  const insertMark = (mark: string, at: Sel) => {
+    const now = draft.current.body;
+    const next = now.slice(0, at.start) + `${at.start && now[at.start - 1] !== "\n" ? "\n" : ""}${mark}\n` + now.slice(at.end);
+    setBody(next);
+    markDirty(draft.current.title, next);
+  };
+
+  const insertImages = async (files: File[]) => {
     rememberSel();
-    const snip = `\n<img src="${dataUrl}" width="400">\n`;
-    const { start, end } = selRef.current;
-    const next = body.slice(0, start) + snip + body.slice(end);
+    let at = { ...selRef.current };
+    setFileErr("");
+    for (const file of files) {
+      const id = openId.current;
+      if (id == null) return;
+      try {
+        const added = await docsApi.addImage(id, file);
+        if (openId.current !== id) return;
+        const before = draft.current.body.length;
+        insertMark(added.token, at);
+        const pos = at.end + draft.current.body.length - before;
+        at = { start: pos, end: pos };
+      } catch (e) {
+        failed(e);
+      }
+    }
+    selRef.current = at;
+  };
+
+  const insertScheme = async (data: Scheme) => {
+    rememberSel();
+    const at = { ...selRef.current };
+    const id = openId.current;
+    if (id == null) return;
+    try {
+      const added = await docsApi.addScheme(id, data);
+      if (openId.current !== id) return;
+      insertMark(added.token, at);
+      setSchemeKeys((ks) => new Set([...ks, added.key]));
+      editor.current += 1;
+      setScheme(added.key);
+    } catch (e) {
+      failed(e);
+    }
+  };
+
+  const schemeChanged = (data: Scheme) => {
+    if (!scheme) return;
+    draft.current = { ...draft.current, dirty: true, scheme: { key: scheme, data } };
+    if (blocked.current) return;
+    setSaveUi("dirty");
+    schedule();
+  };
+  const closeScheme = () => {
+    setScheme(null);
+    void flush();
+    requestAnimationFrame(() => bodyRef.current?.focus());
+  };
+  const exportScheme = async (kind: "png" | "svg" | "zip") => {
+    window.clearTimeout(timer.current);
+    await flush();
+    const key = schemeNow.current;
+    if (openId.current == null || !key) return;
+    try {
+      await download(docsApi.schemeUrl(openId.current, key, kind), `scheme.${kind}`);
+    } catch {
+      setSaveUi("error");
+    }
+  };
+
+  /** Ширина картинки меняется прямо в её метке; 0 — убрать картинку из текста. */
+  const setPicture = (mark: string, width: number) => {
+    const next = body.replace(mark, width ? mark.replace(/(?:\|\d+)?\]\(/, `|${width}](`) : "");
     setBody(next);
     markDirty(title, next);
+  };
+
+  /** Конфликт правок: свой текст не теряем — он становится отдельным документом. */
+  const saveCopy = async () => {
+    const d = draft.current;
+    try {
+      const copy = await docsApi.create(`${d.title} (${t("моя копия")})`, d.body);
+      applyDoc(copy);
+      setVersions([]);
+    } catch {
+      setSaveUi("error");
+    }
   };
 
   const toggleSpeak = () => {
@@ -473,11 +594,10 @@ export default function DocsPanel() {
 
   useEffect(() => {
     mounted.current = true;
-    void loadList({ trash: false });
-    void docsApi.templates(getLang()).then((r) => setTemplates(r.items)).catch(() => setTemplates([]));
+    void docsApi.schemeTemplates().then((r) => setSchemeTpl(r.items ?? [])).catch(() => setSchemeTpl([]));
     const onHide = () => {
       if (document.visibilityState === "hidden") void flush({ keepalive: true });
-      if (document.visibilityState === "visible") void loadList();
+      if (document.visibilityState === "visible") void loadNow.current();
     };
     const onOff = () => void flush({ keepalive: true });
     document.addEventListener("visibilitychange", onHide);
@@ -493,11 +613,15 @@ export default function DocsPanel() {
       stopSpeaking();
       void flush({ keepalive: true });
     };
-  }, [loadList, flush]);
+    // loadList меняется с каждой буквой поиска: берём последний через ref, а не пересоздаём подписки
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flush]);
 
   useEffect(() => {
-    if (screen === "list" || screen === "trash") void loadList({ trash: screen === "trash" });
-  }, [sort, screen, loadList]);
+    if (screen !== "list" && screen !== "trash") return;
+    const id = window.setTimeout(() => void loadList({ trash: screen === "trash" }), query ? 250 : 0);
+    return () => window.clearTimeout(id);
+  }, [sort, screen, loadList, query]);
 
   useEffect(() => {
     const el = listBox.current;
@@ -543,7 +667,7 @@ export default function DocsPanel() {
         void flush();
         return;
       }
-      if (screen !== "edit") return;
+      if (screen !== "edit" || schemeNow.current) return;
       if (k === "b") {
         e.preventDefault();
         applyFmt("b");
@@ -590,7 +714,20 @@ export default function DocsPanel() {
     markDirty(title, v);
   };
 
+  const onDrop = (e: DragEvent<HTMLTextAreaElement>) => {
+    const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith("image/"));
+    if (!files.length) return;
+    e.preventDefault();
+    void insertImages(files);
+  };
+
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const files = [...(e.clipboardData.files ?? [])].filter((f) => f.type.startsWith("image/"));
+    if (files.length) {
+      e.preventDefault();
+      void insertImages(files);
+      return;
+    }
     // Ctrl+Shift+V / plain: нет text/html — оставляем браузерный paste.
     const html = e.clipboardData.getData("text/html");
     if (!html) return;
@@ -603,11 +740,24 @@ export default function DocsPanel() {
     markDirty(title, next);
   };
 
-  const filtered = useMemo(() => sortItems(filterItems(items, query), sort), [items, query, sort]);
+  // искал сервер: он смотрит весь текст и надписи схем
+  const filtered = useMemo(() => (screen === "trash" ? items : sortItems(items, sort)), [items, sort, screen]);
   const listed = pageOf(filtered, page, fit);
   const verFit = 2;
   const versPage = pageOf(versions, verPage, verFit);
-  const previewHtml = useMemo(() => mdToHtml(title, body), [title, body]);
+  const docId = open?.id ?? null;
+  const url = useMemo(() => (docId == null ? null : (key: string) => docsApi.fileUrl(docId, key)), [docId]);
+  const previewHtml = useMemo(() => mdToHtml(title, body, url), [title, body, url]);
+  const pictures = useMemo(() => picturesOf(body), [body]);
+  const alone = Boolean(open?.kind && open.kind !== "text");
+  const makeNew = (data: Scheme, name: string) => void createScheme(data, name);
+
+  const editScheme = (key: string) => {
+    void flush().then(() => {
+      editor.current += 1;
+      setScheme(key);
+    });
+  };
   const statusLabel =
     guest || saveUi === "guest"
       ? t("docs_need_crew")
@@ -643,26 +793,11 @@ export default function DocsPanel() {
                   <button type="button" className="btn" data-testid="docs-new" disabled={guest} onClick={() => void createDoc()}>
                     {t("docs_new")}
                   </button>
-                  <button
-                    type="button"
-                    className="btn ghost"
-                    data-testid="docs-templates"
-                    disabled={guest}
-                    aria-expanded={tplOpen}
-                    onClick={() => setTplOpen((v) => !v)}
-                  >
-                    ▾
-                  </button>
-                  {tplOpen ? (
-                    <div className="docs-menu" data-testid="docs-templates-menu">
-                      {templates.map((tpl) => (
-                        <button key={tpl.id} type="button" className="docs-menu-item" onClick={() => void createDoc(tpl)}>
-                          {tpl.label}
-                        </button>
-                      ))}
-                    </div>
-                  ) : null}
+                  <MenuButton id="docs-templates" label="▾" title={t("Заготовки")} disabled={guest}
+                    items={() => docTemplates().map((tpl) => ({ label: tpl.label, id: `docs-tpl-${tpl.id}`, run: () => void createDoc(tpl) }))} />
                 </div>
+                <MenuButton id="docs-new-scheme" className="btn" label={t("+ СХЕМА ▾")} disabled={guest}
+                  items={() => schemeItems(schemeTpl, makeNew, () => setSteps("new"))} />
                 <button type="button" className="btn ghost" data-testid="docs-import" disabled={guest} onClick={() => fileRef.current?.click()}>
                   {t("docs_import")}
                 </button>
@@ -724,21 +859,23 @@ export default function DocsPanel() {
               <option value="title">{t("docs_sort_title")}</option>
             </select>
             <span className={`docs-status ${guest ? "err" : ""}`} data-testid="docs-status">
-              {guest ? t("docs_need_crew") : listErr}
+              {guest ? t("docs_need_crew") : listErr || fileErr}
             </span>
           </div>
           <div className="docs-list" ref={listBox} data-testid="docs-list">
             {guest ? (
               <div className="docs-empty">{t("docs_need_crew")}</div>
             ) : filtered.length === 0 ? (
-              <div className="docs-empty">{screen === "trash" ? t("docs_trash_empty") : t("docs_empty")}</div>
+              <div className="docs-empty">{query.trim() ? t("Ничего не найдено по «{0}».").replace("{0}", query.trim()) : screen === "trash" ? t("docs_trash_empty") : t("docs_empty")}</div>
             ) : (
               listed.rows.map((row) => (
                 <div key={row.id} className="docs-row-wrap" data-testid="docs-row" data-doc-id={row.id}>
                   <button type="button" className="docs-row" disabled={screen === "trash"} onClick={() => void openDoc(row.id)}>
-                    <span className="docs-row-title">{row.title || t("docs_untitled")}</span>
+                    <span className="docs-row-title">{MARKS[row.kind ?? ""] ?? ""}{row.title || t("docs_untitled")}</span>
                     <span className="docs-row-meta">
-                      {t("docs_words")} {row.words}
+                      {row.kind === "flow" ? t("Блок-схема") : row.kind === "site" ? t("Макет сайта") : `${t("docs_words")} ${row.words}`}
+                      {" · "}
+                      {when(screen === "trash" ? row.deleted_at : sort === "created" ? row.created_at : row.updated_at)}
                     </span>
                   </button>
                   {screen === "list" ? (
@@ -756,7 +893,7 @@ export default function DocsPanel() {
                       <button type="button" className="btn ghost docs-row-action" data-testid="docs-restore-trash" onClick={() => void restoreFromTrash(row.id)}>
                         {t("docs_restore_trash")}
                       </button>
-                      <button type="button" className="btn ghost docs-row-action" data-testid="docs-purge" onClick={() => void purgeDoc(row.id)}>
+                      <button type="button" className="btn ghost docs-row-action" data-testid="docs-purge" onClick={() => setAsking({ id: row.id, title: row.title })}>
                         {t("docs_purge")}
                       </button>
                     </>
@@ -776,24 +913,14 @@ export default function DocsPanel() {
             <button type="button" className="btn ghost" data-testid="docs-save-now" onClick={() => void flush()}>
               {t("docs_save_now")}
             </button>
-            <button type="button" className="btn ghost" data-testid="docs-print" onClick={() => window.print()}>
+            <button type="button" className="btn ghost" data-testid="docs-print" onClick={() => void printDoc()}>
               {t("docs_print")}
             </button>
-            <div className="docs-new-wrap">
-              <button type="button" className="btn ghost" data-testid="docs-export" onClick={() => setExportOpen((v) => !v)}>
-                {t("docs_export")}
-              </button>
-              {exportOpen ? (
-                <div className="docs-menu" data-testid="docs-export-menu">
-                  {EXPORTS.map((fmt) => (
-                    <button key={fmt} type="button" className="docs-menu-item" data-testid={`docs-export-${fmt}`} onClick={() => void doExport(fmt)}>
-                      {fmt.toUpperCase()}
-                      {fmt === "pdf" ? ` (${t("docs_pdf_via_print")})` : ""}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-            </div>
+            <MenuButton id="docs-export" label={t("docs_export")}
+              items={() => EXPORTS.map((fmt) => ({
+                label: fmt.toUpperCase() + (fmt === "pdf" ? ` (${t("docs_pdf_via_print")})` : ""), id: `docs-export-${fmt}`, run: () => void doExport(fmt),
+              }))} />
+            {!scheme ? (<>
             <button
               type="button"
               className={"btn ghost" + (editMode === "preview" ? " docs-on" : "")}
@@ -811,26 +938,40 @@ export default function DocsPanel() {
             <button type="button" className="btn ghost" data-testid="docs-image" onClick={() => imgRef.current?.click()}>
               {t("docs_image")}
             </button>
-            <input ref={imgRef} type="file" accept="image/*" hidden data-testid="docs-image-input" onChange={(e) => void insertImage(e.target.files?.[0] ?? null)} />
+            <input ref={imgRef} type="file" accept="image/*" multiple hidden data-testid="docs-image-input" onChange={(e) => {
+              const files = [...(e.target.files ?? [])];
+              e.target.value = "";
+              void insertImages(files);
+            }} />
+            <MenuButton id="docs-scheme" label={t("СХЕМА ▾")} items={() => schemeItems(schemeTpl, (d) => void insertScheme(d), () => setSteps("insert"))} />
+            </>) : null}
             {openId.current != null ? (
               <button type="button" className="btn ghost" data-testid="docs-trash-open" onClick={() => void moveToTrash(openId.current!)}>
                 {t("docs_trash")}
               </button>
             ) : null}
             {saveUi === "conflict" ? (
-              <button type="button" className="btn" data-testid="docs-reload" onClick={() => void reloadServer()}>
-                {t("docs_reload")}
-              </button>
+              <>
+                <button type="button" className="btn" data-testid="docs-reload" onClick={() => void reloadServer()}>
+                  {t("docs_reload")}
+                </button>
+                <button type="button" className="btn" data-testid="docs-save-copy" onClick={() => void saveCopy()}>
+                  {t("Сохранить моё копией")}
+                </button>
+              </>
             ) : null}
             <span className={`docs-status ${saveUi === "saved" ? "ok" : saveUi === "conflict" || saveUi === "error" ? "err" : ""}`} data-testid="docs-status">
               {statusLabel}
             </span>
-            <span className="docs-row-meta">
-              {t("docs_words")} {wordCount(body)}
-            </span>
+            {fileErr ? <span className="docs-status err" role="alert" data-testid="docs-file-err">{fileErr}</span> : null}
+            {!alone ? (
+              <span className="docs-row-meta">
+                {t("docs_words")} {wordCount(body)}
+              </span>
+            ) : null}
           </div>
 
-          <div className="docs-fmtbar" data-testid="docs-fmtbar">
+          {!scheme ? <div className="docs-fmtbar" data-testid="docs-fmtbar">
             <button type="button" className="btn ghost docs-fmt" data-testid="docs-undo" onClick={runUndo} title={t("docs_fmt_undo")}>
               ↶
             </button>
@@ -852,9 +993,9 @@ export default function DocsPanel() {
                   </button>
                 ))
               : null}
-          </div>
+          </div> : null}
 
-          {findOpen ? (
+          {findOpen && !scheme ? (
             <div className="docs-find" data-testid="docs-find">
               <input data-testid="docs-find-q" value={findQ} placeholder={t("docs_find")} onChange={(e) => setFindQ(e.target.value)} />
               <input data-testid="docs-repl-q" value={replQ} placeholder={t("docs_replace")} onChange={(e) => setReplQ(e.target.value)} />
@@ -914,7 +1055,12 @@ export default function DocsPanel() {
             aria-label={t("docs_title")}
             onChange={(e) => onTitle(e.target.value)}
           />
-          {editMode === "source" ? (
+          {scheme && docId != null ? (
+            <Suspense fallback={<div className="docs-empty">…</div>}>
+              <SchemePane key={editor.current} docId={docId} schemeKey={scheme} start={draft.current.scheme?.key === scheme ? draft.current.scheme.data : null}
+                onChange={schemeChanged} onClose={alone ? undefined : closeScheme} onExport={(k) => void exportScheme(k)} />
+            </Suspense>
+          ) : editMode === "source" ? (
             <textarea
               ref={bodyRef}
               className="docs-body-input"
@@ -926,17 +1072,57 @@ export default function DocsPanel() {
               onClick={rememberSel}
               onKeyUp={rememberSel}
               onPaste={onPaste}
+              onDrop={onDrop}
             />
           ) : (
-            <div className="docs-preview" data-testid="docs-preview" dangerouslySetInnerHTML={{ __html: previewHtml }} />
+            <div className="docs-preview" data-testid="docs-preview" dangerouslySetInnerHTML={{ __html: previewHtml }}
+              onDoubleClick={(e) => {
+                const key = (e.target as HTMLElement).dataset?.key;
+                if (key && schemeKeys.has(key)) editScheme(key);
+              }} />
           )}
-          {versions.length ? (
+          {pictures.length && !scheme && docId != null ? (
+            <div className="docs-pics" data-testid="docs-pics">
+              {pictures.map((p, i) => (
+                <figure key={`${p.key}-${i}`}>
+                  <button type="button" title={schemeKeys.has(p.key) ? t("Править схему") : t("Показать в тексте")}
+                    onClick={() => {
+                      if (schemeKeys.has(p.key)) {
+                        editScheme(p.key);
+                        return;
+                      }
+                      setEditMode("source");
+                      requestAnimationFrame(() => {
+                        bodyRef.current?.focus();
+                        bodyRef.current?.setSelectionRange(p.at, p.at + p.mark.length);
+                      });
+                    }}>
+                    <img src={docsApi.fileUrl(docId, p.key)} alt="" loading="lazy" />
+                  </button>
+                  <figcaption>
+                    {schemeKeys.has(p.key) ? (
+                      <button type="button" className="btn ghost" data-testid="docs-edit-scheme" onClick={() => editScheme(p.key)}>{t("ПРАВИТЬ")}</button>
+                    ) : null}
+                    <button type="button" className="btn ghost" title={t("Мельче")} aria-label={t("Мельче")} onClick={() => setPicture(p.mark, Math.max(40, Math.round((p.width || 560) / 1.25)))}>−</button>
+                    <button type="button" className="btn ghost" title={t("Крупнее")} aria-label={t("Крупнее")} onClick={() => setPicture(p.mark, Math.min(1600, Math.round((p.width || 560) * 1.25)))}>+</button>
+                    <button type="button" className="btn ghost" title={t("Убрать из текста")} aria-label={t("Убрать из текста")} onClick={() => setPicture(p.mark, 0)}>✕</button>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          ) : null}
+          {versions.length && !(scheme && !alone) ? (
             <div className="docs-versions" data-testid="docs-versions">
               {versPage.rows.map((v) => (
                 <div key={v.id} className="docs-ver">
                   <span>
-                    r{v.rev} · {v.title || t("docs_untitled")} · {t("docs_words")} {v.words}
+                    {when(v.created_at)} · {v.title || t("docs_untitled")}{alone ? "" : ` · ${t("docs_words")} ${v.words}`}
                   </span>
+                  <button type="button" className="btn ghost" data-testid="docs-look" onClick={() => {
+                    if (docId != null) void docsApi.version(docId, v.id).then(setLook, () => setSaveUi("error"));
+                  }}>
+                    {t("Посмотреть")}
+                  </button>
                   <button type="button" className="btn ghost" data-testid="docs-restore" onClick={() => void restore(v.id)}>
                     {t("docs_restore")}
                   </button>
@@ -947,6 +1133,39 @@ export default function DocsPanel() {
           ) : null}
         </div>
       )}
+      {steps ? (
+        <StepsDialog onClose={() => setSteps(null)} onDone={(data) => {
+          const how = steps;
+          setSteps(null);
+          if (how === "new") makeNew(data, t("Блок-схема"));
+          else void insertScheme(data);
+        }} />
+      ) : null}
+      {asking ? (
+        <Dialog title={t("Удалить насовсем")} onClose={() => setAsking(null)}>
+          <p>{asking.title || t("docs_untitled")}</p>
+          <p>{t("Удалить документ насовсем? Это не отменить.")}</p>
+          <div className="sch-row">
+            <button type="button" className="btn ghost" data-first onClick={() => setAsking(null)}>{t("ОТМЕНА")}</button>
+            <button type="button" className="btn" data-testid="docs-purge-yes" onClick={() => {
+              void purgeDoc(asking.id);
+              setAsking(null);
+            }}>{t("УДАЛИТЬ")}</button>
+          </div>
+        </Dialog>
+      ) : null}
+      {look ? (
+        <Dialog title={look.title || t("docs_untitled")} onClose={() => setLook(null)} wide>
+          <div className="sch-look docs-preview" data-testid="docs-look-body" dangerouslySetInnerHTML={{ __html: mdToHtml("", look.body, url) }} />
+          <div className="sch-row">
+            <button type="button" className="btn" data-first onClick={() => {
+              void restore(look.id);
+              setLook(null);
+            }}>{t("docs_restore")}</button>
+            <button type="button" className="btn ghost" onClick={() => setLook(null)}>{t("ЗАКРЫТЬ")}</button>
+          </div>
+        </Dialog>
+      ) : null}
     </section>
   );
 }
