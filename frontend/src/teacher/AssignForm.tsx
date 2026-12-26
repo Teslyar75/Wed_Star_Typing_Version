@@ -1,6 +1,6 @@
 /** Новое задание: материал, срок, кому. */
 import { useEffect, useState } from "react";
-import { LANGS, T, api, langName, today, why, type Lang, type Pick, type Table } from "./api";
+import { LANGS, T, api, langName, today, why, type Kind as Work, type Lang, type Pick, type Table } from "./api";
 import { tt } from "./texts";
 
 type Kind = "word" | "grammar" | "verb" | "list";
@@ -12,6 +12,7 @@ export default function AssignForm({ table, onDone, onCancel }: { table: Table; 
   const [lang, setLang] = useState<Lang>("en");
   const [deadline, setDeadline] = useState(today(7));
   const [goal, setGoal] = useState(2);
+  const [work, setWork] = useState<Work>("homework");
   const [who, setWho] = useState<number[]>([]);
   const [chosen, setChosen] = useState<Pick[]>([]);
   const [kind, setKind] = useState<Kind>("word");
@@ -65,7 +66,7 @@ export default function AssignForm({ table, onDone, onCancel }: { table: Table; 
     setBusy(true);
     try {
       const r = await api<{ tasks: number }>(`${T}groups/${table.id}/assign`, {
-        title: title.trim(), note: note.trim(), lang, deadline, goal, student_ids: who,
+        title: title.trim(), note: note.trim(), lang, deadline, goal, kind: work, student_ids: who,
         items: chosen.map(({ translation, ...x }) => ({ ...x, detail: translation })) });
       onDone(r.tasks);
     } catch (err) {
@@ -77,6 +78,14 @@ export default function AssignForm({ table, onDone, onCancel }: { table: Table; 
   return (
     <form className="inst-panel ach-section tch-assign" onSubmit={give} data-tch="assign">
       <h3>{tt("assign")}</h3>
+      <div className="tch-tabs" role="group" aria-label={tt("kind_f")}>
+        {(["homework", "check"] as const).map((k) => (
+          <button key={k} type="button" aria-pressed={work === k} className={`hud-btn ${work === k ? "amber" : ""}`} onClick={() => setWork(k)}>
+            {tt(`kind_${k}`)}
+          </button>
+        ))}
+      </div>
+      {work === "check" ? <p className="muted">{tt("check_about")}</p> : null}
       <div className="acc-row">
         <label className="acc-inline tch-wide">
           {tt("title_f")}
@@ -94,10 +103,10 @@ export default function AssignForm({ table, onDone, onCancel }: { table: Table; 
             ))}
           </select>
         </label>
-        <label className="acc-inline">
+        {work === "check" ? null : <label className="acc-inline">
           {tt("goal_f")}
           <input name="goal" type="number" min={1} max={20} value={goal} onChange={(e) => setGoal(Math.max(1, Math.min(20, Number(e.target.value) || 1)))} />
-        </label>
+        </label>}
       </div>
       <label className="acc-inline">
         {tt("note_f")}

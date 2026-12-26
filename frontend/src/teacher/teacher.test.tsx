@@ -160,6 +160,50 @@ it("gives a task to the whole group", async () => {
   expect(host.textContent).toContain(tt("given", 1));
 });
 
+it("gives a quick test and shows its result in percent", async () => {
+  const mark = { ...cell, kind: "check", result: 72, device: false, late: false };
+  const items = [{ ...DETAIL.items[0], key: "a", label: "house", attempts: 1, done: true, passed: true, last_score: 100, misses: 0 },
+    { ...DETAIL.items[0], key: "b", label: "tree", attempts: 1, done: true, passed: false, last_score: 44, misses: 1 }];
+  reply = (url, method) =>
+    url.endsWith("/table") ? { ...TABLE, columns: [{ ...TABLE.columns[0], kind: "check" }], students: [{ id: 9, name: "Ада", cells: { b1: mark }, personal: [] }] }
+      : url.endsWith("/tasks/5") ? { ...DETAIL, kind: "check", result: 72, goal: 1, items, done_items: 2, total_items: 2 }
+      : teacher(url, method);
+  await show(<TeacherCabinet />);
+  await click(tt("groups"));
+  await click(tt("open"));
+  expect(host.querySelector(".tch-cell")!.textContent).toContain("72%");
+  expect(host.querySelector("thead")!.textContent).toContain(tt("kind_check"));
+  await click(tt("assign"));
+  await settle(300);
+  await click(tt("kind_check"));
+  expect(host.querySelector("[name=goal]")).toBeNull();           // в срезе повторов нет
+  await act(async () => host.querySelector<HTMLInputElement>(".tch-pick input")!.click());
+  await type("[name=title]", "Срез");
+  await submit();
+  expect(calls.find((c) => c.url.endsWith("/groups/3/assign"))!.body).toMatchObject({ kind: "check", title: "Срез" });
+  await act(async () => host.querySelector<HTMLButtonElement>(".tch-cell")!.click());
+  await settle();
+  const text = host.textContent!;
+  expect(text).toContain(tt("result", 72));
+  expect(text).toContain("44%");
+  expect(text).not.toContain(tt("reps", 0, 1));
+});
+
+it("takes a test answer without telling whether it is right", async () => {
+  reply = (url, _m) =>
+    url.endsWith("/tasks") ? { tasks: [task({ kind: "check" })] }
+      : url.includes("/exercise") ? { key: "w:1", lang: "en", kind: "word", label: "", translation: "дом", exam: true }
+      : { counted: false, score: 40, parts: [{ id: "text", ok: false, answer: "house", why: "" }], good: 0, goal: 1, done: true, complete: false };
+  await show(<TaskBoard />);
+  expect(host.textContent).toContain(tt("kind_check"));
+  await click(tt("start"));
+  expect(host.textContent).not.toContain(tt("hint"));
+  await type("[name=text]", "hous");
+  await submit();
+  expect(host.textContent).toContain(tt("answer_taken"));
+  expect(host.textContent).not.toContain("house");
+});
+
 it("asks before removing a student", async () => {
   reply = teacher;
   await show(<TeacherCabinet />);
