@@ -8,6 +8,7 @@ import "./index.css";
 import "./theme/shapes.css";
 import "./viewportFit.css";
 import "./theme/kit.css";
+import "./theme/fluid.css";
 import { installNoWheelScroll } from "./shell/noWheelScroll";
 
 applyTheme(spaceship as SkinTheme);

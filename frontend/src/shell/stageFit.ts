@@ -29,7 +29,8 @@ function measureAndFit(stage: HTMLElement) {
     panel.classList.contains("zone-settings") ||
     panel.classList.contains("bridge-settings") ||
     panel.classList.contains("settings-hub") ||
-    panel.classList.contains("languages")
+    panel.classList.contains("languages") ||
+    /auto|scroll/.test(getComputedStyle(panel).overflowY)
   ) {
     stage.style.setProperty("--st-fit-scale", "1");
     return;

@@ -1,0 +1,58 @@
+/* Резиновый интерфейс. Подключается последним.
+   Правило одно: колонки подстраиваются под ширину, панель не бывает ниже своего
+   содержимого, а если на экран не помещается — страница прокручивается, не срезается. */
+
+/* ── Обзор языка: английский и остальные ── */
+.stage .en-overview-grid { overflow: hidden auto !important; }
+.stage :is(.en-left-col, .en-right-col) { overflow: visible !important; min-height: auto !important; }
+.stage :is(.en-left-col, .en-right-col, .lang-left-col, .lang-right-col) > * { flex-shrink: 0; }
+.stage .en-today { min-height: min-content !important; }
+.stage .en-today-body { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; align-items: center; }
+.stage .en-today-stats { flex: 1 1 13rem; }
+.stage .en-today-acts { flex: 1 1 12rem; max-width: 18rem; }
+/* flex, а не grid: последний неполный ряд растягивается на всю ширину */
+.stage :is(.en-groups, .en-sectors) { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.stage :is(.en-groups, .en-sectors) > * { flex: 1 1 8.4rem; overflow-wrap: anywhere; min-width: 0; height: auto; }
+.stage .en-sector { min-height: 7rem; }
+.stage .en-groups .en-sector { min-height: 5rem; }
+.stage .en-book-body { flex-wrap: wrap; }
+.stage .lang-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); }
+
+/* ── Скорочтение ── */
+.stage .sr-overview { overflow: hidden auto !important; }
+.stage .sr-overview .sr-top { flex: none; min-height: 15.5rem; grid-template-columns: repeat(auto-fit, minmax(min(12.5rem, 100%), 1fr)); grid-auto-rows: minmax(15rem, auto); }
+.stage .sr-overview .sr-top > * { min-height: min-content; }
+.stage .sr-overview .sr-trainers { grid-template-columns: repeat(auto-fit, minmax(min(11.5rem, 100%), 1fr)); }
+
+/* ── «Свой текст» ── */
+.stage .cargo-side { overflow: hidden auto !important; }
+.stage .cargo-side > * { flex-shrink: 0 !important; }
+.stage .cargo-side .cargo-opts { overflow: visible !important; }
+
+/* ── Бортжурнал ── */
+.stage .flog { overflow: hidden auto !important; }
+.stage .flog > * { flex-shrink: 0 !important; }
+.stage .flog-cards { grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr)) !important; }
+.stage .flog-bottom { min-height: min-content !important; }
+.stage :is(.flog-heat, .flog-weak) { min-height: min-content; }
+
+/* ── Радио ── */
+.stage .radio-freqs { overflow: hidden auto !important; }
+.stage .radio-station-list { flex: 1 0 14rem !important; overflow: hidden auto !important; }
+
+/* ── Страницы языка, Орион, журнал: прокрутка вместо среза ── */
+.stage .english { overflow: hidden auto !important; }
+.stage :is(.en-sc-panel, .path-side, .orion-card-panel, .orion-bind, .en-wf) { overflow: hidden auto !important; }
+.stage .en-log-pane { overflow: hidden auto !important; }
+.stage .en-log-pane .inst-panel { min-height: min-content !important; }
+.stage .path-side .path-levels { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.ce-right { overflow: hidden auto !important; }
+.stage .en-log-grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)) !important; height: auto; }
+.stage .en-log-grid3 > .inst-panel { overflow: visible !important; }
+.ce-pv-panel { min-height: min-content; flex-shrink: 0; }
+
+/* ── «Задания» и «Свой текст» прокручиваются, а не уменьшаются целиком ── */
+.stage > :is(.missions-map, .cargo-screen) { overflow: hidden auto !important; }
+.stage .mission-grid { grid-template-columns: repeat(auto-fit, minmax(max(18%, min(10.5rem, 100%)), 1fr)); min-height: min-content; flex-shrink: 0; }
+.stage .cargo-middle { min-height: 20rem !important; }
+@media (max-width: 1100px) { .stage .cargo-middle { min-height: min-content !important; flex-shrink: 0 !important; } .stage .cargo-editor { min-height: 16rem !important; } }
