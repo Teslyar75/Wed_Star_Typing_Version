@@ -67,5 +67,10 @@ export async function enrollPilot(page: Page, callsign: string) {
   await primary.click();
   await expect(page.locator(".pilot-chip strong")).toHaveText(callsign, { timeout: 10_000 });
   await expect(overlay).toHaveCount(0);
+  /* новичку сразу предлагают ИИ-агента; гид ждёт, пока мастер не закроют */
+  const wizard = page.getByTestId("agent-wizard");
+  await expect(wizard).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId("aw-later").click();
+  await expect(wizard).toHaveCount(0);
   await dismissGuide(page);
 }
