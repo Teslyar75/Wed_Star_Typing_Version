@@ -42,14 +42,10 @@ def _ensure_repo_path() -> None:
 @lru_cache(maxsize=1)
 def learnable_codes() -> tuple[str, ...]:
     """Коды языков обучения из LanguageRegistry плагинов основного приложения."""
-    _ensure_repo_path()
-    try:
-        from stamina.i18n import set_language
-        from stamina.languages.core import get_registry
+    from app.stamina_registry import registry
 
-        # Имена плагинов создаются при импорте через t() — фиксируем русский источник.
-        set_language("ru")
-        return tuple(p.code for p in get_registry().all())
+    try:
+        return tuple(p.code for p in registry().all())
     except Exception:
         return ()
 
@@ -97,9 +93,9 @@ def languages(
     """
     _ensure_repo_path()
     try:
-        from stamina.languages.core import get_registry
+        from app.stamina_registry import registry
 
-        plugins = get_registry().all()
+        plugins = registry().all()
     except Exception:
         return {"languages": []}
     rows = []

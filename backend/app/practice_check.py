@@ -132,6 +132,21 @@ def exercise(db: Session, lang: str, item: dict) -> dict:
             "ipa": row["ipa"], "sentences": row["sentences"][:3]}
 
 
+def written_word(lang: str, item: dict) -> bool:
+    """Слово или предложение, которое ученик пишет: само слово и есть ответ."""
+    return item.get("type") in ("word", "warehouse", "sentence") and bool(item.get("word_id") or lang != "en")
+
+
+def without_answers(ex: dict) -> dict:
+    """Упражнение для среза: вопрос без ответа, форм, примеров и транскрипции."""
+    out = {**ex, "exam": True}
+    if ex["kind"] in ("word", "sentence") and ex.get("translation"):
+        out["label"] = ""
+    for key in ("v2", "v3", "ipa", "sentences", "word"):
+        out.pop(key, None)
+    return out
+
+
 def check(db: Session, lang: str, item: dict, answers: dict[str, str]) -> tuple[int, list[dict]] | None:
     """Оценка 0–100 и разбор по частям; None — проверить этот пункт письменно нельзя."""
     ex = exercise(db, lang, item)

@@ -56,8 +56,11 @@
     "icon": "docs/skins/images/steampunk/icon1.jpg"
   },
   "ranks": [
+    "Ученик",
     "Подмастерье",
+    "Слесарь",
     "Механик",
+    "Часовщик",
     "Мастер",
     "Инженер",
     "Великий изобретатель"
@@ -71,5 +74,146 @@
   },
   "alt_ui": {
     "profile": "steampunk"
+  },
+  "kit": {
+    "corner": "square",
+    "button": "plate",
+    "panel": "plate",
+    "key": "typewriter",
+    "gauge": "manometer",
+    "channel": "platen",
+    "bridge": "bench",
+    "nav": "top",
+    "dash": "rivet",
+    "stars": false
+  },
+  "idea": {
+    "ru": "Печатная машинка на верстаке: круглые клавиши, манометры по сторонам листа.",
+    "uk": "Друкарська машинка на верстаку: круглі клавіші, манометри обабіч аркуша.",
+    "en": "A typewriter on the workbench: round keys, pressure gauges either side of the sheet.",
+    "de": "Schreibmaschine auf der Werkbank: runde Tasten, Manometer neben dem Blatt.",
+    "es": "Una máquina de escribir en el banco: teclas redondas, manómetros a los lados de la hoja.",
+    "fr": "Une machine à écrire sur l'établi : touches rondes, manomètres de part et d'autre de la feuille.",
+    "it": "Una macchina da scrivere sul banco: tasti rotondi, manometri ai lati del foglio."
+  },
+  "ranks_i18n": {
+    "ru": [
+      "Ученик",
+      "Подмастерье",
+      "Слесарь",
+      "Механик",
+      "Часовщик",
+      "Мастер",
+      "Инженер",
+      "Великий изобретатель"
+    ],
+    "uk": [
+      "Учень",
+      "Підмайстер",
+      "Слюсар",
+      "Механік",
+      "Годинникар",
+      "Майстер",
+      "Інженер",
+      "Великий винахідник"
+    ],
+    "en": [
+      "Apprentice",
+      "Journeyman",
+      "Fitter",
+      "Mechanic",
+      "Clockmaker",
+      "Master",
+      "Engineer",
+      "Grand inventor"
+    ],
+    "de": [
+      "Lehrling",
+      "Geselle",
+      "Schlosser",
+      "Mechaniker",
+      "Uhrmacher",
+      "Meister",
+      "Ingenieur",
+      "Großer Erfinder"
+    ]
+  },
+  "voice": {
+    "ru": {
+      "bridge": "ВЕРСТАК",
+      "missions": "ЗАКАЗЫ",
+      "flight_log": "КНИГА МАСТЕРА",
+      "mission_head": "ЗАКАЗ {0}-{1} · {2}",
+      "route_progress": "ГОТОВНОСТЬ ЗАКАЗА",
+      "nav_channel": "ЛИСТ НА ВАЛИКЕ",
+      "engine": "ДАВЛЕНИЕ ПАРА",
+      "finger_nav": "КЛАВИШИ МАШИНКИ",
+      "telemetry": "ТОЧНОСТЬ ХОДА",
+      "ready_short": "ПАР ПОДНЯТ",
+      "flying": "● МАШИНА РАБОТАЕТ",
+      "debrief_mission_ok": "ЗАКАЗ ВЫПОЛНЕН",
+      "debrief_mission_fail": "ЗАКАЗ НЕ ПРИНЯТ",
+      "debrief_title": "ОТЧЁТ О РАБОТЕ",
+      "console_sub": "МАСТЕРСКАЯ",
+      "pause_hint": "Esc или Пробел — вернуться к работе",
+      "systems_ok": "ДАВЛЕНИЕ В НОРМЕ"
+    },
+    "uk": {
+      "bridge": "ВЕРСТАК",
+      "missions": "ЗАМОВЛЕННЯ",
+      "flight_log": "КНИГА МАЙСТРА",
+      "mission_head": "ЗАМОВЛЕННЯ {0}-{1} · {2}",
+      "route_progress": "ГОТОВНІСТЬ ЗАМОВЛЕННЯ",
+      "nav_channel": "АРКУШ НА ВАЛИКУ",
+      "engine": "ТИСК ПАРИ",
+      "finger_nav": "КЛАВІШІ МАШИНКИ",
+      "telemetry": "ТОЧНІСТЬ ХОДУ",
+      "ready_short": "ПАРУ ПІДНЯТО",
+      "flying": "● МАШИНА ПРАЦЮЄ",
+      "debrief_mission_ok": "ЗАМОВЛЕННЯ ВИКОНАНО",
+      "debrief_mission_fail": "ЗАМОВЛЕННЯ НЕ ПРИЙНЯТО",
+      "debrief_title": "ЗВІТ ПРО РОБОТУ",
+      "console_sub": "МАЙСТЕРНЯ",
+      "pause_hint": "Esc або Пробіл — повернутися до роботи",
+      "systems_ok": "ТИСК У НОРМІ"
+    },
+    "en": {
+      "bridge": "WORKBENCH",
+      "missions": "COMMISSIONS",
+      "flight_log": "MASTER'S LEDGER",
+      "mission_head": "COMMISSION {0}-{1} · {2}",
+      "route_progress": "ORDER PROGRESS",
+      "nav_channel": "SHEET ON THE PLATEN",
+      "engine": "STEAM PRESSURE",
+      "finger_nav": "TYPEWRITER KEYS",
+      "telemetry": "PRECISION",
+      "ready_short": "STEAM IS UP",
+      "flying": "● ENGINE RUNNING",
+      "debrief_mission_ok": "COMMISSION DELIVERED",
+      "debrief_mission_fail": "COMMISSION REJECTED",
+      "debrief_title": "WORK REPORT",
+      "console_sub": "WORKSHOP",
+      "pause_hint": "Esc or Space — back to work",
+      "systems_ok": "PRESSURE NORMAL"
+    },
+    "de": {
+      "bridge": "WERKBANK",
+      "missions": "AUFTRÄGE",
+      "flight_log": "MEISTERBUCH",
+      "mission_head": "AUFTRAG {0}-{1} · {2}",
+      "route_progress": "AUFTRAGSFORTSCHRITT",
+      "nav_channel": "BLATT AUF DER WALZE",
+      "engine": "DAMPFDRUCK",
+      "finger_nav": "SCHREIBMASCHINENTASTEN",
+      "telemetry": "LAUFGENAUIGKEIT",
+      "ready_short": "DAMPF STEHT AN",
+      "flying": "● MASCHINE LÄUFT",
+      "debrief_mission_ok": "AUFTRAG ERLEDIGT",
+      "debrief_mission_fail": "AUFTRAG NICHT ABGENOMMEN",
+      "debrief_title": "ARBEITSBERICHT",
+      "console_sub": "WERKSTATT",
+      "pause_hint": "Esc oder Leertaste — weiterarbeiten",
+      "systems_ok": "DRUCK NORMAL"
+    }
   }
 }

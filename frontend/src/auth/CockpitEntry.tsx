@@ -17,9 +17,12 @@ import AccountForm, { type FormMode } from "../account/AccountForm";
 import { api, AUTH, type Info } from "../account/api";
 import { ta } from "../account/texts";
 import "../account/account.css";
-import { getLang, t } from "../i18n";
+import { LANG_LIST, getLang, onLangChange, setLang, t } from "../i18n";
 import { te } from "./entryI18n";
 import { entryHelp, type EntryView } from "./entryHelp";
+import { useAgentWizard } from "../orion/agentWizardStore";
+import { aw } from "../orion/agentWizardI18n";
+import "../orion/agentWizard.css";
 import { generatePinCode, PIN_MAX, sanitizePinInput, validatePinError } from "./pinCode";
 import "./entry.css";
 import { experiencedLabel, storeVariantFor, variantFor, type UiVariant } from "../shell/uiVariant";
@@ -258,6 +261,10 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
   const fileRef = useRef<HTMLInputElement>(null);
   const dirRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLElement>(null);
+
+  // язык меняется кнопкой на этом же экране — перерисовываем подписи сразу
+  const [, setLangTick] = useState(0);
+  useEffect(() => onLangChange(() => setLangTick((n) => n + 1)), []);
 
   const say = (text: string, kind: "ok" | "err" | "info" = "info") => setMsg({ text, kind });
 
@@ -548,6 +555,8 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
       return;
     }
     entered(res.body);
+    // новичок сразу узнаёт об ИИ-агенте; «ПОЗЖЕ» закрывает мастер
+    if (mode === "gate") useAgentWizard.getState().show();
   };
 
   const generateWizardPin = () => {
@@ -1010,9 +1019,21 @@ export default function CockpitEntry({ mode = "gate", onEntered, onImportedClien
           <div className="ce-sub">
             {view === "wizard" ? te("wiz_title", step) : view === "import" ? te("imp_title") : view === "account" ? te("acc_title") : te("sub")}
           </div>
+          <div className="ce-langs" role="group" aria-label={te("lang")}>
+            {LANG_LIST.map((l) => (
+              <button key={l.code} type="button" lang={l.code} className={"ce-btn sm" + (getLang() === l.code ? " sel" : "")} aria-pressed={getLang() === l.code} data-testid={"ce-lang-" + l.code} onClick={() => setLang(l.code)}>
+                {l.name}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="ce-head-tools">
           {view === "roster" ? <span className="ce-muted">{te("crew_n", list.length)}</span> : null}
+          {mode === "gate" && view !== "wizard" ? (
+            <button type="button" className="ce-btn ghost" data-testid="ce-agent" onClick={() => useAgentWizard.getState().show()}>
+              🤖 {aw("title")}
+            </button>
+          ) : null}
           {view !== "account" ? (
             <button type="button" className="ce-btn ghost" onClick={() => startAccount()} title="A">
               🔑 {te("acc_btn")} <kbd>A</kbd>

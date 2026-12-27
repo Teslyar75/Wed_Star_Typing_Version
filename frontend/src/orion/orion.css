@@ -140,7 +140,7 @@
   resize: none;
   font: inherit;
   min-height: 52px;
-  background: color-mix(in srgb, #000 40%, transparent);
+  background: var(--st-bg2, color-mix(in srgb, #000 40%, transparent));
   color: inherit;
   border: 1px solid color-mix(in srgb, var(--st-cyan, #6ec8ff) 30%, transparent);
   border-radius: 6px;
@@ -247,7 +247,7 @@
   resize: none;
   font: inherit;
   padding: 6px 8px;
-  background: color-mix(in srgb, #000 40%, transparent);
+  background: var(--st-bg2, color-mix(in srgb, #000 40%, transparent));
   color: inherit;
   border: 1px solid color-mix(in srgb, var(--st-cyan, #6ec8ff) 25%, transparent);
   border-radius: 4px;
@@ -285,7 +285,7 @@
   font: inherit;
   letter-spacing: 0;
   padding: 5px 7px;
-  background: color-mix(in srgb, #000 40%, transparent);
+  background: var(--st-bg2, color-mix(in srgb, #000 40%, transparent));
   color: inherit;
   border: 1px solid color-mix(in srgb, var(--st-cyan, #6ec8ff) 25%, transparent);
   border-radius: 4px;
@@ -305,7 +305,7 @@
   min-width: 160px;
   padding: 8px;
   font: inherit;
-  background: color-mix(in srgb, #000 40%, transparent);
+  background: var(--st-bg2, color-mix(in srgb, #000 40%, transparent));
   color: inherit;
   border: 1px solid color-mix(in srgb, var(--st-cyan, #6ec8ff) 25%, transparent);
   border-radius: 4px;

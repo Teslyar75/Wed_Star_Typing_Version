@@ -104,13 +104,13 @@ def assign(group_id: int, body: AssignIn, db: Session = Depends(get_db),
         raise HTTPException(400, {"code": "no_items"})
     everyone = len(chosen) == len(members)
     common = dict(creator_id=teacher.id, title=body.title.strip(), note=body.note.strip(), set_id=body.set_id.strip(),
-                  goal=int(body.goal), deadline=body.deadline.strip(), word_ids=json.dumps(ids), lang=body.lang,
+                  kind=body.kind, goal=int(body.goal), deadline=body.deadline.strip(), word_ids=json.dumps(ids), lang=body.lang,
                   items=json.dumps(items, ensure_ascii=False), group_id=group.id,
                   # «~» — выдано не всем: новичкам такое задание не достаётся
                   batch=("" if everyone else "~") + uuid.uuid4().hex[:24])
     for pid in chosen:
         _copy(db, pid, **common)
-    return {"batch": common["batch"], "tasks": len(chosen)}
+    return {"batch": common["batch"], "tasks": len(chosen), "kind": body.kind}
 
 
 def give_current(db: Session, group: TeacherGroup, pilot_id: int) -> int:
@@ -124,7 +124,7 @@ def give_current(db: Session, group: TeacherGroup, pilot_id: int) -> int:
             continue
         have.add(t.batch)
         _copy(db, pilot_id, creator_id=t.creator_id, title=t.title, note=t.note, set_id=t.set_id, goal=t.goal,
-              deadline=t.deadline, word_ids=t.word_ids, items=t.items, lang=t.lang, group_id=t.group_id, batch=t.batch)
+              deadline=t.deadline, word_ids=t.word_ids, items=t.items, lang=t.lang, group_id=t.group_id, batch=t.batch, kind=t.kind)
         given += 1
     return given
 
@@ -202,7 +202,7 @@ def review(task_id: int, body: ReviewIn, db: Session = Depends(get_db),
         task.deadline = _day(body.deadline) or task.deadline
         # Делать заново: зачёты снимаются, попытки остаются — по ним видно, где было трудно.
         db.query(PracticeRep).filter_by(task_id=task.id, pilot_id=task.pilot_id).update(
-            {"good": 0, "checked": 0, "streak": 0})
+            {"good": 0, "checked": 0, "streak": 0, **({"attempts": 0, "last_score": 0} if task.kind == "check" else {})})
     db.commit()
     _task_event(db, task, round_kind(task.review, n), actor_id=teacher.id, detail=note)
     return _practice_view(db, task, teacher.id)
@@ -262,7 +262,7 @@ def attention(group_id: int | None = None, db: Session = Depends(get_db),
 # ------------------------------------------------------- таблица группы
 def _cell(v: dict) -> dict:
     return {"task_id": v["id"], **{k: v[k] for k in (
-        "title", "state", "late", "pct", "deadline", "done_at", "received_at", "device", "done_items", "total_items")},
+        "title", "state", "late", "pct", "deadline", "done_at", "received_at", "device", "done_items", "total_items", "kind", "result")},
         "attempts": sum(i["attempts"] for i in v["items"])}
 
 
@@ -282,6 +282,7 @@ def group_table(group_id: int, db: Session = Depends(get_db), teacher: Pilot = D
             continue
         columns.setdefault(v["batch"], {"batch": v["batch"], "title": v["title"], "note": v["note"], "lang": v["lang"],
                                         "deadline": v["deadline"], "total_items": v["total_items"], "goal": v["goal"],
+                                        "kind": v["kind"],
                                         "created_at": v["created_at"]})
         cells[v["pilot_id"]][v["batch"]] = _cell(v)
     people = _people(db, ids)
@@ -289,6 +290,38 @@ def group_table(group_id: int, db: Session = Depends(get_db), teacher: Pilot = D
     rows.sort(key=lambda r: r["name"].lower())
     return {"id": group.id, "name": group.name, "join_code": group.join_code or "",
             "columns": list(reversed(columns.values())), "students": rows}
+
+
+@router.get("/batches/{batch}/report")
+def batch_report(batch: str, db: Session = Depends(get_db), teacher: Pilot = Depends(require_teacher)) -> dict:
+    """Одна работа группы: кто сколько сделал и как справились с каждым пунктом. Ушедшие из группы не видны."""
+    rows = _batch(db, teacher, batch)
+    mine = set(group_student_ids(db, rows[0].group_id)) & teacher_student_ids(db, teacher.id)
+    tasks = [t for t in rows if t.pilot_id in mine]
+    views = _practice_views(db, tasks, teacher.id)
+    people = _people(db, mine)
+    students, items = [], {}
+    for v in views:
+        cells = {}
+        for i in v["items"]:
+            tried, passed = i["attempts"] > 0, i.get("passed", i["done"])
+            cells[i["key"]] = {"done": i["done"], "passed": passed, **{k: i[k] for k in (
+                "good", "attempts", "misses", "last_score", "checked")}}
+            row = items.setdefault(i["key"], {"key": i["key"], "type": i["type"], "label": i["label"],
+                                              "detail": i.get("detail") or "", "tried": 0, "passed": 0, "misses": 0})
+            row["tried"] += tried
+            row["passed"] += passed
+            row["misses"] += i["misses"]
+        students.append({"id": v["pilot_id"], "name": _name(people.get(v["pilot_id"]), v["pilot_id"]), **_cell(v),
+                         "items": cells})
+    students.sort(key=lambda r: r["name"].lower())
+    # Кто ещё не ответил ни на один пункт среза, среднюю оценку не портит: он не писал.
+    wrote = [r["result"] for r in students if r["result"] is not None and r["attempts"]]
+    first = rows[0]
+    return {"batch": batch, "group_id": first.group_id, "title": first.title, "note": first.note, "lang": first.lang,
+            "kind": first.kind or "homework", "goal": 1 if first.kind == "check" else first.goal,
+            "deadline": first.deadline, "items": list(items.values()), "students": students,
+            "average": round(sum(wrote) / len(wrote)) if wrote else None}
 
 
 # ------------------------------------------------------- страница ученика

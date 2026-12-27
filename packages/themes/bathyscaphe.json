@@ -58,9 +58,12 @@
   },
   "ranks": [
     "Юнга",
+    "Матрос",
     "Акустик",
+    "Рулевой",
     "Штурман",
     "Старпом",
+    "Командир лодки",
     "Командир глубин"
   ],
   "sounds": {
@@ -69,5 +72,146 @@
     "finish": "/sounds/skins/bathyscaphe/finish.wav",
     "ok": "/sounds/skins/bathyscaphe/finish.wav",
     "start": "/sounds/skins/bathyscaphe/start.wav"
+  },
+  "kit": {
+    "corner": "round",
+    "button": "pill",
+    "panel": "porthole",
+    "key": "round",
+    "gauge": "depth",
+    "channel": "porthole",
+    "bridge": "left",
+    "nav": "left",
+    "dash": "bubble",
+    "stars": false
+  },
+  "idea": {
+    "ru": "Глубина и сонар: меню и приборы колонками слева, скорость — это глубина погружения.",
+    "uk": "Глибина і сонар: меню та прилади колонками ліворуч, швидкість — це глибина занурення.",
+    "en": "Depth and sonar: menu and gauges in columns on the left, speed is how deep you dive.",
+    "de": "Tiefe und Sonar: Menü und Instrumente links in Spalten, Tempo ist die Tauchtiefe.",
+    "es": "Profundidad y sonar: menú e instrumentos en columnas a la izquierda, la velocidad es la profundidad.",
+    "fr": "Profondeur et sonar : menu et instruments en colonnes à gauche, la vitesse est la profondeur.",
+    "it": "Profondità e sonar: menu e strumenti in colonne a sinistra, la velocità è la profondità."
+  },
+  "ranks_i18n": {
+    "ru": [
+      "Юнга",
+      "Матрос",
+      "Акустик",
+      "Рулевой",
+      "Штурман",
+      "Старпом",
+      "Командир лодки",
+      "Командир глубин"
+    ],
+    "uk": [
+      "Юнга",
+      "Матрос",
+      "Акустик",
+      "Стерновий",
+      "Штурман",
+      "Старпом",
+      "Командир човна",
+      "Командир глибин"
+    ],
+    "en": [
+      "Cabin boy",
+      "Seaman",
+      "Sonar operator",
+      "Helmsman",
+      "Navigator",
+      "First mate",
+      "Boat commander",
+      "Lord of the deep"
+    ],
+    "de": [
+      "Schiffsjunge",
+      "Matrose",
+      "Horcher",
+      "Rudergänger",
+      "Navigator",
+      "Erster Offizier",
+      "Bootskommandant",
+      "Herr der Tiefe"
+    ]
+  },
+  "voice": {
+    "ru": {
+      "bridge": "РУБКА",
+      "missions": "ЗАДАНИЯ",
+      "flight_log": "ВАХТЕННЫЙ ЖУРНАЛ",
+      "mission_head": "ПОГРУЖЕНИЕ {0}-{1} · {2}",
+      "route_progress": "ПРОЙДЕНО ПО ГЛУБИНЕ",
+      "nav_channel": "ГИДРОФОН",
+      "engine": "ГЛУБИНОМЕР",
+      "finger_nav": "РУКИ НА КЛАПАНАХ",
+      "telemetry": "ЗАПАС ВОЗДУХА",
+      "ready_short": "К ПОГРУЖЕНИЮ ГОТОВ",
+      "flying": "● ПОД ВОДОЙ",
+      "debrief_mission_ok": "ПОГРУЖЕНИЕ УДАЛОСЬ",
+      "debrief_mission_fail": "ПОГРУЖЕНИЕ НЕ ЗАСЧИТАНО",
+      "debrief_title": "ОТЧЁТ О ПОГРУЖЕНИИ",
+      "console_sub": "РУБКА АКУСТИКА",
+      "pause_hint": "Esc или Пробел — продолжить погружение",
+      "systems_ok": "КОРПУС ДЕРЖИТ ДАВЛЕНИЕ"
+    },
+    "uk": {
+      "bridge": "РУБКА",
+      "missions": "ЗАВДАННЯ",
+      "flight_log": "ВАХТОВИЙ ЖУРНАЛ",
+      "mission_head": "ЗАНУРЕННЯ {0}-{1} · {2}",
+      "route_progress": "ПРОЙДЕНО ГЛИБИНИ",
+      "nav_channel": "ГІДРОФОН",
+      "engine": "ГЛИБИНОМІР",
+      "finger_nav": "РУКИ НА КЛАПАНАХ",
+      "telemetry": "ЗАПАС ПОВІТРЯ",
+      "ready_short": "ДО ЗАНУРЕННЯ ГОТОВИЙ",
+      "flying": "● ПІД ВОДОЮ",
+      "debrief_mission_ok": "ЗАНУРЕННЯ ВДАЛОСЯ",
+      "debrief_mission_fail": "ЗАНУРЕННЯ НЕ ЗАРАХОВАНО",
+      "debrief_title": "ЗВІТ ПРО ЗАНУРЕННЯ",
+      "console_sub": "РУБКА АКУСТИКА",
+      "pause_hint": "Esc або Пробіл — продовжити занурення",
+      "systems_ok": "КОРПУС ТРИМАЄ ТИСК"
+    },
+    "en": {
+      "bridge": "CONTROL ROOM",
+      "missions": "ORDERS",
+      "flight_log": "WATCH LOG",
+      "mission_head": "DIVE {0}-{1} · {2}",
+      "route_progress": "DEPTH COVERED",
+      "nav_channel": "HYDROPHONE",
+      "engine": "DEPTH GAUGE",
+      "finger_nav": "HANDS ON THE VALVES",
+      "telemetry": "AIR SUPPLY",
+      "ready_short": "READY TO DIVE",
+      "flying": "● SUBMERGED",
+      "debrief_mission_ok": "DIVE COMPLETE",
+      "debrief_mission_fail": "DIVE NOT COUNTED",
+      "debrief_title": "DIVE REPORT",
+      "console_sub": "SONAR ROOM",
+      "pause_hint": "Esc or Space — resume the dive",
+      "systems_ok": "HULL HOLDING PRESSURE"
+    },
+    "de": {
+      "bridge": "ZENTRALE",
+      "missions": "AUFTRÄGE",
+      "flight_log": "WACHBUCH",
+      "mission_head": "TAUCHGANG {0}-{1} · {2}",
+      "route_progress": "TIEFE GESCHAFFT",
+      "nav_channel": "HYDROPHON",
+      "engine": "TIEFENMESSER",
+      "finger_nav": "HÄNDE AN DEN VENTILEN",
+      "telemetry": "LUFTVORRAT",
+      "ready_short": "TAUCHBEREIT",
+      "flying": "● UNTER WASSER",
+      "debrief_mission_ok": "TAUCHGANG GESCHAFFT",
+      "debrief_mission_fail": "TAUCHGANG NICHT GEWERTET",
+      "debrief_title": "TAUCHBERICHT",
+      "console_sub": "SONARRAUM",
+      "pause_hint": "Esc oder Leertaste — weitertauchen",
+      "systems_ok": "DRUCKKÖRPER HÄLT"
+    }
   }
 }

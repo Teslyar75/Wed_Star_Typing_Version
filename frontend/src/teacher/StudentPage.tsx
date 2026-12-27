@@ -57,7 +57,9 @@ export function TaskDetail({ id, onBack }: { id: number; onBack: () => void }) {
       {task ? (
         <>
           <p>
+            {task.kind === "check" ? `${tt("kind_check")} · ` : ""}
             <StateMark state={task.state} late={task.late} /> · {tt("left", task.done_items, task.total_items)}
+            {task.kind === "check" && task.done_items ? <strong> · {tt("result", task.result ?? 0)}</strong> : null}
             {task.deadline ? ` · ${tt("due", day(task.deadline))}` : ""} <Received done={task.done_at} got={task.received_at} />
           </p>
           <ul className="tch-items">
@@ -65,8 +67,9 @@ export function TaskDetail({ id, onBack }: { id: number; onBack: () => void }) {
               <li key={i.key}>
                 <span><strong>{i.label}</strong> <span className="muted">{i.detail}</span></span>
                 <span>
-                  {tt("reps", Math.min(i.good, task.goal), task.goal)}
-                  {i.misses ? ` · ${tt("misses", i.misses, i.attempts)}` : ""}
+                  {task.kind !== "check" ? tt("reps", Math.min(i.good, task.goal), task.goal)
+                    : i.attempts ? <span className={i.passed ? "acc-ok" : "acc-bad"}>{i.last_score}%</span> : tt("no_answer")}
+                  {i.misses && task.kind !== "check" ? ` · ${tt("misses", i.misses, i.attempts)}` : ""}
                   {i.good > i.checked ? <em> · {tt("device")}</em> : null}
                 </span>
               </li>
@@ -172,6 +175,7 @@ export default function StudentPage({ id, onBack, onTask }: { id: number; onBack
                     <button type="button" className="acc-link" onClick={() => onTask(x.task_id)}>{x.title}</button>
                     <span>
                       <StateMark state={x.state} late={x.late} /> · {tt("left", x.done_items, x.total_items)}
+                      {x.kind === "check" && x.attempts ? ` · ${tt("result", x.result ?? 0)}` : ""}
                       {x.device ? <em> · {tt("device")}</em> : null}
                     </span>
                   </li>

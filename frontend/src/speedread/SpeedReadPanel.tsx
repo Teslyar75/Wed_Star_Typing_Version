@@ -409,15 +409,13 @@ export default function SpeedReadPanel({ onOpenBridge }: SpeedProps) {
           effWpm={effWpm}
           streak={0}
           xp={pilotXp}
-          trainers={trainers.filter((x) => drills?.today.includes(x.code))}
+          trainers={trainers}
+          today={drills?.today ?? []}
+          minutes={Object.fromEntries((drills?.drills ?? []).map((d) => [d.code, d.minutes]))}
           onHyperdrive={() => void openHyperdrive()}
           onBook={() => void openBook()}
           onLibrary={() => setPage("library")}
           onTrainer={openTrainer}
-          onAllTrainers={() => {
-            setMode("rsvp");
-            setPage("trainers");
-          }}
         />
       )}
 

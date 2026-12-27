@@ -1,134 +1,256 @@
-"""Языковые курсы рядом: партнёры Star Typing.
+"""Курсы отсека «Отдых»: SQL, MongoDB, Python, Go, Data Science, ML, PyTorch, нейросети.
 
-Обычные курсы приложение ищет в Google Картах само, сервер в этом не участвует. Здесь — только
-группы, которые занимаются в нашем приложении и разрешили себя показывать; они стоят первыми и
-всегда помечены как партнёры. Партнёров пока нет — список пуст, и блока в приложении нет.
-
-Согласие обязательно (`docs/web/PARTNERS.md`): без `consent_at` запись не показывается.
+Содержание и проверка — копия десктопного ``stamina/lounge/courses`` (tools/sync_lounge.py).
+SQL, mongosh и Go исполняют учебные стенды на сервере: SQLite в памяти и собственные
+интерпретаторы с лимитами. **Python сервер не исполняет никогда** — его запускает Pyodide
+в браузере ученика, а сервер отдаёт задание и записывает результат. Так же с HTML, CSS и JavaScript:
+их выполняет изолированная рамка на странице курса.
 """
 from __future__ import annotations
 
-import re
-from datetime import datetime, timezone
+import json
+import threading
+from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import Boolean, DateTime, Integer, String
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import DateTime, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app import limits
-from app.auth_deps import client_ip, get_current_pilot
+from app.api_lounge import LoungeScore
+from app.auth_deps import client_ip, get_optional_pilot
 from app.db import Base, get_db
-from app.pilots import Pilot, is_developer
+from app.lounge_courses import checker, loader, progress
+from app.pilots import Pilot
 
-router = APIRouter(prefix="/api/courses", tags=["courses"])
+router = APIRouter(prefix="/api/lounge/courses", tags=["lounge-courses"])
 
-LANGS = ("en", "de", "es", "fr", "it")
-#: Какую редакцию условий принял партнёр (docs/web/PARTNERS.md).
-TERMS = "2026-12"
+#: Одновременно считающихся программ: стенды занимают процессор, остальным страницам он тоже нужен.
+_SLOTS = threading.BoundedSemaphore(3)
+MAX_DRAFT = 20_000
+#: Код на этих языках исполняет браузер ученика.
+CLIENT = ("python", *loader.WEB)
 
 
-class CoursePartner(Base):
-    __tablename__ = "course_partners"
+class LoungeCourseProgress(Base):
+    __tablename__ = "lounge_course_progress"
+    __table_args__ = (UniqueConstraint("pilot_id", "course", name="uq_lounge_course_pilot"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    name: Mapped[str] = mapped_column(String(120))
-    # Написания города через «|» с краёв: «|київ|киев|kyiv|». Ученик пишет город как привык.
-    cities: Mapped[str] = mapped_column(String(600), default="")
-    langs: Mapped[str] = mapped_column(String(40), default="")          # «|en|de|»
-    online: Mapped[bool] = mapped_column(Boolean, default=False)         # учит через интернет: показываем везде
-    url: Mapped[str] = mapped_column(String(300), default="")
-    phone: Mapped[str] = mapped_column(String(40), default="")
-    address: Mapped[str] = mapped_column(String(200), default="")
-    about: Mapped[str] = mapped_column(String(300), default="")
-    active: Mapped[bool] = mapped_column(Boolean, default=True)
-    consent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    consent_terms: Mapped[str] = mapped_column(String(16), default="")
+    pilot_id: Mapped[int] = mapped_column(Integer, index=True)
+    course: Mapped[str] = mapped_column(String(24))
+    state_json: Mapped[str] = mapped_column(Text, default="{}")
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
-def city_key(text: str) -> str:
-    """«  г. Київ » → «київ»: без регистра, лишних пробелов и приставки «г.» / «м.»."""
-    text = re.sub(r"[|%_]", " ", text).casefold()
-    return re.sub(r"\s+", " ", re.sub(r"^\s*(г|м|місто|город)\.?\s+", "", text)).strip()
+class ItemIn(BaseModel):
+    item: str = Field(max_length=64)
 
 
-class PartnerIn(BaseModel):
-    name: str = Field(min_length=2, max_length=120)
-    cities: list[str] = Field(default_factory=list, max_length=12)
-    langs: list[str] = Field(min_length=1, max_length=len(LANGS))
-    online: bool = False
-    url: str = Field(default="", max_length=300)
-    phone: str = Field(default="", max_length=40)
-    address: str = Field(default="", max_length=200)
-    about: str = Field(default="", max_length=300)
-    # Партнёр сам согласился, что мы его показываем и рекламируем.
-    consent: bool = False
-
-    @field_validator("langs")
-    @classmethod
-    def _known(cls, v: list[str]) -> list[str]:
-        if set(v) - set(LANGS):
-            raise ValueError("unknown language")
-        return v
-
-    @field_validator("url")
-    @classmethod
-    def _web(cls, v: str) -> str:
-        if v and not re.match(r"https?://[^\s/]+\.[^\s]+$", v):
-            raise ValueError("url must start with http:// or https://")
-        return v
+class AnswerIn(ItemIn):
+    value: int | str
 
 
-def _out(p: CoursePartner) -> dict[str, Any]:
-    return {"id": p.id, "name": p.name, "langs": p.langs.strip("|").split("|"), "online": p.online, "url": p.url,
-            "phone": p.phone, "address": p.address, "about": p.about}
+class CodeIn(BaseModel):
+    code: str = Field(max_length=MAX_DRAFT)
+    item: str = Field(default="", max_length=64)     # пусто — просто выполнить
 
 
-@router.get("/partners")
-def partners(request: Request, city: str = Query("", max_length=80), lang: str = Query("en", max_length=8),
-             db: Session = Depends(get_db)) -> dict[str, Any]:
-    """Партнёры города и языка, сначала местные. Город нигде не сохраняется, вход не нужен."""
-    limits.hit(f"courses:{client_ip(request)}", 60, 60)
-    rows = db.query(CoursePartner).filter(
-        CoursePartner.active.is_(True), CoursePartner.consent_at.is_not(None),
-        CoursePartner.langs.contains(f"|{lang}|", autoescape=True)).order_by(CoursePartner.name).all()
-    key = city_key(city)
-    near = [p for p in rows if key and f"|{key}|" in p.cities]
-    return {"partners": [_out(p) for p in near + [p for p in rows if p.online and p not in near]]}
+class ResultIn(ItemIn):
+    ok: bool
 
 
-def _staff(me: Pilot = Depends(get_current_pilot)) -> Pilot:
-    if not is_developer(me):
-        raise HTTPException(403, {"code": "developer_only"})
-    return me
+class HintIn(ItemIn):
+    level: int = Field(ge=1, le=20)
 
 
-@router.post("/partners")
-def add_partner(body: PartnerIn, db: Session = Depends(get_db), _me: Pilot = Depends(_staff)) -> dict[str, Any]:
-    if not body.consent:
-        raise HTTPException(400, {"code": "consent_required"})
-    keys = list(dict.fromkeys(k for k in map(city_key, body.cities) if k))
-    if not keys and not body.online:
-        raise HTTPException(400, {"code": "city_required"})
-    p = CoursePartner(
-        name=body.name.strip(), cities="|" + "|".join(keys) + "|" if keys else "",
-        langs="|" + "|".join(dict.fromkeys(body.langs)) + "|", online=body.online, url=body.url, phone=body.phone.strip(),
-        address=body.address.strip(), about=body.about.strip(), consent_terms=TERMS,
-        consent_at=datetime.now(timezone.utc).replace(tzinfo=None))
-    if len(p.cities) > 600:
-        raise HTTPException(400, {"code": "too_many_cities"})
-    db.add(p)
-    db.commit()
-    return _out(p)
+class DraftIn(ItemIn):
+    code: str = Field(max_length=MAX_DRAFT)
 
 
-@router.delete("/partners/{partner_id}")
-def remove_partner(partner_id: int, db: Session = Depends(get_db), _me: Pilot = Depends(_staff)) -> dict[str, bool]:
-    """Партнёр отозвал согласие: запись стираем, а не прячем."""
-    p = db.get(CoursePartner, partner_id)
-    if p is None:
-        raise HTTPException(404, {"code": "not_found"})
-    db.delete(p)
-    db.commit()
+class PlaceIn(BaseModel):
+    lesson: str = Field(max_length=64)
+
+
+def _course(course: str) -> str:
+    if course not in loader.LANG:
+        raise HTTPException(404, "unknown course")
+    return course
+
+
+def _item(course: str, item_id: str) -> dict:
+    try:
+        return loader.find_item(_course(course), item_id)[1]
+    except KeyError as exc:
+        raise HTTPException(404, "unknown task") from exc
+
+
+class _State:
+    """Прогресс пилота. У гостя без профиля его хранить негде: общий на всех был бы чужим."""
+
+    def __init__(self, db: Session, pilot: Pilot | None, course: str) -> None:
+        self.db, self.pilot, self.course = db, pilot, course
+        self.row = None
+        self.data = progress.empty()
+        if pilot is not None:
+            self.row = db.query(LoungeCourseProgress).filter_by(pilot_id=pilot.id, course=course).first()
+            if self.row is not None:
+                self.data = {**progress.empty(), **json.loads(self.row.state_json or "{}")}
+
+    def save(self, gained: int = 0) -> None:
+        if self.pilot is None:
+            return
+        if self.row is None:
+            self.row = LoungeCourseProgress(pilot_id=self.pilot.id, course=self.course)
+            self.db.add(self.row)
+        self.row.state_json = json.dumps(self.data, ensure_ascii=False)
+        if gained:
+            self.pilot.xp += gained
+            self.db.add(LoungeScore(pilot_id=self.pilot.id, callsign=self.pilot.callsign,
+                                    game=f"course_{self.course}", score=progress.score(self.data)))
+        self.db.commit()
+
+    def brief(self) -> dict[str, Any]:
+        return {"done": sorted(progress.done_ids(self.data)), "due": progress.due(self.data),
+                "score": progress.score(self.data), "saved": self.pilot is not None}
+
+
+def _public(it: dict) -> dict:
+    """Задание без ответов: верный вариант, решение и подсказки остаются на сервере."""
+    out = {k: it[k] for k in ("id", "kind", "prompt", "xp")}
+    if it["kind"] == "quiz":
+        out["options"] = it["options"]
+    if it["kind"] == "code":
+        out |= {"title": it["title"], "start": it["start"], "need": it["need"].split(),
+                "page": it["page"], "hints": len(it["hint"])}
+    return out
+
+
+@router.get("")
+def courses(db: Session = Depends(get_db), pilot: Pilot | None = Depends(get_optional_pilot)) -> list[dict]:
+    return [{"id": cid, "lang": lang, "lessons": len(loader.lessons(cid)), "items": loader.item_count(cid),
+             **{k: v for k, v in _State(db, pilot, cid).brief().items() if k == "score"}}
+            for cid, lang in loader.COURSES]
+
+
+@router.get("/harness.py")
+def harness() -> dict:
+    """Обвязка запуска Python для Pyodide — та же, что на десктопе."""
+    return {"source": (loader.DIR.parent / "py_harness.py").read_text(encoding="utf-8")}
+
+
+@router.get("/harness.js")
+def web_harness() -> dict:
+    """Обвязка запуска HTML, CSS и JavaScript — та же, что на десктопе."""
+    return {"source": (loader.DIR.parent / "web_harness.js").read_text(encoding="utf-8")}
+
+
+@router.get("/{course}")
+def course_detail(course: str, db: Session = Depends(get_db),
+                  pilot: Pilot | None = Depends(get_optional_pilot)) -> dict:
+    st = _State(db, pilot, _course(course))
+    lessons = [{**{k: les[k] for k in ("id", "title", "module", "theory")},
+                "items": [_public(it) for it in les["items"]]} for les in loader.lessons(course)]
+    return {"id": course, "lang": loader.LANG[course], "lessons": lessons, "lesson": st.data.get("lesson", ""),
+            "drafts": st.data.get("drafts", {}), **st.brief()}
+
+
+def _record(st: _State, it: dict, ok: bool) -> dict:
+    gained = progress.record(st.data, it["id"], ok, it["xp"])
+    st.save(gained)
+    return {"xp_gained": gained, **st.brief()}
+
+
+@router.post("/{course}/answer")
+def answer(course: str, body: AnswerIn, db: Session = Depends(get_db),
+           pilot: Pilot | None = Depends(get_optional_pilot)) -> dict:
+    it = _item(course, body.item)
+    if it["kind"] == "code":
+        raise HTTPException(422, "code task")
+    ok = checker.check_answer(it, body.value)
+    return {"ok": ok, "explain": it["explain"] if ok else "", **_record(_State(db, pilot, course), it, ok)}
+
+
+@router.post("/{course}/run")
+def run(course: str, body: CodeIn, request: Request, db: Session = Depends(get_db),
+        pilot: Pilot | None = Depends(get_optional_pilot)) -> dict:
+    """SQL, mongosh и Go. Для Python и веб-страниц — /job и /result."""
+    if loader.LANG[_course(course)] in CLIENT:
+        raise HTTPException(422, "this code runs in the browser")
+    limits.hit(f"course:{pilot.id if pilot else client_ip(request)}", 40, 60)
+    it = _item(course, body.item) if body.item else None
+    if it is not None and it["kind"] != "code":
+        raise HTTPException(422, "not a code task")
+    db.rollback()                                    # не держать соединение с базой, пока считает стенд
+    if not _SLOTS.acquire(timeout=8):
+        raise HTTPException(503, "busy")
+    try:
+        res = checker.run_code(course, body.code, it)
+    finally:
+        _SLOTS.release()
+    if it is not None:
+        res["after"] = it["after"] if res["ok"] else ""
+        res |= _record(_State(db, pilot, course), it, res["ok"])
+    return res
+
+
+@router.post("/{course}/job")
+def job(course: str, body: CodeIn) -> dict:
+    """Задание для браузера. ``rule`` — замечание о способе решения, если результат верный."""
+    lang = loader.LANG[_course(course)]
+    if lang not in CLIENT:
+        raise HTTPException(422, "this code runs on the server")
+    it = _item(course, body.item) if body.item else None
+    if it is not None and it["kind"] != "code":
+        raise HTTPException(422, "not a code task")
+    return {"job": checker.python_job(it, body.code) if lang == "python" else checker.web_job(lang, it, body.code),
+            "rule": checker.rules(it, body.code, lang) if it else "", "after": it["after"] if it else ""}
+
+
+@router.post("/{course}/result")
+def result(course: str, body: ResultIn, db: Session = Depends(get_db),
+           pilot: Pilot | None = Depends(get_optional_pilot)) -> dict:
+    """Итог проверки из браузера: курс учебный, поэтому клиенту здесь верят на слово."""
+    it = _item(course, body.item)
+    if loader.LANG[course] not in CLIENT or it["kind"] != "code":
+        raise HTTPException(422, "not a browser task")
+    return _record(_State(db, pilot, course), it, body.ok)
+
+
+@router.post("/{course}/hint")
+def hint(course: str, body: HintIn, db: Session = Depends(get_db),
+         pilot: Pilot | None = Depends(get_optional_pilot)) -> dict:
+    it = _item(course, body.item)
+    if it["kind"] != "code":
+        raise HTTPException(422, "not a code task")
+    st = _State(db, pilot, course)
+    solution = body.level > len(it["hint"])
+    progress.note_hint(st.data, it["id"], progress.SOLUTION if solution else body.level)
+    st.save()
+    return {"hints": it["hint"][:body.level], "total": len(it["hint"]), "solution": it["solution"] if solution else ""}
+
+
+@router.put("/{course}/draft")
+def draft(course: str, body: DraftIn, db: Session = Depends(get_db),
+          pilot: Pilot | None = Depends(get_optional_pilot)) -> dict:
+    it = _item(course, body.item)
+    st = _State(db, pilot, course)
+    if body.code.strip() and body.code.strip() != it.get("start", "").strip():
+        st.data["drafts"][it["id"]] = body.code
+    else:
+        st.data["drafts"].pop(it["id"], None)
+    st.save()
+    return {"ok": True}
+
+
+@router.put("/{course}/place")
+def place(course: str, body: PlaceIn, db: Session = Depends(get_db),
+          pilot: Pilot | None = Depends(get_optional_pilot)) -> dict:
+    st = _State(db, pilot, _course(course))
+    if any(les["id"] == body.lesson for les in loader.lessons(course)):
+        st.data["lesson"] = body.lesson
+        st.save()
     return {"ok": True}

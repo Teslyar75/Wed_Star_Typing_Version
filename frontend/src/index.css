@@ -103,6 +103,7 @@
   backdrop-filter: blur(8px) saturate(0.92) brightness(0.88);
   -webkit-backdrop-filter: blur(8px) saturate(0.92) brightness(0.88);
   clip-path: var(--st-clip);
+  border-radius: var(--st-radius, 0);
   transition:
     color 0.2s ease,
     box-shadow 0.2s ease,
@@ -127,6 +128,7 @@
 .mc-keycap,
 .mm-keycap {
   clip-path: var(--st-clip-btn);
+  border-radius: var(--st-radius-btn, 0);
   --st-frame-fill: color-mix(in srgb, var(--st-panel) 14%, transparent);
 }
 
@@ -180,12 +182,13 @@
   content: "";
   position: absolute;
   inset: 0;
-  z-index: -2;
+  z-index: -1;
   pointer-events: none;
   box-sizing: border-box;
   padding: 1.25px;
   background: var(--st-frame-line);
   clip-path: inherit;
+  border-radius: inherit;
   opacity: 1;
   -webkit-mask:
     linear-gradient(#fff 0 0) content-box,
@@ -255,9 +258,10 @@
   content: "";
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: -2;
   pointer-events: none;
   clip-path: inherit;
+  border-radius: inherit;
   transition: background 0.2s ease;
   background:
     linear-gradient(
@@ -752,7 +756,8 @@ body {
   margin: 0;
 }
 
-.cockpit > *:not(.space-bg):not(.help-overlay):not(.cmd-palette):not(.crew-overlay-host):not(.guide-dlg) {
+/* :where — без веса: иначе правило перебивало position: fixed у лент «Опытного пилота» и плавающих окон */
+:where(.cockpit > *:not(.space-bg, .help-overlay, .cmd-palette, .crew-overlay-host, .guide-dlg)) {
   position: relative;
   z-index: 1;
 }
@@ -1396,7 +1401,7 @@ body {
 
 .mission-card.tone-locked {
   --mc: color-mix(in srgb, var(--st-line) 70%, var(--st-muted));
-  opacity: 0.62;
+  opacity: 0.8;
   color: var(--st-muted);
 }
 
@@ -1970,7 +1975,7 @@ code {
 .speed input,
 .speed textarea,
 .skins input {
-  background: #050b14;
+  background: var(--st-bg2, #050b14);
   color: var(--st-text);
   border: 1px solid var(--st-line);
   padding: 0.45rem 0.6rem;
@@ -2839,6 +2844,12 @@ html[data-ui-scale="XXL"] .bridge-set-note {
   cursor: pointer;
   font: inherit;
   text-align: left;
+}
+
+.skin-idea {
+  color: var(--st-muted);
+  font-size: 0.8rem;
+  line-height: 1.35;
 }
 
 .skin-card.on {
@@ -4520,7 +4531,7 @@ html {
 
 .en-scan-input {
   width: 100%;
-  background: #050b14;
+  background: var(--st-bg2, #050b14);
   color: var(--st-text);
   border: 1px solid var(--st-line);
   padding: 0.4rem 0.55rem;
@@ -7963,7 +7974,7 @@ html {
 .en-sm-prog-bar {
   height: 8px;
   border: 1px solid var(--st-line);
-  background: #050b14;
+  background: var(--st-bg2, #050b14);
 }
 .en-sm-prog-bar > div {
   height: 100%;
@@ -8003,7 +8014,7 @@ html {
 }
 .en-sm-search {
   width: 9rem;
-  background: #050b14;
+  background: var(--st-bg2, #050b14);
   color: var(--st-text);
   border: 1px solid var(--st-line);
   padding: 0.18rem 0.4rem;
@@ -8470,7 +8481,7 @@ html {
   flex: 1 1 auto;
   min-width: 0;
   width: 100%;
-  background: #050b14;
+  background: var(--st-bg2, #050b14);
   color: var(--st-text);
   border: 1px solid var(--st-line);
   padding: 0.35rem 0.5rem;
@@ -8706,7 +8717,7 @@ html {
 .en-respell { color: var(--st-cyan); font-size: 1rem; letter-spacing: 0.06em; }
 .en-my-tr { display: flex; flex-direction: column; gap: 0.25rem; margin: 0.5rem 0; }
 .en-my-tr input {
-  background: #050b14; color: var(--st-text); border: 1px solid var(--st-line);
+  background: var(--st-bg2, #050b14); color: var(--st-text); border: 1px solid var(--st-line);
   padding: 0.35rem 0.5rem; font: inherit;
 }
 .en-channel-sent { font-family: var(--st-font-mono, Consolas, monospace); font-size: 1.15rem; color: var(--st-cyan); }
@@ -8795,7 +8806,7 @@ html {
 .en-settings-msg { margin: 0.5rem 0 0; }
 .en-list-new-col { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.65rem; }
 .en-list-new-col input {
-  background: #050b14; color: var(--st-text); border: 1px solid var(--st-line); padding: 0.35rem 0.45rem; font: inherit;
+  background: var(--st-bg2, #050b14); color: var(--st-text); border: 1px solid var(--st-line); padding: 0.35rem 0.45rem; font: inherit;
 }
 .en-list-nav button {
   display: flex; justify-content: space-between; gap: 0.5rem; width: 100%;
@@ -8860,7 +8871,7 @@ html {
 .en-list-nav { list-style: none; margin: 0; padding: 0; }
 .en-list-nav button { width: 100%; text-align: left; background: transparent; border: 0; color: var(--st-text); cursor: pointer; font: inherit; }
 .en-list-new { display: flex; gap: 0.3rem; margin-top: 0.5rem; }
-.en-list-new input { flex: 1; background: #050b14; color: var(--st-text); border: 1px solid var(--st-line); padding: 0.3rem; font: inherit; }
+.en-list-new input { flex: 1; background: var(--st-bg2, #050b14); color: var(--st-text); border: 1px solid var(--st-line); padding: 0.3rem; font: inherit; }
 .en-from-book {
   display: flex;
   flex-direction: column;
@@ -10625,7 +10636,7 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
 .lang-sm-prog-bar {
   height: 8px;
   border: 1px solid var(--st-line);
-  background: #050b14;
+  background: var(--st-bg2, #050b14);
 }
 .lang-sm-prog-bar > div {
   height: 100%;
@@ -10666,7 +10677,7 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
 .lang-sm-search {
   width: 7.2rem;
   min-width: 0;
-  background: #050b14;
+  background: var(--st-bg2, #050b14);
   color: var(--st-text);
   border: 1px solid var(--st-line);
   padding: 0.08rem 0.32rem;
@@ -11034,7 +11045,7 @@ body.en-sc-focus .en-sc-tr input { font-size: 1rem; }
 .en-wf-hide-ru { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; color: var(--st-text); cursor: pointer; user-select: none; }
 .en-wf-hide-ru input { accent-color: var(--st-cyan); }
 .en-wf-search-row { display: flex; align-items: center; gap: 0.45rem; flex: 0 0 auto; }
-.en-wf-search { flex: 1 1 auto; width: auto; min-width: 0; background: #050b14; color: var(--st-text); border: 1px solid var(--st-line); padding: 0.28rem 0.5rem; font-size: 0.8rem; }
+.en-wf-search { flex: 1 1 auto; width: auto; min-width: 0; background: var(--st-bg2, #050b14); color: var(--st-text); border: 1px solid var(--st-line); padding: 0.28rem 0.5rem; font-size: 0.8rem; }
 .en-wf-levels { display: inline-flex; gap: 2px; flex: 0 0 auto; }
 .en-wf-body { display: flex; align-items: stretch; gap: 0.45rem; flex: 1 1 auto; min-height: 0; }
 .en-wf-left {

@@ -4,11 +4,26 @@
 Репозиторий: `D:\Star Typing Web`.
 Ветка: `agent/orion/web-parity-2026-12-19` (отправлена в `origin`, PR #62: https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/62). В неё собраны коммит `cfe590e` и предыдущие локальные наработки; `origin/master` на GitHub — `c423244`.
 
+## Сделано 26.12 — «Документы»: схемы, макеты, картинки (ветка `agent/claude/docs-diagrams`)
+
+- Сервер: `api_docs.py`, `docs_files.py`, `docs_io.py`, копия десктопа `docs_shared/` (`backend/tools/sync_docs.py <путь к My_Stamina> [--check]`); веб: `frontend/src/docs/scheme/`. Описание — `docs/web/DOCS_WEB.md`.
+- Новая таблица `pilot_doc_files` и колонка `pilot_docs.kind` создаются сами при запуске. Нужен `pillow`. Go-сервер новую таблицу не считает: предел 100 МБ на пилота держит Python.
+- Раскладку меняют в My_Stamina, затем синхронизация и та же правка в `scene.ts`; расхождение ловит `scene.test.ts`.
+- Далее: обмен документами с программой без файлов, схема по описанию от Ориона, папки и метки.
+
+## Сделано 25.12 — «Эфир» (ветка `agent/claude/crew-comm`)
+
+- Сервер: `api_comm.py`, `comm_models.py`, `comm_images.py`, `comm_translate.py`; веб: `frontend/src/comm/`. Описание — `docs/web/COMM_ETHER_WEB.md`.
+- **При установке** поставить зависимости бэкенда (`pip install -r requirements.txt`): добавился `pillow`. Прежняя лента переносится сама при первом запуске.
+- Окно личной переписки поверх отсеков: `MiniChat.tsx`, `MiniWindow.tsx`, клавиши — `miniKeys.ts`.
+- Проверено вживую двумя пилотами через копию Go-сервера с двумя процессами Python.
+- Далее: учёт `comm_files` в квоте Go-сервера (сейчас предел держит Python), официальный или свой переводчик, комнаты учителя.
+
 ## Сделано 25.12 — курсы и тренажёры «Отдыха» (ветка `agent/claude/lounge-courses`)
 
 - Ещё шесть курсов (ветка `agent/claude/lounge-courses-cs`): алгоритмы, паттерны и SOLID, архитектура ПО, HTML, CSS, JavaScript.
   Страницы выполняет рамка `iframe sandbox="allow-scripts"` — `frontend/src/lounge/courses/webRunner.ts`, обвязка общая с десктопом.
-- Первые восемь курсов: `backend/app/api_lounge_courses.py`, `backend/app/lounge_courses/` (копия десктопа), `frontend/src/lounge/courses/`. Python исполняет Pyodide в браузере (`cdn.jsdelivr.net`), сервер чужой Python не запускает.
+- Первые восемь курсов: `backend/app/api_courses.py`, `backend/app/lounge_courses/` (копия десктопа), `frontend/src/lounge/courses/`. Python исполняет Pyodide в браузере (`cdn.jsdelivr.net`), сервер чужой Python не запускает.
 - Терминалы: стенды и миссии — копия десктопа, `backend/tools/sync_lounge.py <путь к My_Stamina> [--check]`; у каждого пилота свои файлы.
 - VIM: логика урока — `vim/session.ts`; 44 эталонных решения десктопа — `desktop.parity.test.ts`.
 - Тренажёры скорочтения: `backend/app/drill_core.py` — копия десктопа (`backend/tools/sync_lounge.py --check`), API — `/api/speedread/drills`, экран — `speedread/DrillView.tsx`.
@@ -16,6 +31,10 @@
 - Место в книге: набор из карточек не трогает книгу на борту, место каждого текста — `st_cargo_places` в браузере (`cargo/processText.ts`), тест `cargo/bookPlace.test.tsx`.
 - **После слияния обязательно** пересеять контент из новой версии десктопа, иначе VIM отвечает 503 (Docker, Linux и PowerShell на пустой базе берут задания из кода сервера):
   `python -m app.seed_content --trainer vim` (и `docker`, `linux`, `powershell`).
+## Сделано 27.12 — заселение ИИ-агента (ветка `agent/claude/agent-onboarding`)
+
+- Мастер `orion/AgentWizard.tsx`, вход `openrouterLogin.ts` (возврат на `/agent-login/openrouter`), инструкция `OrionGuide.tsx`, замена модели и характер — `api_orion.py`. Карта — узел `ship-agent-wizard` в My_Stamina.
+- Вход OpenRouter одной кнопкой требует https (или localhost).
 
 ## Сделано 23.12 — интеграция клиентов (ветка `agent/claude/module-integration`)
 

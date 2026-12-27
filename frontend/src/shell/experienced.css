@@ -219,7 +219,8 @@
   position: relative;
   z-index: 20;
   margin-top: 40px;
-  margin-right: 34px;
+  width: calc(100% - 36px) !important;
+  max-width: calc(100% - 36px) !important;
   min-height: calc(100vh - 42px);
   background: color-mix(in srgb, var(--st-bg) 90%, transparent);
   backdrop-filter: blur(4px);
@@ -239,10 +240,12 @@
   display: none !important;
 }
 
+.cockpit.is-zenith .stage.xp-work-open,
 .cockpit.is-zenith .stage {
   margin: 0 !important;
   min-height: 100vh !important;
   max-width: 100% !important;
+  width: 100% !important;
 }
 
 /* Тост подсказки двойного Esc */

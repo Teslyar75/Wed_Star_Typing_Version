@@ -70,6 +70,7 @@ export function TerraformerBay({ onLaunch }: { onLaunch: () => void }) {
         ))}
         <span className="muted">{tt("{0} из {1}", at[line] + 1, list.length)}</span>
       </div>
+      <div className="tf-frame inst-panel">
       <div ref={stage} className={`tf-hangar ${line} ${lock.open ? "" : "locked"}`} onPointerDown={down} onPointerMove={move} onPointerUp={() => { drag.current = null; }}
         onPointerCancel={() => { drag.current = null; }} onDoubleClick={() => { setTurn(0); setZoom(1); }}>
         <div className="tf-pad" aria-hidden />
@@ -87,6 +88,7 @@ export function TerraformerBay({ onLaunch }: { onLaunch: () => void }) {
         <button type="button" className="btn" onClick={() => show(at[line] + 1)} aria-label={tt("Следующий")}>▶</button>
         <button type="button" className="btn" disabled={!lock.open || chosen} onClick={() => { void chooseRobot(line, robot.id, st); repaint((n) => n + 1); }}>{chosen ? tt("ВЫБРАН") : tt("ВЫБРАТЬ")}</button>
         <button type="button" className="btn primary" data-testid="terraformer-launch" onClick={onLaunch}>{tt("Высадка на планету")} →</button>
+      </div>
       </div>
       <div className="tf-thumbs">
         {list.map((r, i) => (

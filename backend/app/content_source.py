@@ -145,12 +145,9 @@ class _LocalStaminaSource(ContentSource):
         if self._registry is None:
             with self._lock:
                 if self._registry is None:
-                    self._ensure_repo_path()
-                    from stamina.i18n import set_language
-                    from stamina.languages.core import get_registry
+                    from app.stamina_registry import registry
 
-                    set_language("ru")
-                    self._registry = get_registry()
+                    self._registry = registry()
         return self._registry
 
     def _get_vocab(self, code: str):

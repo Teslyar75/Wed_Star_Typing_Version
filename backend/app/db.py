@@ -70,7 +70,7 @@ def init_db() -> None:
     from app import api_portal as _portal  # noqa: F401
     from app import api_docs as _docs  # noqa: F401
     from app import api_slides as _slides  # noqa: F401 — свои фото для слайдшоу
-    from app import api_comm as _comm  # noqa: F401
+    from app import api_comm as _comm  # «Эфир»: комнаты и перенос прежней ленты
     from app import api_monkeytype as _mt  # noqa: F401
     from app import teacher_access as _teacher  # noqa: F401
     from app import teacher_cabinet as _cabinet  # noqa: F401 — письма-сводки учителю
@@ -80,15 +80,16 @@ def init_db() -> None:
     from app import study_log as _journal  # журнал занятий: итоги дня, отчёты, достижения
     from app import api_achievements as _achievements  # noqa: F401 — счётчики достижений
     from app import github_rights as _github  # noqa: F401 — начатый вход через GitHub
-    from app import api_courses as _courses  # noqa: F401 — партнёры «Курсов рядом»
+    from app import api_course_partners as _course_partners  # noqa: F401 — партнёры «Курсов рядом»
     from app import accounts_models as _accounts  # noqa: F401 — аккаунты, успехи, рейтинг
     from app import book_cards as _book_cards  # noqa: F401 — карточки предложений из книг
     from app.lounge_sim import engine as _term_eng  # noqa: F401 — терминальные тренажёры
-    from app import api_lounge_courses as _lounge_courses  # noqa: F401 — прогресс курсов «Отдыха»
+    from app import api_courses as _courses  # noqa: F401 — прогресс курсов «Отдыха»
 
     _journal.install()
     Base.metadata.create_all(bind=engine)
     _ensure_columns()
+    _comm.prepare()
 
 
 def _ensure_columns() -> None:
@@ -135,7 +136,16 @@ def _ensure_columns() -> None:
         ("card_progress", "wh_avg", "DOUBLE PRECISION DEFAULT 0" if not _engine_url().startswith("sqlite") else "FLOAT DEFAULT 0"),
         ("card_progress", "wh_q", "TEXT DEFAULT ''"),
         ("pilot_docs", "deleted_at", "TIMESTAMP"),
+        ("pilot_docs", "kind", "VARCHAR(8) DEFAULT 'text'"),
         ("comm_messages", "images_json", "TEXT DEFAULT '[]'"),
+        ("comm_messages", "room_id", "INTEGER DEFAULT 0"),
+        ("comm_messages", "fold", "TEXT DEFAULT ''"),
+        ("comm_messages", "reply_to", "INTEGER DEFAULT 0"),
+        ("comm_messages", "client_id", "VARCHAR(40) DEFAULT ''"),
+        ("comm_messages", "lang", "VARCHAR(8) DEFAULT ''"),
+        ("comm_messages", "edited_at", "TIMESTAMP"),
+        ("comm_messages", "deleted_at", "TIMESTAMP"),
+        ("comm_messages", "hidden_at", "TIMESTAMP"),
         ("orion_messages", "kind", "VARCHAR(24) DEFAULT ''"),
         ("orion_messages", "clip_id", "VARCHAR(40) DEFAULT ''"),
         ("practice_tasks", "items", "TEXT DEFAULT '[]'"),
@@ -146,6 +156,7 @@ def _ensure_columns() -> None:
         ("practice_tasks", "lang", "VARCHAR(8) DEFAULT 'en'"),
         ("practice_tasks", "group_id", "INTEGER DEFAULT 0"),
         ("practice_tasks", "batch", "VARCHAR(32) DEFAULT ''"),
+        ("practice_tasks", "kind", "VARCHAR(12) DEFAULT 'homework'"),
         ("practice_tasks", "review", "VARCHAR(12) DEFAULT ''"),
         ("practice_tasks", "review_note", "VARCHAR(400) DEFAULT ''"),
         ("practice_task_events", "done_at", "TIMESTAMP"),

@@ -27,7 +27,7 @@ for (const skin of ["spaceship", "steampunk"]) {
     await expect(page.locator(".cmp-menu [role=menuitemradio]")).toHaveCount(5);
     await page.screenshot({ path: `test-results/shots/step1_${skin}_alt_menu.png` });
     await page.locator(".cmp-menu [role=menuitemradio]").nth(3).click();
-    await expect(page.locator(".cmp-title")).toContainText(/журнал|log/i);
+    await expect(page.locator(".cmp-title")).toContainText(/журнал|книга|log/i);
     await page.screenshot({ path: `test-results/shots/step1_${skin}_alt_log.png` });
   });
 }
@@ -39,8 +39,11 @@ test("classic unchanged", async ({ page }) => {
   });
   await page.goto("/");
   await expect(page.getByTestId("cmp-header")).toHaveCount(0);
-  await expect(page.locator(".bridge-subnav")).toBeVisible();
   await expect(page.locator(".path-crumbs")).toBeVisible();
+  // листы Мостика — в списке «ОБЗОР», как на десктопе
+  await expect(page.locator(".bridge-subnav")).toBeHidden();
+  await page.getByTestId("bridge-overview").click();
+  await expect(page.locator(".bridge-subnav")).toBeVisible();
   await page.screenshot({ path: "test-results/shots/step1_classic.png" });
 });
 

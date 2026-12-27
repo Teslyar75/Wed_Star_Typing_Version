@@ -3,13 +3,17 @@ import { loadAgentKey, maskKey, orionApi, saveAgentKey, sparesOf, type CrewAgent
 import OrionLinkIndicator from "./OrionLinkIndicator";
 import { listLinkTone, reasonLabelKey, reasonTipKey, type LinkView } from "./orionLink";
 import { ot } from "./orionI18n";
+import { AGENT_EVENT, SERVICES, useAgentWizard } from "./agentWizardStore";
+import { aw } from "./agentWizardI18n";
 import { useOrionLink } from "./useOrionLink";
 
 const KINDS = ["openai_compat", "opencode", "github_bridge"] as const;
 const PRESETS: Record<string, { base_url: string; model: string; provider: "openai" | "anthropic" }> = {
+  openrouter: { ...SERVICES.openrouter, provider: "openai" },
+  gemini: { ...SERVICES.gemini, provider: "openai" },
   openai: { base_url: "https://api.openai.com/v1", model: "gpt-4o-mini", provider: "openai" },
   deepseek: { base_url: "https://api.deepseek.com/v1", model: "deepseek-chat", provider: "openai" },
-  groq: { base_url: "https://api.groq.com/openai/v1", model: "llama-3.1-8b-instant", provider: "openai" },
+  groq: { base_url: "https://api.groq.com/openai/v1", model: "openai/gpt-oss-20b", provider: "openai" },
   ollama: { base_url: "http://localhost:11434/v1", model: "llama3.1", provider: "openai" },
 };
 const EVO = ["", "Знакомство", "Привыкание", "Характер", "Свой голос", "Спутник", "Незаменимый"];
@@ -91,6 +95,11 @@ export default function AgentsPage({ cfg, replicaCount = 0, onChange }: Props) {
     }
   }, []);
   useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => {
+    const onBoard = () => { setSel(""); void reload(); };
+    window.addEventListener(AGENT_EVENT, onBoard);
+    return () => window.removeEventListener(AGENT_EVENT, onBoard);
+  }, [reload]);
 
   const rec = useMemo(() => items.find((x) => x.agent_id === sel) || null, [items, sel]);
   useEffect(() => {
@@ -246,7 +255,8 @@ export default function AgentsPage({ cfg, replicaCount = 0, onChange }: Props) {
           <button type="button" className={"hud-btn" + (autoSwitch ? " amber" : "")} aria-pressed={autoSwitch} data-testid="orion-auto-switch" onClick={() => void toggleAuto()}>
             {ot(autoSwitch ? "auto_on" : "auto_off")}
           </button>
-          <button type="button" className="hud-btn amber" onClick={() => { setIsNew(true); setDraft(blank()); setBind({ oc: "", gh: "", code: boardingCode() }); }}>
+          <button type="button" className="hud-btn amber" onClick={() => useAgentWizard.getState().show()}>🤖 {aw("title")}</button>
+          <button type="button" className="hud-btn" onClick={() => { setIsNew(true); setDraft(blank()); setBind({ oc: "", gh: "", code: boardingCode() }); }}>
             {ot("new_agent")}
           </button>
         </aside>
@@ -275,14 +285,18 @@ export default function AgentsPage({ cfg, replicaCount = 0, onChange }: Props) {
               </label>
               <div className="orion-field">
                 {ot("rights")}
-                <div className="orion-rights">
-                  {(["crew", "observer", "commander"] as const).map((k) => (
-                    <button key={k} type="button" className={"hud-btn" + (draft.access === k ? " amber" : "")} onClick={() => setDraft({ ...draft, access: k })}>
-                      {accLab(k)}
-                    </button>
-                  ))}
-                </div>
-                <span className="hint">{ot("rights_hint")}</span>
+                {cfg.developer ? (
+                  <div className="orion-rights">
+                    {(["crew", "observer", "commander"] as const).map((k) => (
+                      <button key={k} type="button" className={"hud-btn" + (draft.access === k ? " amber" : "")} onClick={() => setDraft({ ...draft, access: k })}>
+                        {accLab(k)}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="orion-rights" data-testid="orion-rights-talk">{accLab("crew")}</div>
+                )}
+                <span className="hint">{cfg.developer ? ot("rights_hint") : aw("rights_web")}</span>
               </div>
               <div className="orion-field orion-inline-toggles">
                 <button type="button" className="hud-btn" onClick={() => {
@@ -370,7 +384,7 @@ export default function AgentsPage({ cfg, replicaCount = 0, onChange }: Props) {
             </nav>
             {more === "manners" ? (
               <div className="orion-more-body" data-testid="orion-manners">
-                <textarea rows={4} value={draft.manners || ""} onChange={(e) => setDraft({ ...draft, manners: e.target.value })} />
+                <textarea rows={8} value={draft.manners || ""} onChange={(e) => setDraft({ ...draft, manners: e.target.value })} />
                 <button type="button" className="hud-btn amber" onClick={() => void save()}>{ot("save_manners")}</button>
               </div>
             ) : (

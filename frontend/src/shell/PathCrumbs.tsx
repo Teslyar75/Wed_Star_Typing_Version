@@ -9,11 +9,13 @@ import { zoneOf } from "./zones";
 type Props = {
   tab: Tab;
   onJump: (tab: Tab) => void;
+  /** Только отсек и экран мостика: вкладки остальных отсеков видны на самой странице. */
+  brief?: boolean;
 };
 
 type Seg = { slug: string; label: string; tab?: Tab; kind: "base" | "deep" };
 
-export default function PathCrumbs({ tab, onJump }: Props) {
+export default function PathCrumbs({ tab, onJump, brief }: Props) {
   const deep = useDeepRoute();
   const [copied, setCopied] = useState(false);
 
@@ -28,7 +30,7 @@ export default function PathCrumbs({ tab, onJump }: Props) {
     label: d.label,
     kind: "deep" as const,
   }));
-  const segs: Seg[] = [...base, ...deepSegs];
+  const segs: Seg[] = brief ? base : [...base, ...deepSegs];
 
   const fullSlug = slugPath(segs);
 
@@ -67,7 +69,7 @@ export default function PathCrumbs({ tab, onJump }: Props) {
           const last = i === segs.length - 1;
           return (
             <li key={`${s.kind}-${s.slug}-${i}`} className={last ? "on" : ""}>
-              {i > 0 ? <span className="path-sep" aria-hidden>/</span> : null}
+              {i > 0 ? <span className="path-sep" aria-hidden>{brief ? "›" : "/"}</span> : null}
               {!last ? (
                 <button type="button" className="path-seg" onClick={() => onSegClick(i)}>
                   {s.label}
@@ -79,7 +81,7 @@ export default function PathCrumbs({ tab, onJump }: Props) {
           );
         })}
       </ol>
-      <button
+      {brief ? null : <button
         type="button"
         className="path-copy"
         title={fullSlug}
@@ -87,10 +89,8 @@ export default function PathCrumbs({ tab, onJump }: Props) {
         onClick={() => void copy()}
       >
         {copied ? "✓" : "⧉"}
-      </button>
-      <code className="path-slug" title={t("path_copy")}>
-        {fullSlug}
-      </code>
+      </button>}
+      {brief ? null : <code className="path-slug" title={t("path_copy")}>{fullSlug}</code>}
     </div>
   );
 }

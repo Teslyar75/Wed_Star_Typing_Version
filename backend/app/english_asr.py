@@ -1,4 +1,7 @@
-"""Серверный Vosk ASR — та же модель, что на десктопе (models/vosk-model-*)."""
+"""Серверный Vosk ASR — те же модели, что на десктопе.
+
+Английская лежит в models/, остальные — в models/lang/ (stamina/languages/speech.py).
+"""
 
 from __future__ import annotations
 
@@ -7,6 +10,7 @@ import json
 import os
 import threading
 import wave
+from collections import OrderedDict
 from pathlib import Path
 
 from app.config import settings
@@ -16,6 +20,13 @@ _lock = threading.Lock()
 _model = None
 _model_error: str | None = None
 _model_path: Path | None = None
+
+#: Начало имени папки модели: версия у сервера может быть другой.
+LANG_MODELS = {lang: f"vosk-model-small-{lang}-" for lang in ("de", "es", "fr", "it")}
+LANGS = ("en", *LANG_MODELS)
+#: Модель занимает сотни мегабайт памяти: кроме английской держим две последние.
+_KEEP = 2
+_lang_models: OrderedDict[str, object] = OrderedDict()
 
 
 def _candidate_dirs() -> list[Path]:
@@ -49,8 +60,28 @@ def find_model_dir() -> Path | None:
     return None
 
 
-def asr_status() -> dict:
-    path = find_model_dir()
+def find_lang_dir(lang: str) -> Path | None:
+    prefix = LANG_MODELS[lang]
+    for base in _candidate_dirs():
+        root = base.parent if base.name.startswith("vosk-model") else base
+        for folder in (root / "lang", root):
+            if folder.is_dir():
+                for p in sorted(folder.iterdir(), reverse=True):
+                    if p.name.startswith(prefix) and (p / "am").is_dir():
+                        return p
+    return None
+
+
+def _model_dir(lang: str) -> Path | None:
+    return find_model_dir() if lang == "en" else find_lang_dir(lang)
+
+
+def asr_status(lang: str = "en") -> dict:
+    """`lang` в ответе обязателен: по нему приложение видит, что сервер понял вопрос о языке."""
+    return {**_status(_model_dir(lang)), "lang": lang}
+
+
+def _status(path: Path | None) -> dict:
     try:
         import vosk  # noqa: F401
 
@@ -62,7 +93,26 @@ def asr_status() -> dict:
     return {"ok": True, "reason": "ready", "model": str(path)}
 
 
-def _ensure_model():
+def _ensure_model(lang: str = "en"):
+    if lang == "en":
+        return _ensure_english()
+    with _lock:
+        if lang not in _lang_models:
+            path = find_lang_dir(lang)
+            if path is None:
+                raise RuntimeError("vosk model not found")
+            import vosk
+
+            vosk.SetLogLevel(-1)
+            _lang_models[lang] = vosk.Model(str(path))
+        _lang_models.move_to_end(lang)
+        model = _lang_models[lang]
+        while len(_lang_models) > _KEEP:
+            _lang_models.popitem(last=False)
+        return model
+
+
+def _ensure_english():
     global _model, _model_error, _model_path
     with _lock:
         if _model is not None:
@@ -137,14 +187,14 @@ def _resample_i16(pcm: bytes, src_rate: int, dst_rate: int) -> bytes:
     return out.tobytes()
 
 
-def recognize_wav(data: bytes) -> list[str]:
+def recognize_wav(data: bytes, lang: str = "en") -> list[str]:
     """Распознать WAV (mono/stereo, 16-bit). Возвращает альтернативы текста."""
     pcm = _pcm_from_wav(data)
-    return recognize_pcm(pcm)
+    return recognize_pcm(pcm, lang)
 
 
-def recognize_pcm(pcm: bytes) -> list[str]:
-    model = _ensure_model()
+def recognize_pcm(pcm: bytes, lang: str = "en") -> list[str]:
+    model = _ensure_model(lang)
     import vosk
 
     rec = vosk.KaldiRecognizer(model, SAMPLE_RATE)

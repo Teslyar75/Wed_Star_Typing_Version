@@ -177,6 +177,7 @@ function GroupView({ id, onBack, go }: { id: number; onBack: () => void; go: (x:
                 {table.columns.map((c) => (
                   <th key={c.batch} scope="col">
                     <button type="button" className="acc-link" title={tt("edit")} onClick={() => setEdit(c)}>{c.title}</button>
+                    {c.kind === "check" ? <small className="muted">{tt("kind_check")}</small> : null}
                     {c.deadline ? <small className={c.deadline < today() ? "acc-bad" : "muted"}>{tt("due", day(c.deadline))}</small> : null}
                   </th>
                 ))}
@@ -195,6 +196,7 @@ function GroupView({ id, onBack, go }: { id: number; onBack: () => void; go: (x:
                         {x ? (
                           <button type="button" className="tch-cell" onClick={() => go({ task: x.task_id })}>
                             <StateMark state={x.state} late={x.late} />
+                            {x.kind === "check" && x.attempts ? <strong>{x.result}%</strong> : null}
                             {x.state === "done" || x.state === "accepted" ? null : <small>{x.done_items}/{x.total_items}</small>}
                             {x.device ? <small className="muted">{tt("device")}</small> : null}
                           </button>

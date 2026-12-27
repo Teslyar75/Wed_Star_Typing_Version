@@ -557,3 +557,17 @@ def summary_payload(db: Session, acc: Account, pilot: Pilot) -> dict:
             for s in live_sessions(db, acc)
         ],
     }
+
+
+# ----------------------------------------------------------------- сколько нас
+ONLINE_FOR = timedelta(minutes=5)
+
+
+def head_count(db: Session) -> dict[str, int]:
+    """Сколько всего аккаунтов и скольких видели за последние минуты. Только числа, без имён."""
+    alive = db.query(Account.id).filter(Account.deleted_at.is_(None), Account.is_guest.is_(False))
+    since = datetime.now(timezone.utc).replace(tzinfo=None) - ONLINE_FOR
+    online = (alive.join(AccountSession, AccountSession.account_id == Account.id)
+              .filter(AccountSession.revoked_at.is_(None), AccountSession.last_seen_at >= since)
+              .distinct().count())
+    return {"accounts": alive.count(), "online": online}
