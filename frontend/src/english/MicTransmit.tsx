@@ -126,7 +126,6 @@ export default function MicTransmit({
     setMissed(info.missed);
     setCounted(info.counted);
     setTotal(info.total);
-    if (info.error != null) setErr(info.error);
     onMatch?.(info);
   };
 

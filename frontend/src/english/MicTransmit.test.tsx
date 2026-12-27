@@ -14,6 +14,7 @@ vi.mock("./asr", () => ({
 
 import MicTransmit from "./MicTransmit";
 import * as asr from "./asr";
+import { initI18n } from "../i18n/setup";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -108,6 +109,19 @@ describe("MicTransmit — без самооценки (как десктоп: т
     const late = vi.fn();
     opts.onReadyStop!(late); // модель догрузилась уже после СТОП
     expect(late).toHaveBeenCalled();
+    root.unmount();
+  });
+
+  it("запрет микрофона — подсказка словами, а не код ошибки", async () => {
+    await initI18n("ru");
+    vi.mocked(asr.asrAvailable).mockResolvedValue({ ok: true, engine: "vosk" });
+    vi.mocked(asr.listenOnce).mockResolvedValue({ transcript: "", alternatives: [], score: 0, engine: "none", marks: [], error: "mic-denied" });
+    const { el, root } = await mount();
+    await act(async () => {
+      el.querySelector("button")!.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(el.querySelector(".en-mic-err")?.textContent).toBe("Нет доступа к микрофону — разрешите в браузере");
     root.unmount();
   });
 });
