@@ -505,7 +505,7 @@ html[data-kit-stars="true"] .bridge-cockpit .nav-channel {
 
 /* ── Остальные отсеки ── */
 html[data-kit-button] :is(.btn, .docs-toolbar .btn, .docs-toolbar button) { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; }
-.languages .lang-overview-grid { display: block; }
+.languages .lang-overview-grid[data-grid-nav] { display: block; }
 .languages .lang-groups { gap: 0.6rem; }
 .lang-sector { --st-frame-line: var(--st-line); border-radius: var(--st-radius, 2px); clip-path: var(--st-clip, none); background: var(--st-panel); font-family: inherit; min-height: 8.6rem; padding: 0.8rem 0.95rem; }
 .lang-sector-name { font-size: 1.05rem; font-weight: 700; }
@@ -540,6 +540,6 @@ html[data-kit-panel] body { background: var(--st-bg); }
 .tf-shell .tf-name { text-align: left; }
 .lang-sector-bars .lang-sector-bar { flex: 1 1 0; }
 .lang-sectors-wrap .lang-sec-title { font-size: 0.72rem; }
-.languages[data-lang-page="overview"] .lang-nav-row:has(+ .lang-overview-grid) { justify-content: flex-end; }
+.languages[data-lang-page="overview"] .lang-nav-row:has(+ .lang-overview-grid[data-grid-nav]) { justify-content: flex-end; }
 .docs-panel h3 { color: var(--st-cyan); font-size: 0.74rem; text-transform: uppercase; }
 html[data-skin-tone="light"] .bridge-cockpit .viewport .cursor { color: var(--st-on-accent, #fff) !important; background: var(--st-accent) !important; }
