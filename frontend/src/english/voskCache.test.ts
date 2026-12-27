@@ -40,7 +40,7 @@ describe("voskCache", () => {
   });
 
   it("страница сайта вместо модели — модели нет, даже если она уже в кэше", async () => {
-    const page = () => new Response("<!doctype html>", { headers: { "content-type": "text/html" } });
+    const page = () => ({ ok: true, headers: new Headers({ "content-type": "text/html" }), blob: async () => new Blob(["<!doctype html>"]) });
     vi.stubGlobal("fetch", vi.fn(async () => page()));
     await idbPutBlob(new Blob(["<!doctype html>"]));
     expect(await voskCachedOrRemote("/models/x.tar.gz")).toBe(false);
