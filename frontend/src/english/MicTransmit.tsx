@@ -93,6 +93,7 @@ export default function MicTransmit({
   const [engine, setEngine] = useState<Engine>("checking");
   const asrOk = engine === "server" || engine === "browser";
   const stopRef = useRef<(() => void) | null>(null);
+  const cancelRef = useRef<(() => void) | null>(null);
   const liveRef = useRef(true);
   const onDuckRef = useRef(onDuck);
   onDuckRef.current = onDuck;
@@ -129,8 +130,18 @@ export default function MicTransmit({
     onMatch?.(info);
   };
 
+  const dismissed = () => {
+    setLiveHint("");
+    publish({ score: null, heard: "", selfScore: false, missed: [], listening: false });
+  };
+
   const stopMic = () => {
-    stopRef.current?.();
+    // Запись ещё не началась (грузится модель, браузер ждёт разрешения) — выключаем сразу.
+    if (!stopRef.current) {
+      cancelRef.current?.();
+      return;
+    }
+    stopRef.current();
     setLiveHint(t("en_scoring"));
   };
 
@@ -147,10 +158,19 @@ export default function MicTransmit({
     setTotal(undefined);
     setHeard("");
     setErr("");
-    setLiveHint(t("en_mic_speak_hint"));
+    setLiveHint(t("en_mic_starting"));
     onListening?.(true);
     publish({ score: null, heard: "", selfScore: false, missed: [], listening: true });
     onDuck?.(true);
+
+    let dropped = false;
+    const cancelled = new Promise<null>((resolve) => {
+      cancelRef.current = () => {
+        dropped = true;
+        resolve(null);
+      };
+    });
+    const alive = () => liveRef.current && !dropped;
 
     try {
       const opts = {
@@ -160,15 +180,16 @@ export default function MicTransmit({
         waitStartMs: 2000,
         silenceMs: 1200,
         onReadyStop: (stop: () => void) => {
-          stopRef.current = stop;
+          if (alive()) stopRef.current = stop;
+          else stop(); // запись началась уже после «СТОП»
         },
         onStarted: () => {
-          if (!liveRef.current) return;
+          if (!alive()) return;
           setLiveHint(t("en_mic_speak_hint"));
           setLedHot(true);
         },
         onProcessing: () => {
-          if (!liveRef.current) return;
+          if (!alive()) return;
           setListening(false);
           setProcessing(true);
           setLedHot(false);
@@ -177,7 +198,7 @@ export default function MicTransmit({
           stopRef.current = null;
         },
         onInterim: (text: string) => {
-          if (!liveRef.current) return;
+          if (!alive()) return;
           setHeard(text);
           setLiveHint(`«${text}»`);
           setLedHot(true);
@@ -190,22 +211,25 @@ export default function MicTransmit({
           });
         },
         onLevel: (rms: number) => {
-          if (!liveRef.current) return;
+          if (!alive()) return;
           setLevelFrac((prev) => Math.max(rmsToFrac(rms), prev * 0.55));
           if (rms >= 0.004) setLedHot(true);
         },
         onSounding: (on: boolean) => {
-          if (!liveRef.current || !on) return;
+          if (!alive() || !on) return;
           setLedHot(true);
         },
       };
       let res: { transcript: string; alternatives: string[]; score: number; marks: [string, boolean][]; error?: string };
       const foreign = !!lang && !lang.toLowerCase().startsWith("en");
       if (engine === "server" && !foreign) {
-        res = await listenOnceServer({ ...opts, mode, wordId });
+        const r = await Promise.race([listenOnceServer({ ...opts, mode, wordId }), cancelled]);
+        if (r) res = r;
+        else return dismissed();
       } else {
         // браузерный движок → та же автоматическая оценка, что на десктопе
-        const r = await listenOnce({ ...opts, lang });
+        const r = await Promise.race([listenOnce({ ...opts, lang }), cancelled]);
+        if (!r) return dismissed();
         const alts = (r.alternatives?.length ? r.alternatives : [r.transcript]).filter((a) => a && a.trim());
         if (mode === "word") {
           res = { ...r, alternatives: alts, score: alts.length ? scoreWord(expected, alts, soundsLike) : 0, marks: [] };
@@ -292,6 +316,7 @@ export default function MicTransmit({
         setLedHot(false);
         setLevelFrac(0);
         stopRef.current = null;
+        cancelRef.current = null;
         onListening?.(false);
       }
       onDuck?.(false);

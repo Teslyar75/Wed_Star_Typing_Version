@@ -90,4 +90,24 @@ describe("MicTransmit — без самооценки (как десктоп: т
       });
     });
   });
+
+  it("СТОП выключает микрофон, даже если запись так и не началась", async () => {
+    vi.mocked(asr.asrAvailable).mockResolvedValue({ ok: true, engine: "vosk" });
+    let opts!: asr.ListenOpts;
+    vi.mocked(asr.listenOnce).mockImplementation((o) => {
+      opts = o;
+      return new Promise(() => {});
+    });
+    const { el, root } = await mount();
+    await act(async () => el.querySelector("button")!.click());
+    const buttons = () => [...el.querySelectorAll("button")];
+    expect(buttons().length).toBe(2);
+    await act(async () => buttons()[1]!.click());
+    expect(buttons().length).toBe(1);
+    expect(buttons()[0]!.disabled).toBe(false);
+    const late = vi.fn();
+    opts.onReadyStop!(late); // модель догрузилась уже после СТОП
+    expect(late).toHaveBeenCalled();
+    root.unmount();
+  });
 });

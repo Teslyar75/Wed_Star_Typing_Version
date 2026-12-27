@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { idbGetBlob, idbPutBlob, resolveVoskModelUrl } from "./voskCache";
+import { idbGetBlob, idbPutBlob, resolveVoskModelUrl, voskCachedOrRemote } from "./voskCache";
 
 describe("voskCache", () => {
   beforeEach(async () => {
@@ -20,7 +20,7 @@ describe("voskCache", () => {
   });
 
   it("resolveVoskModelUrl caches after fetch", async () => {
-    const payload = new Uint8Array([1, 2, 3, 4]);
+    const payload = new Uint8Array([0x1f, 0x8b, 3, 4]);
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => ({
@@ -36,6 +36,15 @@ describe("voskCache", () => {
     const url2 = await resolveVoskModelUrl("/models/fake.tar.gz");
     expect(url2.startsWith("blob:")).toBe(true);
     expect(fetch).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("страница сайта вместо модели — модели нет, даже если она уже в кэше", async () => {
+    const page = () => new Response("<!doctype html>", { headers: { "content-type": "text/html" } });
+    vi.stubGlobal("fetch", vi.fn(async () => page()));
+    await idbPutBlob(new Blob(["<!doctype html>"]));
+    expect(await voskCachedOrRemote("/models/x.tar.gz")).toBe(false);
+    await expect(resolveVoskModelUrl("/models/x.tar.gz")).rejects.toThrow("vosk model missing");
     vi.unstubAllGlobals();
   });
 });
