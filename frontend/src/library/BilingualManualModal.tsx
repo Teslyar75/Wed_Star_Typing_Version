@@ -1,6 +1,7 @@
 /** Ручной импорт 2ЯЗ — порт stamina/bilingual_dialog.BilingualImportDialog. */
 import { useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
+import Overlay from "../shell/Overlay";
 
 type Props = {
   open: boolean;
@@ -102,7 +103,7 @@ export default function BilingualManualModal({
   };
 
   return (
-    <div className="gut-overlay" role="dialog" aria-modal="true" aria-label={t("bi_manual_title")}>
+    <Overlay className="gut-overlay" aria-label={t("bi_manual_title")}>
       <div className="lib-dlg bi-manual-dlg inst-panel">
         <header className="bi-manual-head">
           <h3 className="route-title">{t("bi_manual_title")}</h3>
@@ -224,6 +225,6 @@ export default function BilingualManualModal({
           </button>
         </footer>
       </div>
-    </div>
+    </Overlay>
   );
 }

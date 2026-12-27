@@ -56,3 +56,18 @@
 .stage .mission-grid { grid-template-columns: repeat(auto-fit, minmax(max(18%, min(10.5rem, 100%)), 1fr)); min-height: min-content; flex-shrink: 0; }
 .stage .cargo-middle { min-height: 20rem !important; }
 @media (max-width: 1100px) { .stage .cargo-middle { min-height: min-content !important; flex-shrink: 0 !important; } .stage .cargo-editor { min-height: 16rem !important; } }
+
+/* ── Окна поверх экрана: не выше и не шире экрана, ряд кнопок виден всегда ── */
+.gut-overlay > .gut-modal { max-width: 100%; }
+.gut-overlay > .card-sents { width: min(60rem, 100%) !important; overflow: hidden auto !important; }
+.card-sents > * { flex-shrink: 0; }
+.card-sents > .card-sents-list { flex: 1 1 auto; min-height: 5rem; }
+.card-sents > .card-sents-foot { position: sticky; bottom: 0; z-index: 1; padding-top: 0.3rem; background: var(--st-panel); }
+.gut-overlay > .lib-dlg { max-width: 100%; max-height: calc(100dvh - 1rem); overflow: hidden auto; }
+.stage .orion-viewer-box { max-width: calc(100% - 1rem); max-height: calc(100% - 1rem); box-sizing: border-box; }
+.stage .orion-viewer-box > :is(.orion-viewer-img, .orion-viewer-text) { max-width: 100%; min-height: 0; flex: 0 1 auto; }
+
+/* ── Меню слева: в низком окне значки мельче, последний не уходит под нижнюю строку ── */
+.cockpit > nav.top-nav.nav-left { padding-bottom: 1.6rem; overflow: hidden auto; scrollbar-width: none; }
+.nav-left.nav-icons .nav-tab { flex: 0 1 2.1rem; width: auto; height: auto; min-height: 1.45rem; aspect-ratio: 1; }
+.nav-left:not(.nav-icons) .nav-tab { flex: 0 1 auto; min-height: 1.45rem; }

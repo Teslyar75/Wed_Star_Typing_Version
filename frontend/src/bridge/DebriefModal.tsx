@@ -1,6 +1,7 @@
 /** Отчёт о полёте — порт stamina/bridge.py show_debrief + screenshots/mission_debrief.png */
 import { useEffect } from "react";
 import { t } from "../i18n";
+import Overlay from "../shell/Overlay";
 
 export type DebriefSeg = {
   cpm: number;
@@ -107,7 +108,7 @@ export default function DebriefModal({ data, onRepeat, onNext, onBook, onRepair,
   ];
 
   return (
-    <div className="debrief-overlay" role="dialog" aria-modal="true" aria-label={t("debrief_title")}>
+    <Overlay className="debrief-overlay" aria-label={t("debrief_title")}>
       <div className={`debrief-modal inst-panel tone-${accent}`}>
         <header className="debrief-h">
           <span className="muted">{t("debrief_title")}</span>
@@ -169,6 +170,6 @@ export default function DebriefModal({ data, onRepeat, onNext, onBook, onRepair,
           </button>
         </footer>
       </div>
-    </div>
+    </Overlay>
   );
 }

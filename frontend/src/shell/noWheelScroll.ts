@@ -108,7 +108,8 @@ function blockTouchMove(e: TouchEvent) {
     e.preventDefault();
     return;
   }
-  if (t.closest(TOUCH_OK)) return;
+  // То же правило, что у колеса: палец крутит там, где есть что прокручивать.
+  if (t.closest(TOUCH_OK) || scrollableAncestor(t, 1) || scrollableAncestor(t, -1)) return;
   e.preventDefault();
 }
 
