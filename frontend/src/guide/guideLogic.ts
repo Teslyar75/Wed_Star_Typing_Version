@@ -43,7 +43,7 @@ export const DEFAULT_STATE: GuideState = {
 /** Триггеры вне лимита частоты (Орион сам вклинивается по своему кулдауну). */
 export const EXEMPT = new Set(["rank_up", "story", "first_launch", "joke_offer"]);
 /** Триггеры «один раз». */
-export const ONCE = new Set(["first_launch"]);
+export const ONCE = new Set(["first_launch", "agent_invite"]);
 
 /** first_launch, first_zone:* — один раз (на зону). */
 export function isOnce(trigger: string): boolean {

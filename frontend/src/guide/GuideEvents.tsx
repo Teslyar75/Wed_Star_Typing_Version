@@ -5,6 +5,9 @@ import { useSkin } from "../theme/skinStore";
 import { skinRank } from "../theme/voice";
 import { checkRecord, ERROR_STREAK, isRankUp } from "./guideLogic";
 import { useGuide } from "./guideStore";
+import { orionApi } from "../orion/orionApi";
+import { useAgentWizard } from "../orion/agentWizardStore";
+import { aw } from "../orion/agentWizardI18n";
 
 export type SessionDetail = { cpm: number; acc: number; chars: number };
 export const SESSION_EVENT = "st-session";
@@ -30,6 +33,23 @@ export async function onSession(seg: SessionDetail, fetchMe: () => Promise<{ ran
     useGuide.getState().fire("rank_up", { skin: skin(), vars: { rank: skinRank(rank, "ru") } });
   }
   if (rank) useGuide.getState().patch({ last_rank: rank });
+}
+
+/** Один раз за всё время: гид рассказывает, что его можно заменить ИИ-агентом. */
+export const INVITE = "agent_invite";
+export const INVITE_AFTER_MS = 4 * 60_000;
+
+export async function inviteAgent(agents: () => Promise<{ kind: string }[]>) {
+  const g = useGuide.getState();
+  if (!g.pilot || g.st.id === "none" || g.st.seen.includes(INVITE)) return;
+  const pilot = g.pilot;
+  const list = await agents().catch(() => null);
+  if (!list || list.some((a) => a.kind !== "opencode") || useGuide.getState().pilot !== pilot) return;
+  useGuide.getState().fire(INVITE, {
+    skin: skin(),
+    lines: [aw("invite_1"), aw("invite_2")],
+    onYes: () => useAgentWizard.getState().show(),
+  });
 }
 
 export default function GuideEvents() {
@@ -63,7 +83,9 @@ export default function GuideEvents() {
     const jokeIv = window.setInterval(() => useGuide.getState().maybeOfferJoke(), 60_000);
     /* первый шанс не сразу после знакомства */
     const jokeSoon = window.setTimeout(() => useGuide.getState().maybeOfferJoke(), 180_000);
+    const invite = window.setInterval(() => void inviteAgent(async () => (await orionApi.agents()).items), INVITE_AFTER_MS);
     return () => {
+      window.clearInterval(invite);
       window.removeEventListener("st-type", onType);
       window.removeEventListener(SESSION_EVENT, onSess);
       window.clearInterval(jokeIv);

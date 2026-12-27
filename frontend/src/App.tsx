@@ -52,6 +52,8 @@ import TabErrorBoundary from "./shell/TabErrorBoundary";
 import UpdateBanner from "./update/UpdateBanner";
 
 const CockpitEntry = lazy(() => import("./auth/CockpitEntry"));
+const AgentWizard = lazy(() => import("./orion/AgentWizard"));
+import { useAgentWizard } from "./orion/agentWizardStore";
 import { applyImportClient } from "./auth/applyImportClient";
 const ASK_CREW_KEY = "st_ask_crew_on_start";
 
@@ -106,6 +108,7 @@ export default function App() {
   const [pilot, setPilot] = useState<PilotChip | null>(null);
   const [commUnread, setCommUnread] = useState(0);
   const [crewOpen, setCrewOpen] = useState(false);
+  const wizardOpen = useAgentWizard((s) => s.open);
   const [showAch, setShowAch] = useState(0);
   const [logPage, setLogPage] = useState<{ page: LogPage; n: number }>();
   const [, bump] = useState(0);
@@ -254,16 +257,16 @@ export default function App() {
   const pilotRankRef = useRef<string | undefined>(undefined);
   pilotRankRef.current = pilot?.rank;
   useEffect(() => {
-    if (!pilotName || crewOpen) return;
+    if (!pilotName || crewOpen || wizardOpen) return; // гид ждёт, пока закроют вход и мастер
     const g = useGuide.getState();
     if (g.pilot !== pilotName) g.setPilot(pilotName);
     g.fire("first_launch", { skin: useSkin.getState().skin.id, onYes: () => setTab("bridge") });
     g.onEntry(pilotRankRef.current, { bridge: bridgeName() }, useSkin.getState().skin.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pilotName, crewOpen]);
+  }, [pilotName, crewOpen, wizardOpen]);
   // гид G2: первый вход в зону / подстраницу мостика (после first_launch, по общим лимитам)
   useEffect(() => {
-    if (!pilotName || crewOpen) return;
+    if (!pilotName || crewOpen || wizardOpen) return; // гид ждёт, пока закроют вход и мастер
     const tr = zoneTrigger(tab);
     if (!tr) return;
     const g = useGuide.getState();
@@ -271,7 +274,7 @@ export default function App() {
     // ждём, пока first_launch не будет показан (он «съедает» мостик и запускает лимит)
     if (!g.st.seen.includes("first_launch") && g.st.id !== "none") return;
     g.fire(tr, { skin: useSkin.getState().skin.id, vars: { zone: zoneName(tab) } });
-  }, [tab, pilotName, crewOpen]);
+  }, [tab, pilotName, crewOpen, wizardOpen]);
   const refreshPilot = useCallback(async (applySkin = true): Promise<boolean> => {
     try {
       const me = await fetch("/api/pilots/me", { credentials: "include" });
@@ -739,6 +742,11 @@ export default function App() {
             />
           </Suspense>
         </div>
+      ) : null}
+      {wizardOpen ? (
+        <Suspense fallback={null}>
+          <AgentWizard pilot={pilotName ?? ""} onLogin={() => setCrewOpen(true)} />
+        </Suspense>
       ) : null}
     </div>
   );

@@ -3,7 +3,7 @@ import { ti } from "../idle/idleI18n";
 import GuideSettings from "../guide/GuideSettings";
 import UpdateSettingsBlock from "../update/UpdateSettingsBlock";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
-import { t, getLang } from "../i18n";
+import { LANG_LIST, t, getLang } from "../i18n";
 import type { SpaceProfile } from "../fx/livingSpace";
 import {
   setFxVolume,
@@ -119,15 +119,7 @@ export default function SettingsHub({
     return () => registerGoHandler(null);
   }, []);
 
-  const langBtns: { code: string; name: string }[] = [
-    { code: "ru", name: "Русский" },
-    { code: "uk", name: "Українська" },
-    { code: "en", name: "English" },
-    { code: "de", name: "Deutsch" },
-    { code: "es", name: "Español" },
-    { code: "fr", name: "Français" },
-    { code: "it", name: "Italiano" },
-  ];
+  const langBtns = LANG_LIST;
 
   const uplinkBtns: { code: UplinkTarget; name: string }[] = [
     { code: "", name: t("set_auto") },

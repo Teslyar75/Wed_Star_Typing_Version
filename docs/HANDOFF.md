@@ -4,6 +4,11 @@
 Репозиторий: `D:\Star Typing Web`.
 Ветка: `agent/orion/web-parity-2026-12-19` (отправлена в `origin`, PR #62: https://github.com/Teslyar75/Wed_Star_Typing_Version/pull/62). В неё собраны коммит `cfe590e` и предыдущие локальные наработки; `origin/master` на GitHub — `c423244`.
 
+## Сделано 27.12 — заселение ИИ-агента (ветка `agent/claude/agent-onboarding`)
+
+- Мастер `orion/AgentWizard.tsx`, вход `openrouterLogin.ts` (возврат на `/agent-login/openrouter`), инструкция `OrionGuide.tsx`, замена модели и характер — `api_orion.py`. Карта — узел `ship-agent-wizard` в My_Stamina.
+- Вход OpenRouter одной кнопкой требует https (или localhost).
+
 ## Сделано 23.12 — интеграция клиентов (ветка `agent/claude/module-integration`)
 
 - Модуль и веб: общий вход, тема, язык, обновление счётчиков; десктоп: вход по билету и обмен прогрессом. Описание — `docs/web/INTEGRATION.md`.

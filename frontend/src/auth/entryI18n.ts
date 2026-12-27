@@ -1,10 +1,12 @@
 /** Строки экрана «ВХОД В КАБИНУ» (ru / uk / en / de). */
 import { getLang } from "../i18n";
 import { voiceLookup } from "../theme/voice";
+import { MORE_ENTRY } from "./entryI18nMore";
 
 type Dict = Record<string, string>;
 
 const RU: Dict = {
+  lang: "Язык",
   guide: "Гид",
   guide_none: "Без гида",
   guide_soon: "скоро",
@@ -167,6 +169,7 @@ const RU: Dict = {
 };
 
 const UK: Dict = {
+  lang: "Мова",
   guide: "Гід",
   guide_none: "Без гіда",
   guide_soon: "скоро",
@@ -329,6 +332,7 @@ const UK: Dict = {
 };
 
 const EN: Dict = {
+  lang: "Language",
   guide: "Guide",
   guide_none: "No guide",
   guide_soon: "soon",
@@ -491,6 +495,7 @@ const EN: Dict = {
 };
 
 const DE: Dict = {
+  lang: "Sprache",
   guide: "Guide",
   guide_none: "Ohne Guide",
   guide_soon: "bald",
@@ -651,7 +656,7 @@ const DE: Dict = {
   keys_account: "Tab Felder · Enter absenden · Esc zurück · F1 Hilfe",
 };
 
-const DICTS: Record<string, Dict> = { ru: RU, uk: UK, en: EN, de: DE };
+const DICTS: Record<string, Dict> = { ru: RU, uk: UK, en: EN, de: DE, ...MORE_ENTRY };
 
 export function te(key: string, ...args: (string | number)[]): string {
   const d = DICTS[getLang()] || EN;
