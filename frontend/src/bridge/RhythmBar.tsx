@@ -4,11 +4,11 @@ import { t } from "../i18n";
 
 type Props = { value: number | null; cells?: number };
 
-export default function RhythmBar({ value, cells = 12 }: Props) {
+export default function RhythmBar({ value, cells = 16 }: Props) {
   const lit = value == null ? 0 : Math.round((Math.max(0, Math.min(100, value)) / 100) * cells);
   return (
     <div className="rhythm-strip">
-      <span className="lab">{t("rhythm")}{value != null ? ` ${Math.round(value)}%` : ""}</span>
+      <span className="lab rhythm-lab">{t("rhythm")}<b>{value != null ? `${Math.round(value)}%` : "—"}</b></span>
       <div className="rhythm-cells" aria-hidden>
         {Array.from({ length: cells }, (_, i) => (
           <span key={i} className={`rhythm-cell ${i < lit ? "on" : ""}`} />

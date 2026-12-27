@@ -211,18 +211,21 @@ function snapshotOf(s: CabinSettings): CabinSettings {
 
 function applyDom(s: CabinSettings) {
   const root = document.documentElement;
+  /* цвет и шрифт строки, которые пилот не менял, берёт скин */
+  const own = (name: string, value: string, byDefault: string) =>
+    value === byDefault ? root.style.removeProperty(name) : root.style.setProperty(name, value);
   root.style.setProperty("--st-ui-scale", UI_SCALE[s.uiScale]);
   root.style.setProperty("--st-viewport-font", FONT_PX[s.font]);
   root.style.setProperty("--st-sight-typed-size", FONT_PX[s.typedFont]);
   root.style.setProperty("--st-sight-ahead-size", FONT_PX[s.aheadFont]);
-  root.style.setProperty("--st-sight-typed-color", s.typedColor);
-  root.style.setProperty("--st-sight-ahead-color", s.aheadColor);
-  root.style.setProperty("--st-sight-face", TYPING_FACE[s.typingFace]);
+  own("--st-sight-typed-color", s.typedColor, DEFAULTS.typedColor);
+  own("--st-sight-ahead-color", s.aheadColor, DEFAULTS.aheadColor);
+  own("--st-sight-face", TYPING_FACE[s.typingFace], TYPING_FACE[DEFAULTS.typingFace]);
   root.style.setProperty("--st-sight-box-size", BOX_PX[s.sightBoxFont]);
   root.style.setProperty("--st-sight-box-face", TYPING_FACE[s.sightBoxFace]);
   root.style.setProperty("--st-sight-on-color", s.sightOnColor);
   root.style.setProperty("--st-sight-cursor-size", FONT_PX[s.cursorFont]);
-  root.style.setProperty("--st-sight-cursor-color", s.cursorColor);
+  own("--st-sight-cursor-color", s.cursorColor, DEFAULTS.cursorColor);
   root.dataset.cursorBlink = s.cursorBlink;
   const g = GLOW[s.glow] ?? GLOW.med;
   root.style.setProperty("--st-glow-blur", g.blur);
@@ -240,7 +243,7 @@ function applyDom(s: CabinSettings) {
   } else {
     root.style.removeProperty("--st-glow-filter");
     root.style.removeProperty("--st-glow-filter-hover");
-    root.style.setProperty("--st-glow-wash", "1");
+    root.style.removeProperty("--st-glow-wash");
   }
   root.dataset.uiScale = s.uiScale;
   root.dataset.font = s.font;

@@ -349,6 +349,8 @@ export default function LabPanel() {
         </div>
       </header>
 
+      <div className="lab-frame inst-panel">
+      <h3>{t("КАРТА ЗНАНИЙ ПИЛОТА")}</h3>
       <div
         className="lab-stage"
         onWheel={onWheel}
@@ -388,6 +390,7 @@ export default function LabPanel() {
             </ul>
           </aside>
         ) : null}
+      </div>
       </div>
 
       {err ? <div className="lab-err">{err}</div> : null}

@@ -102,6 +102,7 @@ export default function DocsPanel() {
   const [speaking, setSpeaking] = useState(false);
 
   const epoch = useRef(createEpoch());
+  const listEpoch = useRef(createEpoch());
   const listAc = useRef<AbortController | null>(null);
   const getAc = useRef<AbortController | null>(null);
   const timer = useRef<number>(0);
@@ -228,15 +229,15 @@ export default function DocsPanel() {
       listAc.current?.abort();
       const ac = new AbortController();
       listAc.current = ac;
-      const n = epoch.current.next();
+      const n = listEpoch.current.next();
       try {
         const data = await docsApi.list({ trash, sort, q: query.trim() || undefined, signal: ac.signal });
-        if (!epoch.current.is(n)) return;
+        if (!listEpoch.current.is(n)) return;
         setGuest(false);
         setListErr("");
         setItems(data.items);
       } catch (e) {
-        if (!epoch.current.is(n) || isAbortError(e)) return;
+        if (!listEpoch.current.is(n) || isAbortError(e)) return;
         if (e instanceof DocsHttpError && e.status === 401) {
           setGuest(true);
           setItems([]);
@@ -247,6 +248,16 @@ export default function DocsPanel() {
     },
     [screen, sort, query],
   );
+
+  /** На широком окне список и редактор стоят рядом, как на десктопе. */
+  const [wide, setWide] = useState(() => window.matchMedia?.("(min-width: 1101px)").matches ?? false);
+  useEffect(() => {
+    const m = window.matchMedia?.("(min-width: 1101px)");
+    if (!m) return;
+    const on = () => setWide(m.matches);
+    m.addEventListener?.("change", on);
+    return () => m.removeEventListener?.("change", on);
+  }, []);
 
   const loadNow = useRef(loadList);
   loadNow.current = loadList;
@@ -608,6 +619,7 @@ export default function DocsPanel() {
       listAc.current?.abort();
       getAc.current?.abort();
       epoch.current.invalidate();
+      listEpoch.current.invalidate();
       document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("pagehide", onOff);
       stopSpeaking();
@@ -618,16 +630,17 @@ export default function DocsPanel() {
   }, [flush]);
 
   useEffect(() => {
-    if (screen !== "list" && screen !== "trash") return;
+    if (screen === "edit" && !wide) return;
     const id = window.setTimeout(() => void loadList({ trash: screen === "trash" }), query ? 250 : 0);
     return () => window.clearTimeout(id);
-  }, [sort, screen, loadList, query]);
+    // rev открытого документа: после сохранения строка списка рядом получает новое название
+  }, [sort, screen, loadList, query, wide, open?.id, open?.rev]);
 
   useEffect(() => {
     const el = listBox.current;
-    if (!el || (screen !== "list" && screen !== "trash")) return;
+    if (!el) return;
     return observeBox(el, ({ h }) => setFit(Math.max(1, Math.floor(h / ROW_H))));
-  }, [screen]);
+  }, [screen, wide]);
 
   useEffect(() => {
     setZoneScreens("docs", [
@@ -784,10 +797,11 @@ export default function DocsPanel() {
         dangerouslySetInnerHTML={{ __html: previewHtml }}
       />
 
-      {screen === "list" || screen === "trash" ? (
-        <>
+      {screen === "edit" && !wide ? null : (
+        <div className="docs-side panel">
+          <h3>{t("МОИ ДОКУМЕНТЫ")}</h3>
           <div className="docs-toolbar">
-            {screen === "list" ? (
+            {screen !== "trash" ? (
               <>
                 <div className="docs-new-wrap">
                   <button type="button" className="btn" data-testid="docs-new" disabled={guest} onClick={() => void createDoc()}>
@@ -858,9 +872,9 @@ export default function DocsPanel() {
               <option value="created">{t("docs_sort_created")}</option>
               <option value="title">{t("docs_sort_title")}</option>
             </select>
-            <span className={`docs-status ${guest ? "err" : ""}`} data-testid="docs-status">
+            {screen === "edit" ? null : <span className={`docs-status ${guest ? "err" : ""}`} data-testid="docs-status">
               {guest ? t("docs_need_crew") : listErr || fileErr}
-            </span>
+            </span>}
           </div>
           <div className="docs-list" ref={listBox} data-testid="docs-list">
             {guest ? (
@@ -870,7 +884,7 @@ export default function DocsPanel() {
             ) : (
               listed.rows.map((row) => (
                 <div key={row.id} className="docs-row-wrap" data-testid="docs-row" data-doc-id={row.id}>
-                  <button type="button" className="docs-row" disabled={screen === "trash"} onClick={() => void openDoc(row.id)}>
+                  <button type="button" className={`docs-row${row.id === docId ? " on" : ""}`} disabled={screen === "trash"} onClick={() => void openDoc(row.id)}>
                     <span className="docs-row-title">{MARKS[row.kind ?? ""] ?? ""}{row.title || t("docs_untitled")}</span>
                     <span className="docs-row-meta">
                       {row.kind === "flow" ? t("Блок-схема") : row.kind === "site" ? t("Макет сайта") : `${t("docs_words")} ${row.words}`}
@@ -878,7 +892,7 @@ export default function DocsPanel() {
                       {when(screen === "trash" ? row.deleted_at : sort === "created" ? row.created_at : row.updated_at)}
                     </span>
                   </button>
-                  {screen === "list" ? (
+                  {screen !== "trash" ? (
                     <button
                       type="button"
                       className="btn ghost docs-row-action"
@@ -903,9 +917,12 @@ export default function DocsPanel() {
             )}
           </div>
           {filtered.length > fit ? <Pager page={listed.page} pages={listed.pages} onPage={setPage} /> : null}
-        </>
+        </div>
+      )}
+      {screen !== "edit" ? (
+        wide ? <div className="docs-blank panel"><h3>{t("РЕДАКТОР")}</h3><p className="muted">{t("Выберите документ или создайте новый")}</p></div> : null
       ) : (
-        <div className="docs-editor" data-testid="docs-editor" data-doc-id={open?.id ?? ""} data-rev={rev} data-mode={editMode}>
+        <div className="docs-editor panel" data-testid="docs-editor" data-doc-id={open?.id ?? ""} data-rev={rev} data-mode={editMode}>
           <div className="docs-toolbar">
             <button type="button" className="btn ghost" data-testid="docs-back" onClick={() => void backToList()}>
               {t("docs_back")}

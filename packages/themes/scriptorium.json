@@ -153,7 +153,8 @@
       "debrief_mission_fail": "УРОК НЕ ПРИНЯТ",
       "debrief_title": "ЗАПИСЬ ОБ УРОКЕ",
       "console_sub": "СКРИПТОРИЙ",
-      "pause_hint": "Esc или Пробел — продолжить письмо"
+      "pause_hint": "Esc или Пробел — продолжить письмо",
+      "systems_ok": "СВЕЧИ ГОРЯТ РОВНО"
     },
     "uk": {
       "bridge": "КЕЛІЯ",
@@ -171,7 +172,8 @@
       "debrief_mission_fail": "УРОК НЕ ПРИЙНЯТО",
       "debrief_title": "ЗАПИС ПРО УРОК",
       "console_sub": "СКРИПТОРІЙ",
-      "pause_hint": "Esc або Пробіл — продовжити письмо"
+      "pause_hint": "Esc або Пробіл — продовжити письмо",
+      "systems_ok": "СВІЧКИ ГОРЯТЬ РІВНО"
     },
     "en": {
       "bridge": "CELL",
@@ -189,7 +191,8 @@
       "debrief_mission_fail": "LESSON NOT ACCEPTED",
       "debrief_title": "LESSON RECORD",
       "console_sub": "SCRIPTORIUM",
-      "pause_hint": "Esc or Space — go on writing"
+      "pause_hint": "Esc or Space — go on writing",
+      "systems_ok": "THE CANDLES BURN STEADY"
     },
     "de": {
       "bridge": "ZELLE",
@@ -207,7 +210,8 @@
       "debrief_mission_fail": "LEKTION NICHT ANGENOMMEN",
       "debrief_title": "LEKTIONSEINTRAG",
       "console_sub": "SKRIPTORIUM",
-      "pause_hint": "Esc oder Leertaste — weiterschreiben"
+      "pause_hint": "Esc oder Leertaste — weiterschreiben",
+      "systems_ok": "DIE KERZEN BRENNEN RUHIG"
     }
   }
 }

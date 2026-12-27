@@ -41,7 +41,7 @@ export function TerraformerPanel() {
     <section className="tf-shell">
       {sub === "bay" ? (
         <>
-          <h2 className="tf-title">{t("terraformer")}</h2>
+          <h2 className="tf-title">{t("ЗАГРУЗКА ТЕРРАФОРМЕРА")}</h2>
           <TerraformerBay onLaunch={() => setSub("trainer")} />
         </>
       ) : (

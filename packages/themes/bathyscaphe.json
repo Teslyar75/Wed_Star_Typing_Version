@@ -153,7 +153,8 @@
       "debrief_mission_fail": "ПОГРУЖЕНИЕ НЕ ЗАСЧИТАНО",
       "debrief_title": "ОТЧЁТ О ПОГРУЖЕНИИ",
       "console_sub": "РУБКА АКУСТИКА",
-      "pause_hint": "Esc или Пробел — продолжить погружение"
+      "pause_hint": "Esc или Пробел — продолжить погружение",
+      "systems_ok": "КОРПУС ДЕРЖИТ ДАВЛЕНИЕ"
     },
     "uk": {
       "bridge": "РУБКА",
@@ -171,7 +172,8 @@
       "debrief_mission_fail": "ЗАНУРЕННЯ НЕ ЗАРАХОВАНО",
       "debrief_title": "ЗВІТ ПРО ЗАНУРЕННЯ",
       "console_sub": "РУБКА АКУСТИКА",
-      "pause_hint": "Esc або Пробіл — продовжити занурення"
+      "pause_hint": "Esc або Пробіл — продовжити занурення",
+      "systems_ok": "КОРПУС ТРИМАЄ ТИСК"
     },
     "en": {
       "bridge": "CONTROL ROOM",
@@ -189,7 +191,8 @@
       "debrief_mission_fail": "DIVE NOT COUNTED",
       "debrief_title": "DIVE REPORT",
       "console_sub": "SONAR ROOM",
-      "pause_hint": "Esc or Space — resume the dive"
+      "pause_hint": "Esc or Space — resume the dive",
+      "systems_ok": "HULL HOLDING PRESSURE"
     },
     "de": {
       "bridge": "ZENTRALE",
@@ -207,7 +210,8 @@
       "debrief_mission_fail": "TAUCHGANG NICHT GEWERTET",
       "debrief_title": "TAUCHBERICHT",
       "console_sub": "SONARRAUM",
-      "pause_hint": "Esc oder Leertaste — weitertauchen"
+      "pause_hint": "Esc oder Leertaste — weitertauchen",
+      "systems_ok": "DRUCKKÖRPER HÄLT"
     }
   }
 }

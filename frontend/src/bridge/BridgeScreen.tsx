@@ -24,13 +24,23 @@ import StatLine from "./StatLine";
 import { useKit } from "../theme/kit";
 import SpeedGauge from "./SpeedGauge";
 import RhythmBar from "./RhythmBar";
-import MissionMiniPlaque, { type MissionBrief } from "./MissionMiniPlaque";
 import DebriefModal, { type DebriefData } from "./DebriefModal";
 import { useCabin } from "../settings/cabinStore";
 import { useZen } from "../zen/zenStore";
 import { setModalStack } from "../shell/routeStore";
 import ZenPortal from "../zen/ZenPortal";
 import { zt } from "../zen/zenI18n";
+
+type MissionBrief = {
+  id: string;
+  lang: string;
+  num: number;
+  title: string;
+  sector: string;
+  new: string;
+  goal: number;
+  best_stars?: number;
+};
 
 function WordSight({ word, cursor }: { word: string; cursor: number }) {
   if (!word) return <span className="sight-word-empty">—</span>;
@@ -86,6 +96,7 @@ export default function BridgeScreen() {
   const [tick, setTick] = useState(0);
   const [flash, setFlash] = useState(false);
   const [keyErr, setKeyErr] = useState(false);
+  const [wrongKey, setWrongKey] = useState("");
   const [pauseSub, setPauseSub] = useState("");
   const [status, setStatus] = useState(() => t("ready"));
   const [segStarts, setSegStarts] = useState<number[]>([]);
@@ -618,6 +629,8 @@ export default function BridgeScreen() {
     if (res === ERROR) {
       playError();
       showErrorFlash();
+      const shown = (c: string) => (c === " " ? "␣" : c);
+      setWrongKey(tf("wrong_key", shown(ch), shown(engine.current ?? "")));
     } else if (res === DONE) {
       playFinish();
       setStatus(t("finish"));
@@ -626,6 +639,7 @@ export default function BridgeScreen() {
       setKeyErr(false);
     } else {
       playClick();
+      setWrongKey("");
       setStatus(t("flying"));
       setFlash(false);
       setKeyErr(false);
@@ -640,7 +654,9 @@ export default function BridgeScreen() {
   const end = Math.min(engine.text.length, start + WINDOW);
   const slice = engine.text.slice(start, end);
   const cursorLocal = idx - start;
+  const aheadFrom = cursorLocal + (engine.finished ? 0 : 1);
   const highlight = keyForChar(engine.current, lang);
+  const finger = ROWS.flat().find(([id]) => id === highlight)?.[4];
 
   const stats = useMemo(() => {
     const t0 = now();
@@ -918,24 +934,31 @@ export default function BridgeScreen() {
                 )
               : `${t("own_text")} · ${t("cargo_run")}`}
           </h2>
-          <p className="muted">{t(cards && !activeDrill ? "cards_no_place" : "progress_autosave")}</p>
+          <p className="muted">
+            {activeMission
+              ? tf("mission_sub", activeMission.sector.toLowerCase() || "—", activeMission.new.toUpperCase().split("").join(" ") || "—", goal, 92)
+              : cards && !activeDrill
+                ? t("cards_no_place")
+                : tf("cargo_sub", `${engine.text.slice(0, 40).trim()}…`)}
+          </p>
         </div>
-        {activeMission ? <MissionMiniPlaque mission={activeMission} /> : <div className="route-head-spacer" />}
         <div className="route-progress" aria-label={t("route_progress")}>
-          <span className="lab">{t("route_progress")}</span>
+          <div className="route-line">
+            <span className="lab">{t("route_progress")}</span>
+            <span className="route-meta">
+              {stats.done.toLocaleString()} / {stats.len.toLocaleString()} · {stats.pct}%
+            </span>
+          </div>
           <div className="route-bar">
             <div className="route-bar-fill" style={{ width: `${stats.pct}%` }} />
           </div>
-          <span className="route-meta">
-            {stats.done.toLocaleString()} / {stats.len.toLocaleString()} · {stats.pct}%
-          </span>
         </div>
       </header>
 
       <div className="nav-channel">
         <div className="nav-channel-top">
           <span className="lab">{t("nav_channel")}</span>
-          <span className={`flight-status ${engine.finished ? "done" : ""}`}>{statusText}</span>
+          <span className={`flight-status ${engine.finished ? "done" : engine.started ? "" : "wait"}`}>{statusText}</span>
         </div>
         <div
           className={`viewport sight-line ${flash ? "flash" : ""} ${engine.paused ? "is-paused" : ""}`}
@@ -943,13 +966,15 @@ export default function BridgeScreen() {
         >
           {/* Прицел фиксирован по центру — буквы проходят сквозь него (Viewport.redraw) */}
           <div className="sight-left typed" aria-hidden>
-            {slice.slice(0, cursorLocal)}
+            <span className="far">{slice.slice(0, Math.max(0, cursorLocal - 10))}</span>
+            {slice.slice(Math.max(0, cursorLocal - 10), cursorLocal)}
           </div>
           <span className={`cursor ${sightOn ? "sight-crosshair" : "sight-underline"}`}>
             {engine.current ?? (engine.finished ? "¶" : " ")}
           </span>
           <div className="sight-right ahead" aria-hidden>
-            {slice.slice(cursorLocal + (engine.finished ? 0 : 1))}
+            {slice.slice(aheadFrom, aheadFrom + 14)}
+            <span className="far">{slice.slice(aheadFrom + 14)}</span>
           </div>
           {engine.paused ? (
             <div className="bridge-pause-overlay" aria-live="polite">
@@ -965,7 +990,7 @@ export default function BridgeScreen() {
             className="ghost-input"
             onKeyDown={onKey}
             onBlur={() => {
-              if (!engine.finished && !engine.paused) enterPause(t("pause_focus"));
+              if (engine.started && !engine.finished && !engine.paused) enterPause(t("pause_focus"));
             }}
             autoComplete="off"
             autoCorrect="off"
@@ -974,11 +999,27 @@ export default function BridgeScreen() {
           />
         </div>
 
-        {!engine.started && !engine.finished && !engine.paused ? <p className="start-hint">{t("ready")}</p> : null}
+        <div className="channel-foot">
+          <span style={{ color: finger == null ? undefined : FINGER_COLORS[finger] }}>{finger == null ? "" : `▸ ${t(`finger_${finger}`)}`}</span>
+          {wrongKey ? (
+            <span className="wrong-key">{wrongKey}</span>
+          ) : !engine.started && !engine.finished && !engine.paused ? (
+            <span className="start-hint">{t("type_start")}</span>
+          ) : null}
+        </div>
+      </div>
 
-        {showTranslator && (
+        {showTranslator && (!activeMission || uplinkOn) && (
           <div className="uplink sight-uplink">
-            <div className="uplink-title">{voiceLookup("uplink_tag", getLang()) ?? "UPLINK"} // {t("uplink")}</div>
+            <span className="uplink-amber-tick" aria-hidden />
+            <div className="uplink-head">
+              <div className="uplink-title">
+                {voiceLookup("uplink_tag", getLang()) ?? "UPLINK"} // {t("uplink")}
+                {uplinkOn ? ` \u00a0 ${(uplinkSegs[0]?.lang || "en").toUpperCase()} → ${uplinkDst(uplinkSegs[0]?.lang || "en").toUpperCase()}` : ""}
+              </div>
+              {sightIsTranslation ? <div className="uplink-status">{t("uplink_ok")}</div> : null}
+            </div>
+            <p className="uplink-source">{uplinkOn ? sightSource : ""}</p>
             <div className="sight-box">
               <div className="sight-tick top" aria-hidden />
               <WordSight word={sightWord} cursor={sightCursor} />
@@ -997,7 +1038,6 @@ export default function BridgeScreen() {
             <p className={`sight-sentence ${sightIsTranslation ? "" : "muted"}`}>{sightSentence || "—"}</p>
           </div>
         )}
-      </div>
 
       <div className="instruments">
         {inLine ? (
@@ -1051,11 +1091,11 @@ export default function BridgeScreen() {
                           ...(active
                             ? {}
                             : {
-                                ["--st-frame-line" as string]: isMod ? "var(--st-line)" : zone,
+                                ["--key-zone" as string]: isMod ? "var(--st-line-hi, var(--st-line))" : zone,
                                 ["--st-frame-fill" as string]: isMod
-                                  ? "color-mix(in srgb, var(--st-panel) 14%, transparent)"
+                                  ? "var(--st-panel)"
                                   : showZones
-                                    ? `color-mix(in srgb, ${zone} 18%, transparent)`
+                                    ? `color-mix(in srgb, ${zone} 18%, var(--st-panel))`
                                     : "color-mix(in srgb, var(--st-panel) 14%, transparent)",
                               }),
                         }}
@@ -1073,18 +1113,6 @@ export default function BridgeScreen() {
           <div className="bridge-actions inst-actions">
             <button
               type="button"
-              className="hud-btn zen-enter"
-              title={zt("enter_title")}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                if (!engine.paused && engine.started) enterPause();
-                setZen(true);
-              }}
-            >
-              {zt("enter")} Ctrl+M
-            </button>
-            <button
-              type="button"
               className={`hud-btn ${engine.paused ? "amber" : ""}`}
               onMouseDown={(e) => {
                 /* не забирать фокус у ghost-input — иначе blur ставит паузу, а click её сразу снимает */
@@ -1100,22 +1128,26 @@ export default function BridgeScreen() {
             </button>
             <button
               type="button"
-              className="hud-btn amber"
+              className="hud-btn"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
                 reloadEngine(draft.includes("… (+") ? engine.text : draft);
                 inputRef.current?.focus();
               }}
             >
-              {t("again")} F5
+              ↻ {t("again")} F5
             </button>
             <button
               type="button"
-              className={`hud-btn ${showHeat ? "amber" : ""}`}
+              className="hud-btn zen-enter"
+              title={zt("enter_title")}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => setShowHeat((v) => !v)}
+              onClick={() => {
+                if (!engine.paused && engine.started) enterPause();
+                setZen(true);
+              }}
             >
-              {t("heatmap")}
+              ◯ {t("zen_dzen")} Ctrl+M
             </button>
             <button
               type="button"
@@ -1123,7 +1155,15 @@ export default function BridgeScreen() {
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => useZen.getState().toggle()}
             >
-              ◯ {t("zen_dzen")}  Ctrl+M
+              {zt("enter")}
+            </button>
+            <button
+              type="button"
+              className={`hud-btn heat-btn ${showHeat ? "amber" : ""}`}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setShowHeat((v) => !v)}
+            >
+              {t("heatmap")}
             </button>
           </div>
         </aside>

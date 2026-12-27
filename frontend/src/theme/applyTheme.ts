@@ -103,7 +103,8 @@ export function clearSkinArtifacts(root: HTMLElement = document.documentElement)
   const toRemove: string[] = [];
   for (let i = 0; i < root.style.length; i++) {
     const name = root.style.item(i);
-    if (name.startsWith("--st-")) toRemove.push(name);
+    /* масштаб, шрифт строки и свечение — настройки пилота, скин их не сбрасывает */
+    if (name.startsWith("--st-") && !/^--st-(ui-scale|viewport-font|sight-|glow-|fit-)/.test(name)) toRemove.push(name);
   }
   for (const name of toRemove) root.style.removeProperty(name);
 
@@ -146,7 +147,8 @@ export function applyTheme(theme: SkinTheme): void {
   if (accent) root.style.setProperty("--st-on-accent", readable(accent, text, bg));
   if (cyan) root.style.setProperty("--st-on-cyan", readable(cyan, text, bg));
 
-  const title = fontStack(theme.fonts?.title, "serif");
+  /* особый шрифт заголовков — только если он поставляется со скином; иначе заголовки шрифтом кабины, как на десктопе */
+  const title = theme.fonts?.files ? fontStack(theme.fonts.title, "serif") : null;
   if (title) root.style.setProperty("--st-font-title", title);
 
   const files = theme.fonts?.files;

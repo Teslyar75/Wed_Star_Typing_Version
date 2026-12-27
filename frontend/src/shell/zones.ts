@@ -52,6 +52,11 @@ export function zoneFromDigit(digit: string): ZoneId | undefined {
   return numbered[Number(digit) - 1];
 }
 
+/** Цифра зоны для подсказки «· Ctrl+3». */
+export function zoneKey(z: ZoneId): string | undefined {
+  return "1234567890".split("").find((d) => zoneFromDigit(d) === z);
+}
+
 /** Подменю Мостика (не на верхнем ряду). */
 export const BRIDGE_SUBTABS: Tab[] = ["missions", "cargo", "log", "bridgeSettings"];
 

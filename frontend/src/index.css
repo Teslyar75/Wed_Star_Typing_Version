@@ -182,7 +182,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  z-index: -2;
+  z-index: -1;
   pointer-events: none;
   box-sizing: border-box;
   padding: 1.25px;
@@ -258,7 +258,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: -2;
   pointer-events: none;
   clip-path: inherit;
   border-radius: inherit;
@@ -1401,7 +1401,7 @@ body {
 
 .mission-card.tone-locked {
   --mc: color-mix(in srgb, var(--st-line) 70%, var(--st-muted));
-  opacity: 0.62;
+  opacity: 0.8;
   color: var(--st-muted);
 }
 

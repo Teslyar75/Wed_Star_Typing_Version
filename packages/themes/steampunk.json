@@ -155,7 +155,8 @@
       "debrief_mission_fail": "ЗАКАЗ НЕ ПРИНЯТ",
       "debrief_title": "ОТЧЁТ О РАБОТЕ",
       "console_sub": "МАСТЕРСКАЯ",
-      "pause_hint": "Esc или Пробел — вернуться к работе"
+      "pause_hint": "Esc или Пробел — вернуться к работе",
+      "systems_ok": "ДАВЛЕНИЕ В НОРМЕ"
     },
     "uk": {
       "bridge": "ВЕРСТАК",
@@ -173,7 +174,8 @@
       "debrief_mission_fail": "ЗАМОВЛЕННЯ НЕ ПРИЙНЯТО",
       "debrief_title": "ЗВІТ ПРО РОБОТУ",
       "console_sub": "МАЙСТЕРНЯ",
-      "pause_hint": "Esc або Пробіл — повернутися до роботи"
+      "pause_hint": "Esc або Пробіл — повернутися до роботи",
+      "systems_ok": "ТИСК У НОРМІ"
     },
     "en": {
       "bridge": "WORKBENCH",
@@ -191,7 +193,8 @@
       "debrief_mission_fail": "COMMISSION REJECTED",
       "debrief_title": "WORK REPORT",
       "console_sub": "WORKSHOP",
-      "pause_hint": "Esc or Space — back to work"
+      "pause_hint": "Esc or Space — back to work",
+      "systems_ok": "PRESSURE NORMAL"
     },
     "de": {
       "bridge": "WERKBANK",
@@ -209,7 +212,8 @@
       "debrief_mission_fail": "AUFTRAG NICHT ABGENOMMEN",
       "debrief_title": "ARBEITSBERICHT",
       "console_sub": "WERKSTATT",
-      "pause_hint": "Esc oder Leertaste — weiterarbeiten"
+      "pause_hint": "Esc oder Leertaste — weiterarbeiten",
+      "systems_ok": "DRUCK NORMAL"
     }
   }
 }

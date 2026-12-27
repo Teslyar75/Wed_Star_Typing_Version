@@ -162,7 +162,7 @@ export default function MissionsPanel({ onOpenBridge, onOpenCargo }: Props) {
               </div>
               <div className="mc-title">{missionTitle(d.num, d.title, getLang())}</div>
               <div className="mc-new muted">
-                {d.new ? t("new_keys") : t("all_letters")}
+                {d.new ? `${t("new_keys")}: ${/^\d{10}$/.test(d.new) ? "0–9" : d.new.toUpperCase().split("").join(" ")}` : t("all_letters")}
               </div>
               <div className="mc-keys" aria-hidden>
                 {caps.map((cap) => (

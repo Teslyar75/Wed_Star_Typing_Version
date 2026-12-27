@@ -1,5 +1,6 @@
 /** Canvas 2D рендер сущности и звёзд — лёгкий LOD, throttle redraw. */
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { t } from "../i18n";
 import type { LabGraphPayload, LabNode, Neighborhood } from "./labApi";
 import {
   FRAME_MS,
@@ -41,6 +42,10 @@ type Props = {
 };
 
 const PANEL = "#0b1220";
+const EMPTY_HINT =
+  "Звёзды появятся сами: отметьте слово «знаю» или повторяйте карточки в «Английском», прочитайте текст в «Скорочтении», пройдите миссию на «Мостике».";
+const skin = (name: string, fallback: string) =>
+  getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 const PURPLE = "#a78bfa";
 
 const LabCanvas = forwardRef<LabCanvasHandle, Props>(function LabCanvas(
@@ -102,24 +107,37 @@ const LabCanvas = forwardRef<LabCanvasHandle, Props>(function LabCanvas(
     let acc = 0;
     let last = performance.now();
 
-    const paintBg = (w: number, h: number, now: number) => {
-      const g = ctx.createRadialGradient(w * 0.5, h * 0.48, 10, w * 0.5, h * 0.5, Math.max(w, h) * 0.7);
-      const pulse = 0.5 + 0.5 * Math.sin((now - t0.current) / 1800);
-      g.addColorStop(0, `rgba(88, 56, 140, ${0.22 + 0.08 * pulse})`);
-      g.addColorStop(0.45, "rgba(18, 28, 56, 0.85)");
-      g.addColorStop(1, PANEL);
-      ctx.fillStyle = g;
+    // Сцена цвета панели скина, как «Карта знаний пилота» на десктопе.
+    const paintBg = (w: number, h: number) => {
+      ctx.fillStyle = skin("--st-panel", PANEL);
       ctx.fillRect(0, 0, w, h);
-      for (let i = 0; i < 40; i++) {
-        const a = (i * 2.399) % (Math.PI * 2);
-        const r = 40 + ((i * 17) % Math.min(w, h)) * 0.45;
-        const x = w * 0.5 + Math.cos(a + now / 9000) * r;
-        const y = h * 0.5 + Math.sin(a * 0.9 + now / 11000) * r * 0.7;
-        ctx.fillStyle = `rgba(120, 160, 220, ${0.015 + (i % 5) * 0.004})`;
+    };
+
+    const paintEmpty = (w: number, h: number) => {
+      const y = h * 0.4, r = Math.min(w, h) * 0.11;
+      ctx.strokeStyle = skin("--st-line", "#15314d");
+      ctx.lineWidth = 1;
+      for (const k of [1, 0.7, 0.4]) {
         ctx.beginPath();
-        ctx.arc(x, y, 18 + (i % 7) * 4, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.arc(w / 2, y, r * k, 0, Math.PI * 2);
+        ctx.stroke();
       }
+      const face = skin("--st-font-ui", "system-ui, sans-serif");
+      ctx.textAlign = "center";
+      ctx.fillStyle = skin("--st-text", "#e8eefc");
+      ctx.font = `700 18px ${face}`;
+      ctx.fillText(t("Лаборатория ждёт первых знаний"), w / 2, y + r + 40);
+      ctx.fillStyle = skin("--st-muted", "#8aa");
+      ctx.font = `13px ${face}`;
+      let line = "", top = y + r + 64;
+      for (const word of t(EMPTY_HINT).split(" ")) {
+        if (line && ctx.measureText(`${line} ${word}`).width > Math.min(400, w - 40)) {
+          ctx.fillText(line, w / 2, top);
+          line = word;
+          top += 19;
+        } else line = line ? `${line} ${word}` : word;
+      }
+      ctx.fillText(line, w / 2, top);
     };
 
     const drawEntity = (cx: number, cy: number, R: number, now: number, camC: Cam) => {
@@ -187,12 +205,9 @@ const LabCanvas = forwardRef<LabCanvasHandle, Props>(function LabCanvas(
         c.width = w;
         c.height = h;
       }
-      paintBg(w, h, now);
+      paintBg(w, h);
       if (!g || !g.nodes.length) {
-        ctx.fillStyle = "rgba(200,208,224,0.7)";
-        ctx.font = "14px system-ui,sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("Лаборатория ждёт первых знаний", w / 2, h / 2);
+        paintEmpty(w, h);
         screenXy.current = [];
         return;
       }

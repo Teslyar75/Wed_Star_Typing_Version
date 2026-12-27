@@ -320,7 +320,9 @@ html:is([data-kit-gauge="manometer"], [data-kit-gauge="clock"]) .sg-hub { fill: 
 .air-gauge > span { height: 12px; padding: 2px; border: 1px solid var(--st-line-hi); border-radius: 6px; background: var(--st-bg2); }
 .air-gauge i { display: block; height: 100%; border-radius: 4px; }
 
-.start-hint { margin: 0.1rem 0; text-align: right; color: var(--st-accent); font-size: 0.78rem; font-weight: 700; }
+.channel-foot { display: flex; justify-content: space-between; gap: 1rem; min-height: 1.1em; font-size: 0.7rem; font-weight: 700; }
+.channel-foot .start-hint { color: var(--st-accent); }
+.channel-foot .wrong-key { color: var(--st-error); }
 
 /* ── Порядок мостика ── */
 .bridge-cockpit:not(.bl-console) { display: grid !important; gap: 0.5rem; padding-bottom: 0.3rem; }
@@ -331,37 +333,40 @@ html:is([data-kit-gauge="manometer"], [data-kit-gauge="clock"]) .sg-hub { fill: 
 .bridge-cockpit:not(.bl-console) .bridge-pause-overlay { inset: 0; background: color-mix(in srgb, var(--st-bg2, var(--st-bg)) 90%, transparent); }
 .bridge-cockpit:not(.bl-console) .bridge-pause-icon { display: none; }
 .bridge-cockpit:not(.bl-console) .viewport.sight-line { flex: 1 1 auto; min-height: 5.4rem !important; max-height: none; }
-.bridge-cockpit:not(.bl-console) .uplink { flex: 0 0 auto; }
+.bridge-cockpit > .uplink { grid-area: tr; flex: none; }
 .bridge-cockpit .inst-engine { grid-area: speed; }
 .bridge-cockpit .inst-tele { grid-area: tele; }
+/* приборная колонка: две равные панели одна под другой */
+.bridge-cockpit:is(.bl-left, .bl-page, .bl-desk) :is(.inst-engine, .inst-tele) { grid-area: side; height: calc(50% - 0.25rem) !important; }
+.bridge-cockpit:is(.bl-left, .bl-page, .bl-desk) .inst-tele { align-self: end; }
 .bridge-cockpit .inst-keys { grid-area: keys; }
 .bridge-cockpit .inst-dial { grid-area: dial; }
 .bridge-cockpit .stat-line { grid-area: stat; }
-.bridge-cockpit:not(.bl-console) > :not(.route-head, .nav-channel, .instruments, [role="dialog"], .debrief-overlay) { grid-column: 1 / -1; }
+.bridge-cockpit:not(.bl-console) > :not(.route-head, .nav-channel, .uplink, .instruments, [role="dialog"], .debrief-overlay) { grid-column: 1 / -1; }
 .bridge-cockpit.bl-console :is(.inst-engine, .inst-tele, .inst-keys) { grid-area: auto; }
 
 /* приборная колонка: слева во всю высоту, на полях листа, газетной сводкой справа */
 .bridge-cockpit.bl-left {
-  grid-template: "head head" auto "speed chan" minmax(16.5rem, 0.6fr) "speed keys" minmax(0, 0.4fr) "tele keys" minmax(0, 1fr) / minmax(13rem, 17rem) minmax(0, 1fr);
+  grid-template: "head head" auto "side chan" minmax(8.5rem, 0.62fr) "side tr" auto "side keys" minmax(0, 1.35fr) / minmax(12rem, 15.2rem) minmax(0, 1fr);
 }
 .bridge-cockpit.bl-page {
-  grid-template: "head head" auto "chan speed" minmax(17rem, 1fr) "keys tele" minmax(0, 1.3fr) / minmax(0, 1fr) minmax(12rem, 15rem);
+  grid-template: "head head" auto "chan side" minmax(8.5rem, 1fr) "tr side" auto "keys side" minmax(0, 1.5fr) / minmax(0, 1fr) minmax(11rem, 13.5rem);
 }
 .bridge-cockpit.bl-page { --st-viewport-font: clamp(1.8rem, 4.4vh, 3.2rem); }
 .bridge-cockpit.bl-desk {
-  grid-template: "head head" auto "chan speed" minmax(16.5rem, 0.8fr) "keys speed" minmax(0, 0.2fr) "keys tele" minmax(0, 1fr) / minmax(0, 1fr) minmax(13rem, 17rem);
+  grid-template: "head head" auto "chan side" minmax(8.5rem, 0.62fr) "tr side" auto "keys side" minmax(0, 1.35fr) / minmax(0, 1fr) minmax(12rem, 15.2rem);
 }
 /* два манометра по сторонам листа, клавиатура-машинка шире */
 .bridge-cockpit.bl-bench {
-  grid-template: "head head head" auto "speed chan dial" minmax(16.5rem, 0.65fr) "keys keys tele" minmax(0, 1fr) / minmax(11rem, 14rem) minmax(0, 1fr) minmax(11rem, 14rem);
+  grid-template: "head head head" auto "speed chan dial" minmax(10rem, 0.62fr) "tr tr tr" auto "keys keys tele" minmax(0, 1.2fr) / minmax(11rem, 14rem) minmax(0, 1fr) minmax(11rem, 14rem);
 }
 .bridge-cockpit.bl-bench :is(.sg-svg, .acc-ring-svg) { max-height: 100%; flex: 1 1 0; min-height: 0; }
 .bridge-cockpit.bl-bench :is(.speed-gauge, .acc-ring) { display: flex; flex-direction: column; }
 .bridge-cockpit.bl-bench .inst-dial .acc-ring { max-height: none; }
 .bridge-cockpit.bl-bench .tele-list { flex: 1 1 auto !important; display: flex; flex-direction: column; justify-content: space-evenly; }
 /* показания одной строкой */
-.bridge-cockpit.bl-line { grid-template: "head" auto "stat" auto "chan" minmax(16.5rem, 0.7fr) "keys" minmax(0, 1fr) / minmax(0, 1fr); }
-.bridge-cockpit.bl-calm { grid-template: "head" auto "chan" minmax(16.5rem, 0.75fr) "keys" minmax(0, 1fr) "stat" auto / minmax(0, 1fr); }
+.bridge-cockpit.bl-line { grid-template: "head" auto "stat" auto "chan" minmax(8.5rem, 0.62fr) "tr" auto "keys" minmax(0, 1.2fr) / minmax(0, 1fr); }
+.bridge-cockpit.bl-calm { grid-template: "head" auto "chan" minmax(8.5rem, 0.7fr) "tr" auto "keys" minmax(0, 1.2fr) "stat" auto / minmax(0, 1fr); }
 .bridge-cockpit.bl-calm .inst-keys { margin-inline: clamp(0rem, 5vw, 5rem); }
 
 .stat-line { display: flex; margin: 0; }
@@ -377,9 +382,8 @@ html:is([data-kit-gauge="manometer"], [data-kit-gauge="clock"]) .sg-hub { fill: 
 
 /* небольшое окно: колонки уже; телефон — всё друг под другом, экран прокручивается */
 @media (max-width: 1100px) {
-  .bridge-cockpit:is(.bl-left, .bl-desk, .bl-page) { --side: minmax(10rem, 12rem); }
-  .bridge-cockpit.bl-left { grid-template-columns: var(--side) minmax(0, 1fr); }
-  .bridge-cockpit:is(.bl-desk, .bl-page) { grid-template-columns: minmax(0, 1fr) var(--side); }
+  .bridge-cockpit.bl-left { grid-template-columns: 10.5rem minmax(0, 1fr); }
+  .bridge-cockpit:is(.bl-desk, .bl-page) { grid-template-columns: minmax(0, 1fr) 10.5rem; }
   .bridge-cockpit.bl-bench { grid-template-columns: minmax(9.5rem, 11rem) minmax(0, 1fr) minmax(9.5rem, 11rem); }
   .stat-line dt { font-size: 0.6rem; }
 }
@@ -390,8 +394,6 @@ html:is([data-kit-gauge="manometer"], [data-kit-gauge="clock"]) .sg-hub { fill: 
 @media (max-height: 780px) {
   .bridge-cockpit .uplink { min-height: 0; }
   .bridge-cockpit .sight-sentence { font-size: 0.95rem; }
-  .bridge-cockpit.bl-line { grid-template-rows: auto auto 13rem minmax(0, 1fr); }
-  .bridge-cockpit.bl-calm { grid-template-rows: auto 13rem minmax(0, 1fr) auto; }
 }
 @media (max-width: 720px) {
   .bridge-cockpit:not(.bl-console) { display: flex !important; overflow-y: auto !important; }
@@ -402,36 +404,6 @@ html:is([data-kit-gauge="manometer"], [data-kit-gauge="clock"]) .sg-hub { fill: 
   .bridge-cockpit :is(.inst-engine, .inst-tele, .inst-keys, .inst-dial, .stat-line) { grid-area: auto; }
   .stat-line { flex-wrap: wrap; }
   .stat-line > div { flex-basis: 30%; }
-}
-
-/* ── Меню отсеков слева или снизу ── */
-.cockpit-desktop[data-nav="left"] { padding-left: 10.8rem; }
-.cockpit > nav.top-nav.nav-left {
-  position: fixed !important;
-  z-index: 4 !important;
-  inset: 0 auto 0 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: clamp(0.15rem, 0.8vh, 0.45rem);
-  width: 10.6rem;
-  min-width: 0;
-  padding: 0.5rem;
-  overflow: hidden auto;
-  background: color-mix(in srgb, var(--st-bg) 82%, transparent);
-}
-.nav-left .nav-tab { display: flex; gap: 0.5rem; align-items: center; width: 100%; text-align: left; }
-.nav-left .nav-tab i { width: 1.3em; font-style: normal; font-size: 1.15rem; line-height: 1; text-align: center; }
-.nav-left .nav-tab span { overflow: hidden; text-overflow: ellipsis; }
-.cockpit > nav.top-nav.nav-bottom { order: 9; flex: 0 0 auto; justify-content: center; min-width: 0; padding: 0.25rem 0.6rem 0.4rem; overflow: auto hidden; }
-@media (max-width: 1100px) {
-  .cockpit-desktop[data-nav="left"] { padding-left: 3.4rem; }
-  .cockpit > nav.top-nav.nav-left { width: 3.3rem; padding: 0.4rem 0.3rem; }
-  .nav-left .nav-tab { justify-content: center; padding-inline: 0 !important; }
-  .nav-left .nav-tab span { display: none; }
-}
-@media (max-width: 900px) {
-  .cockpit > nav.top-nav.nav-bottom { justify-content: flex-start; }
 }
 
 /* ── Чёрточки «Опытного пилота» ── */
@@ -450,3 +422,124 @@ html[data-kit-dash="quill"] .xp-side-bar { width: 7px; border-radius: 0; clip-pa
 html[data-kit-dash="rivet"] :is(.xp-dash-btn:not(.home) .xp-dash-bar, .xp-side-bar) { position: relative; border-radius: 0; }
 html[data-kit-dash="rivet"] :is(.xp-dash-btn:not(.home) .xp-dash-bar, .xp-side-bar)::after { content: ""; position: absolute; right: -3px; top: 50%; width: 8px; height: 8px; translate: 0 -50%; border: 1px solid var(--st-bg); border-radius: 50%; background: inherit; }
 html[data-kit-dash="rivet"] .xp-side-bar::after { top: 0; }
+
+/* ── Как на десктопе: ровный фон, плотные панели, заполненные кнопки ── */
+button, input, select, textarea { font-family: inherit; }
+html[data-kit-button] :is(.hud-btn, .nav-tab, .tab) {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+html:is([data-kit-button="pill"], [data-kit-button="bevel"], [data-kit-button="label"], [data-kit-button="plate"]) :is(.hud-btn, .nav-tab, .tab):not(.on, [aria-selected="true"], [aria-pressed="true"]) {
+  --st-frame-fill: var(--st-panel);
+  --st-frame-line: color-mix(in srgb, currentColor 45%, var(--st-panel));
+}
+html:is([data-kit-button="pill"], [data-kit-button="bevel"]) :is(.hud-btn, .nav-tab, .tab):is(.on, [aria-selected="true"], [aria-pressed="true"]) {
+  --st-frame-fill: color-mix(in srgb, var(--st-cyan) 34%, var(--st-panel));
+  --st-frame-line: var(--st-cyan);
+  color: var(--st-text);
+}
+html[data-kit-panel] :is(.panel, .panel-inset, .inst-panel, .mission-card, .en-card, .sr-trainer, .lounge-card, .radio-row, .en-sector) { --st-frame-fill: var(--st-panel); }
+html[data-kit-panel] :is(.panel, .panel-inset, .inst-panel, .mission-card, .nav-channel, .uplink, .hud-btn, .nav-tab, .tab, .viewport, .key, .radio-row, .en-sector, .lounge-card) { isolation: isolate; backdrop-filter: none; -webkit-backdrop-filter: none; }
+html[data-kit-panel="porthole"] .inst-panel { padding: 0.6rem 0.85rem; }
+html:not([data-kit-button="bevel"]) :is(.mc-keycap, .mm-keycap) { border-radius: 6px; }
+
+/* ── Строка задания ── */
+.bridge-cockpit .route-head { display: flex; justify-content: space-between; gap: 1.5rem; align-items: center; padding: 0.1rem 0; }
+.bridge-cockpit .route-head-left { min-width: 0; padding-left: 0.65rem; border-left: 0.4rem solid var(--st-accent); }
+.bridge-cockpit .route-title { margin: 0; overflow: hidden; font-size: 1.05rem !important; text-overflow: ellipsis; white-space: nowrap; }
+.bridge-cockpit .route-head-left .muted { margin: 0.15rem 0 0; overflow: hidden; font-size: 0.74rem; text-overflow: ellipsis; white-space: nowrap; }
+.bridge-cockpit .route-progress { display: block; flex: 0 0 min(24rem, 34%); }
+.route-line { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; }
+.route-line .lab { margin: 0; font-size: 0.64rem; font-weight: 700; }
+.route-line .route-meta { color: var(--st-cyan); font: 700 0.74rem var(--st-font-mono); white-space: nowrap; }
+.bridge-cockpit .route-bar { height: 0.85rem; margin: 0.25rem 0 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), color-mix(in srgb, var(--st-line) 60%, transparent) calc(10% - 1px) 10%) !important; --st-frame-fill: var(--st-panel); }
+.bridge-cockpit .route-bar-fill { background: var(--st-cyan); }
+
+/* ── Строка набора: рядом с буквой ярко, дальше тише ── */
+.bridge-cockpit .viewport.sight-line { margin: 0 !important; padding: 0 0.3rem !important; }
+.sight-line .far { opacity: 0.5; }
+.bridge-cockpit .viewport .cursor { font-weight: 700; }
+html[data-kit-stars="true"] .bridge-cockpit .nav-channel {
+  background: radial-gradient(circle, #fff8 0.6px, transparent 1.1px) 0 0 / 97px 61px, radial-gradient(circle, #fff5 0.6px, transparent 1px) 31px 17px / 143px 83px !important;
+}
+
+/* ── Переводчик: своя панель под строкой ── */
+.bridge-cockpit .uplink { position: relative; min-height: 0; margin: 0 !important; padding: 0.4rem 0.8rem 0.55rem !important; --st-frame-fill: var(--st-panel); --st-frame-line: color-mix(in srgb, var(--st-line-hi, var(--st-line)) 70%, var(--st-panel)); }
+.bridge-cockpit .uplink-title { font-size: 0.68rem; letter-spacing: 0; }
+.bridge-cockpit .uplink-amber-tick { top: 0; bottom: 0; }
+.bridge-cockpit .uplink-source { min-height: 1.2em; font-size: 0.68rem; }
+.bridge-cockpit .uplink .sight-box { margin: 0.15rem auto 0.4rem; clip-path: none; border-radius: 0; --st-frame-line: var(--st-accent); --st-frame-fill: color-mix(in srgb, var(--st-accent) 10%, var(--st-panel)); }
+.bridge-cockpit .uplink .sight-word-tr { color: var(--st-text); font-weight: 700; }
+.bridge-cockpit .uplink .sight-sentence { max-width: none; margin: 0; padding: 0; font-size: 1.12rem; text-align: left; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+/* ── Приборы и клавиатура ── */
+.bridge-cockpit .inst-panel h3 { font-size: 0.74rem !important; letter-spacing: 0; }
+.bridge-cockpit .sg-head { flex-direction: row; justify-content: space-between; gap: 0.5rem; align-items: baseline; }
+.bridge-cockpit :is(.sg-title, .acc-ring-title) { font-size: 0.72rem; font-weight: 700; letter-spacing: 0; }
+.bridge-cockpit .sg-sub { font-size: 0.62rem; white-space: nowrap; }
+.sg-value.big { font-size: 38px; }
+.bridge-cockpit .speed-gauge { display: flex; flex-direction: column; }
+.bridge-cockpit .sg-svg { flex: 1 1 0; min-height: 0; max-width: none; }
+.air-gauge { padding-block: 0.6rem 0.7rem; }
+.rhythm-lab { display: flex; justify-content: space-between; font-weight: 700; }
+.rhythm-cells { grid-template-columns: repeat(auto-fit, minmax(6px, 1fr)); }
+.rhythm-cell { height: 1rem; border: 0; border-radius: 0; opacity: 1; --st-frame-line: color-mix(in srgb, var(--st-cyan) 70%, transparent); --st-frame-fill: transparent; clip-path: none; }
+.rhythm-cell.on { box-shadow: none; }
+.bridge-cockpit .tele-list { padding-top: 0.2rem; }
+.bridge-cockpit .tele-list li { padding: 0.22rem 0; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--st-line) 45%, transparent); background: none; box-shadow: none; }
+.bridge-cockpit .tele-list li:last-child { border-bottom: 0; }
+.bridge-cockpit .tele-list li::before { display: none; }
+.bridge-cockpit .tele-list .lab { font-size: 0.64rem; font-weight: 700; }
+.bridge-cockpit .tele-list strong { font-size: 0.92rem; }
+.bridge-cockpit .inst-keys .keyboard { align-self: center; flex: 1 1 0 !important; width: auto; max-width: 100%; aspect-ratio: 3.02; overflow: visible; }
+.keyboard .key { --st-frame-line: color-mix(in srgb, var(--key-zone, var(--st-line)) 55%, var(--st-panel)); }
+.keyboard .key.mod { color: var(--st-muted); }
+.bridge-cockpit .inst-actions { align-items: center; }
+.bridge-cockpit .inst-actions .heat-btn { margin-left: auto; color: var(--st-accent); }
+.bridge-cockpit .inst-keys > h3 { color: var(--st-accent); }
+.bridge-cockpit .flight-status { font-size: 0.74rem; font-weight: 700; }
+.bridge-cockpit .flight-status.wait { color: var(--st-accent); }
+.bridge-cockpit .nav-channel-top .lab { font-size: 0.66rem; font-weight: 700; }
+.bridge-cockpit .nav-channel-top .lab::before { content: "◉ "; }
+
+/* ── Остальные отсеки ── */
+html[data-kit-button] :is(.btn, .docs-toolbar .btn, .docs-toolbar button) { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; }
+.languages .lang-overview-grid { display: block; }
+.languages .lang-groups { gap: 0.6rem; }
+.lang-sector { --st-frame-line: var(--st-line); border-radius: var(--st-radius, 2px); clip-path: var(--st-clip, none); background: var(--st-panel); font-family: inherit; min-height: 8.6rem; padding: 0.8rem 0.95rem; }
+.lang-sector-name { font-size: 1.05rem; font-weight: 700; }
+.lang-page-title { margin: 0.2rem 0 0.7rem; color: var(--st-accent); font-size: 1.15rem; }
+.lang-sector-bars { display: flex; align-items: center; }
+.lang-sector-bars b { flex: none; margin-left: 0.4rem; color: var(--st-muted); font-size: 0.66rem; }
+.missions-map-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.4rem 1rem; align-items: flex-start; }
+.missions-map-head > div:first-child { flex: 1 1 24rem; }
+.missions-map-head .missions-blurb { max-width: none; }
+.missions-lang { margin-left: auto; }
+.mission-card .mc-keys { flex-wrap: nowrap; gap: 0.25rem; }
+.mission-card .mc-keycap { flex: 0 1 auto; min-width: 0; white-space: nowrap; }
+.mission-card .mc-keys:has(> :nth-child(5)) .mc-keycap { min-width: 1.5rem; padding-inline: 0.2rem; font-size: 0.95rem; }
+.comm-panel .orion-list { border: 1px solid var(--st-line); border-radius: var(--st-radius, 0); background: var(--st-panel); }
+html[data-kit-panel] body { background: var(--st-bg); }
+.classic-head::before, .classic-head::after { display: none; }
+.sr-overview { overflow: auto; }
+.sr-overview .sr-trainers { flex: none; grid-auto-rows: minmax(6.4rem, auto); padding-bottom: 0.4rem; }
+.sr-tr-title { text-transform: none; }
+.sr-overview .sr-top { flex: 0 0 15.5rem; }
+.sr-trainer:not(.today) .sr-tr-code { color: var(--st-muted); }
+.radio-filters { align-self: stretch; padding: 0.8rem 0.9rem; border-radius: var(--st-radius, 0); background: var(--st-panel) !important; }
+.lab-frame, .tf-frame { display: flex; flex: 1 1 auto; flex-direction: column; gap: 0.5rem; min-height: 0; padding: 0.7rem 0.9rem !important; }
+.lab-frame > h3 { margin: 0; }
+.lab-stage { flex: 1 1 0; border: 0; }
+.tf-shell { height: 100%; max-width: none; }
+.tf-shell > .tf-bay { flex: 1 1 auto; min-height: 0; }
+.tf-shell .tf-title { text-transform: uppercase; }
+.tf-shell .tf-hangar { flex: 1 1 14rem; height: auto; border: 0; background: linear-gradient(105deg, transparent 32%, rgba(214,244,255,.05) 40%, transparent 48%), linear-gradient(75deg, transparent 52%, rgba(214,244,255,.05) 60%, transparent 68%), linear-gradient(var(--st-bg) 0 62%, var(--st-line) 62% 62.3%, var(--st-bg2, var(--st-bg)) 62.3%); }
+.tf-choose .btn:first-child { order: -2; }
+.tf-choose [aria-label]:nth-of-type(2) { order: -1; }
+.tf-shell .tf-name { text-align: left; }
+.lang-sector-bars .lang-sector-bar { flex: 1 1 0; }
+.lang-sectors-wrap .lang-sec-title { font-size: 0.72rem; }
+.languages[data-lang-page="overview"] .lang-nav-row:has(+ .lang-overview-grid) { justify-content: flex-end; }
+.docs-panel h3 { color: var(--st-cyan); font-size: 0.74rem; text-transform: uppercase; }
+html[data-skin-tone="light"] .bridge-cockpit .viewport .cursor { color: var(--st-on-accent, #fff) !important; background: var(--st-accent) !important; }

@@ -152,7 +152,8 @@
       "debrief_mission_fail": "КОНТРАКТ СОРВАН",
       "debrief_title": "ОТЧЁТ О ЗАБЕГЕ",
       "console_sub": "ТЕРМИНАЛ РАННЕРА",
-      "pause_hint": "Esc или Пробел — вернуться в сеть"
+      "pause_hint": "Esc или Пробел — вернуться в сеть",
+      "systems_ok": "СЕТЬ СТАБИЛЬНА"
     },
     "uk": {
       "bridge": "ТЕРМІНАЛ",
@@ -170,7 +171,8 @@
       "debrief_mission_fail": "КОНТРАКТ ЗІРВАНО",
       "debrief_title": "ЗВІТ ПРО ЗАБІГ",
       "console_sub": "ТЕРМІНАЛ РАНЕРА",
-      "pause_hint": "Esc або Пробіл — повернутися в мережу"
+      "pause_hint": "Esc або Пробіл — повернутися в мережу",
+      "systems_ok": "МЕРЕЖА СТАБІЛЬНА"
     },
     "en": {
       "bridge": "TERMINAL",
@@ -188,7 +190,8 @@
       "debrief_mission_fail": "CONTRACT BLOWN",
       "debrief_title": "RUN REPORT",
       "console_sub": "RUNNER TERMINAL",
-      "pause_hint": "Esc or Space — jack back in"
+      "pause_hint": "Esc or Space — jack back in",
+      "systems_ok": "NETWORK STABLE"
     },
     "de": {
       "bridge": "TERMINAL",
@@ -206,7 +209,8 @@
       "debrief_mission_fail": "VERTRAG GEPLATZT",
       "debrief_title": "RUN-BERICHT",
       "console_sub": "RUNNER-TERMINAL",
-      "pause_hint": "Esc oder Leertaste — zurück ins Netz"
+      "pause_hint": "Esc oder Leertaste — zurück ins Netz",
+      "systems_ok": "NETZ STABIL"
     }
   }
 }

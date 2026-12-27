@@ -9,7 +9,7 @@ html[data-skin] :is(.route-title, .brand, .ce-title, .help-modal-h h2) {
 }
 
 /* ── Карточки «газета»: светлая бумага, чёрная печать, двойная линейка колонки ── */
-html[data-shape-card="newspaper"] :is(.en-wh-face, .en-wh-row, .ce-card, .mission-card, .en-review-card, .en-card, .en-book-drill-card, .en-verb-ref) {
+html[data-shape-card="newspaper"] :is(.en-wh-face, .en-wh-row, .ce-card, .en-review-card, .en-card, .en-book-drill-card, .en-verb-ref) {
   --st-text: var(--st-ink, #1d1d1b);
   --st-muted: #4b463d;
   --st-cyan: #1f4466;
@@ -35,7 +35,7 @@ html[data-shape-card="newspaper"] .en-wh-face :is(.en-wh-line) {
 html[data-shape-card="newspaper"] .en-wh-face .en-wh-line.on {
   background: color-mix(in srgb, #d4af37 30%, transparent);
 }
-html[data-shape-card="newspaper"] :is(.ce-card.on, .mission-card.on) {
+html[data-shape-card="newspaper"] .ce-card.on {
   outline: 3px solid var(--st-line, #c8102e);
   outline-offset: 2px;
 }

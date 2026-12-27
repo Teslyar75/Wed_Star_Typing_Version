@@ -152,7 +152,8 @@
       "debrief_mission_fail": "ПОВТОРИТЕ УРОК СПОКОЙНЕЕ",
       "debrief_title": "ПОСЛЕ ПРАКТИКИ",
       "console_sub": "САД ДЗЕН",
-      "pause_hint": "Esc или Пробел — вернуться к практике"
+      "pause_hint": "Esc или Пробел — вернуться к практике",
+      "systems_ok": "В САДУ ТИХО"
     },
     "uk": {
       "bridge": "САД",
@@ -170,7 +171,8 @@
       "debrief_mission_fail": "ПОВТОРІТЬ УРОК СПОКІЙНІШЕ",
       "debrief_title": "ПІСЛЯ ПРАКТИКИ",
       "console_sub": "САД ДЗЕН",
-      "pause_hint": "Esc або Пробіл — повернутися до практики"
+      "pause_hint": "Esc або Пробіл — повернутися до практики",
+      "systems_ok": "У САДУ ТИХО"
     },
     "en": {
       "bridge": "GARDEN",
@@ -188,7 +190,8 @@
       "debrief_mission_fail": "REPEAT THE LESSON, CALMER",
       "debrief_title": "AFTER PRACTICE",
       "console_sub": "ZEN GARDEN",
-      "pause_hint": "Esc or Space — return to practice"
+      "pause_hint": "Esc or Space — return to practice",
+      "systems_ok": "THE GARDEN IS QUIET"
     },
     "de": {
       "bridge": "GARTEN",
@@ -206,7 +209,8 @@
       "debrief_mission_fail": "LEKTION RUHIGER WIEDERHOLEN",
       "debrief_title": "NACH DER ÜBUNG",
       "console_sub": "ZEN-GARTEN",
-      "pause_hint": "Esc oder Leertaste — zurück zur Übung"
+      "pause_hint": "Esc oder Leertaste — zurück zur Übung",
+      "systems_ok": "IM GARTEN IST ES STILL"
     }
   }
 }
