@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { applyTheme, clearSkinArtifacts, SKIN_FONTS_ID } from "./applyTheme";
+import { applyTheme, clearSkinArtifacts, readable, SKIN_FONTS_ID } from "./applyTheme";
 import { clearSkinVoice, setSkinVoice, skinRank, voiceLookup } from "./voice";
-import { skinSoundsFor } from "./skinStore";
+import { ALL_SKINS, skinSoundsFor } from "./skinStore";
 import oldEngland from "../../../packages/themes/old_england.json";
 import spaceship from "../../../packages/themes/spaceship.json";
 import type { SkinTheme } from "./applyTheme";
@@ -12,23 +12,34 @@ const OE = oldEngland as unknown as SkinTheme;
 const SS = spaceship as unknown as SkinTheme;
 
 describe("skin world (S8 E1)", () => {
-  it("applies shape kit + fonts and hard-resets them on switch", () => {
+  it("applies forms + fonts and hard-resets them on switch", () => {
     const root = document.documentElement;
     applyTheme(OE);
-    expect(root.dataset.shapePanel).toBe("booth");
-    expect(root.dataset.shapeButton).toBe("enamel");
+    expect(root.dataset.kitPanel).toBe("column");
+    expect(root.dataset.kitBridge).toBe("desk");
     expect(root.dataset.shapeCard).toBe("newspaper");
-    expect(root.style.getPropertyValue("--st-shape-radius")).toContain("14px");
     expect(root.style.getPropertyValue("--st-paper")).toBe("#efe7d4");
     expect(document.getElementById(SKIN_FONTS_ID)?.textContent).toContain("Playfair Display SC");
 
     applyTheme(SS);
-    expect(root.dataset.shapePanel).toBeUndefined();
+    expect(root.dataset.kitPanel).toBe("bevel");
     expect(root.dataset.shapeCard).toBeUndefined();
-    expect(root.style.getPropertyValue("--st-shape-radius")).toBe("");
     expect(root.style.getPropertyValue("--st-paper")).toBe("");
     expect(document.getElementById(SKIN_FONTS_ID)).toBeNull();
     clearSkinArtifacts();
+    expect(root.dataset.kitPanel).toBeUndefined();
+  });
+
+  it("every skin has its own bridge, idea in seven languages and readable fills", () => {
+    expect(new Set(ALL_SKINS.map((s) => s.kit?.bridge)).size).toBe(7);
+    for (const s of ALL_SKINS) {
+      for (const l of ["ru", "uk", "en", "de", "es", "fr", "it"]) expect(s.idea?.[l], `${s.id}.${l}`).toBeTruthy();
+      if (s.id === "spaceship") continue;
+      for (const l of ["ru", "uk", "en", "de"]) expect(s.voice?.[l]?.engine, `${s.id}.${l}`).toBeTruthy();
+      expect(s.ranks_i18n?.ru).toHaveLength(8);
+    }
+    expect(readable("#7f4f36", "#292926", "#dcd8ca")).toBe("#ffffff");
+    expect(readable("#FFB000", "#D6F4FF", "#03060C")).toBe("#03060C");
   });
 
   it("voice pack overlays with fallback and is cleared", () => {

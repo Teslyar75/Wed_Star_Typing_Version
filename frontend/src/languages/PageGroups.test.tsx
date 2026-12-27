@@ -23,7 +23,7 @@ it("группа показывает свои страницы и помнит 
   await act(async () => root.render(<Host />));
   const pages = () => [...box.querySelectorAll("[data-lang-nav]")].map((b) => b.getAttribute("data-lang-nav"));
   const click = (q: string) => act(async () => (box.querySelector(q) as HTMLButtonElement).click());
-  expect(pages()).toEqual(["overview", "practice", "reading", "review"]);
+  expect(pages()).toEqual(["overview", "lessons", "practice", "reading", "review"]);
   await click('[data-lang-group="words"]');
   await click('[data-lang-nav="lists"]');
   await click('[data-lang-group="log"]');

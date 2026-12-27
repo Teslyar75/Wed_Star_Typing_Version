@@ -1,10 +1,10 @@
 .guide-dlg {
   position: fixed;
   left: 50%;
-  bottom: 14px;
+  bottom: 40px;
   transform: translateX(-50%);
   width: min(880px, calc(100vw - 28px));
-  max-height: 25vh;
+  max-height: 50vh;
   overflow: hidden;
   z-index: 9000;
   display: flex;
@@ -76,10 +76,10 @@ html[data-skin="old_england"] .guide-who b {
 html[data-skin="old_england"] .guide-line { font-size: 16px; text-align: justify; }
 
 
-/* Строка клавиш всегда видна: текст сжимается первым, на низких экранах — компактный режим */
+/* Строка клавиш всегда видна; длинный текст прокручивается, а не обрезается. На низких экранах — компактный режим */
 .guide-dlg { box-sizing: border-box; }
-.guide-body { display: flex; flex-direction: column; max-height: calc(25vh - 24px); min-height: 0; }
-.guide-line { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.guide-body { display: flex; flex-direction: column; max-height: calc(50vh - 26px); min-height: 0; }
+.guide-line { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 .guide-keys { flex: none; }
 @media (max-height: 760px) {
   .guide-dlg { padding: 8px 12px; gap: 10px; font-size: 13.5px; line-height: 1.3; }

@@ -1,3 +1,5 @@
+import { inlineImages, tokens, visible } from "./docsApi";
+
 /** Минимальный Markdown → безопасный HTML для превью/печати (без зависимостей). */
 
 function esc(s: string): string {
@@ -8,7 +10,25 @@ function esc(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
+/** Адрес картинки по ключу; без него метка остаётся пустой рамкой. */
+type FileUrl = (key: string) => string;
+let fileUrl: FileUrl | null = null;
+
 function inline(s: string): string {
+  // картинки вынимаем до разметки: в их коде бывают «==» и «_»
+  const pics: string[] = [];
+  const put = (src: string, width: string | undefined, key = "") => {
+    const w = Number(width || 0);
+    pics.push(`<img alt="" src="${esc(src)}"${key ? ` data-key="${key}"` : ""} style="${w ? `width:${w}px;` : ""}max-width:100%">`);
+    return `\uE000${pics.length - 1}\uE000`;
+  };
+  const clean = s.replace(/\uE000/g, "")
+    .replace(tokens(), (_m, _n, w: string, key: string) => (fileUrl ? put(fileUrl(key), w, key) : ""))
+    .replace(inlineImages(), (_m, a: string, w: string, b: string) => put(a || b, w));
+  return format(clean).replace(/\uE000(\d+)\uE000/g, (_m, i: string) => pics[Number(i)] ?? "");
+}
+
+function format(s: string): string {
   let t = esc(s);
   t = t.replace(/==(.+?)==/g, "<mark>$1</mark>");
   t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
@@ -30,7 +50,8 @@ function inline(s: string): string {
 }
 
 /** Очень урезанный md→html; таблицы и списки построчно. */
-export function mdToHtml(title: string, body: string): string {
+export function mdToHtml(title: string, body: string, url: FileUrl | null = null): string {
+  fileUrl = url;
   const lines = body.replace(/\r\n/g, "\n").split("\n");
   const out: string[] = [];
   if (title.trim()) out.push(`<h1>${esc(title.trim())}</h1>`);
@@ -117,7 +138,7 @@ export function mdToHtml(title: string, body: string): string {
 
 /** Убрать маркеры Markdown для озвучки / plain paste. */
 export function mdToPlain(body: string): string {
-  let t = body.replace(/\r\n/g, "\n");
+  let t = visible(body).replace(/\r\n/g, "\n");
   t = t.replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1");
   t = t.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
   t = t.replace(/`([^`]+)`/g, "$1");

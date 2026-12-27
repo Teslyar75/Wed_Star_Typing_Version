@@ -1,4 +1,4 @@
-﻿/** Наборы слов (частотные + CEFR) и сканер на одном экране — тот же макет, что у английского SetsScannerSplit.
+/** Наборы слов (частотные + CEFR) и сканер на одном экране — тот же макет, что у английского SetsScannerSplit.
  *  Десктоп — эталон: список карточек строится порциями по CHUNK=30, уровень CEFR делится на блоки по 50 слов. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { t } from "../i18n";
@@ -27,6 +27,8 @@ type Tab = "freq" | "cefr";
 type Props = {
   lang: LangCode;
   profile: LanguageProfile;
+  /** Начальная вкладка (из «Уроков»: CEFR или частотные наборы). */
+  initialTab?: Tab;
   onWordMission?: (mode: "random" | "speaking" | "reading" | "questions", word: string) => void;
   onStartMission: (setId: string) => void;
   onLearnCards: (setId: string) => void;
@@ -65,6 +67,7 @@ const DIFF_RU: Record<string, string> = {
 export default function LanguagesSetsPage({
   lang,
   profile,
+  initialTab = "freq",
   onStartMission,
   onLearnCards,
   onDuck,
@@ -73,7 +76,7 @@ export default function LanguagesSetsPage({
   pinWord = false,
   onBack,
 }: Props) {
-  const [activeTab, setActiveTab] = useState<Tab>("freq");
+  const [activeTab, setActiveTab] = useState<Tab>(initialTab);
   const [freqData, setFreqData] = useState<LanguageSetSummary[]>([]);
   const [cefrData, setCefrData] = useState<LanguageCefrLevelsResponse | null>(null);
   const [selectedSet, setSelectedSet] = useState<LanguageSetSummary | null>(null);

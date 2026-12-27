@@ -71,6 +71,20 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
   return (await r.json()) as T;
 }
 
+/** Место пилота в «Пути»: уровень и урок. */
+export type PathPlace = { level: string; n: number };
+export const placeKey = (code: string) => `st_path:${code}`;
+
+export function readPlace(code: string): PathPlace {
+  try {
+    const v = JSON.parse(localStorage.getItem(placeKey(code)) || "null") as PathPlace | null;
+    if (v && typeof v.level === "string" && Number.isInteger(v.n) && v.n > 0) return v;
+  } catch {
+    /* битое значение или приватный режим */
+  }
+  return { level: "", n: 0 };
+}
+
 const base = (code: string) => `/api/languages/${code}/path`;
 
 export const fetchLevel = (code: string, level: string, signal?: AbortSignal) =>

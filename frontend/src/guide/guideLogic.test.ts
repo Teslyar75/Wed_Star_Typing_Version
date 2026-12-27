@@ -72,13 +72,13 @@ describe("гид: логика", () => {
   });
 });
 
-import { dialogBottom } from "./placement";
+import { dialogBottom, GAP } from "./placement";
 describe("гид: окно не закрывает «Пауза / Заново»", () => {
   it("ряд внизу — окно над ним; ряд высоко — окно внизу", () => {
     expect(dialogBottom(800, 90, [{ top: 700, bottom: 730 }])).toBe(108);
-    expect(dialogBottom(800, 90, [{ top: 660, bottom: 690 }])).toBe(14);
-    expect(dialogBottom(800, 90, [{ top: 400, bottom: 430 }])).toBe(14);
-    expect(dialogBottom(800, 90, [])).toBe(14);
+    expect(dialogBottom(800, 90, [{ top: 630, bottom: 665 }])).toBe(GAP);
+    expect(dialogBottom(800, 90, [{ top: 400, bottom: 430 }])).toBe(GAP);
+    expect(dialogBottom(800, 90, [])).toBe(GAP);
   });
 });
 

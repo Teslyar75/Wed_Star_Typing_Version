@@ -18,7 +18,7 @@ import httpx
 from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import Boolean, DateTime, Integer, String, Text, UniqueConstraint, func
-from sqlalchemy.orm import Mapped, Session, mapped_column
+from sqlalchemy.orm import Mapped, Session, mapped_column, object_session
 
 from app.auth_deps import get_current_pilot, get_optional_pilot
 from app.config import settings
@@ -241,7 +241,7 @@ GUIDE = (
     (("отдых", "игр", "lounge"), "Кают-компания: Snake, Tetris, Breakout — рекорды сохраняются."),
     (("настрой", "скин", "тем", "setting"), "Настройки: ОБЗОР → «Скины», «Вариант интерфейса», «Звук»."),
     (("задач", "task", "прогресс"), "Задачи Ориона: ОБЗОР → «Задачи» — шкалы от красного к зелёному по весу шагов."),
-    (("ключ", "ии", "ai", "агент", "режим"), "Режим ИИ: ОБЗОР → «Настройки» Ориона — гид, свой агент (ключ хранится только в браузере) или агент сервиса."),
+    (("ключ", "ии", "ai", "агент", "режим"), "Сейчас отвечаю я, гид с заготовленными фразами. Чтобы заселить ИИ-агента, нажмите «ЗАСЕЛИТЬ ИИ-АГЕНТА» вверху чата: это бесплатно. Подробнее — «КАК ЭТО РАБОТАЕТ»."),
     (("печат", "мостик", "typing", "клав"), "Мостик: печатай текст миссии; Esc — пауза, F5 — заново, «Тепловая карта» — ошибки по клавишам."),
 )
 
@@ -302,7 +302,53 @@ def _content(text: str, images: list[str], vision: bool, provider: str):
     return [{"type": "text", "text": text}] + [{"type": "image_url", "image_url": {"url": d}} for d in images]
 
 
-SYSTEM = "Ты — Орион, бортовой помощник тренажёра Star Typing. Отвечай кратко, по-русски, если пилот пишет по-русски."
+#: Роль Ориона — сокращённый .opencode/agents/orion-chat.md десктопа: его читает каждый онлайн-агент.
+SYSTEM = (
+    "Ты — Орион, бортовой разум звездолёта Star Typing: член экипажа, а не ассистент в терминале. "
+    "Характер задаёт пилот: в запросе приходит блок [МАНЕРЫ АГЕНТА] — следуй ему. Если блока нет: вежливый "
+    "дворецкий с сухой иронией, обращение по позывному или «сэр», ответы короткие (2–5 предложений). "
+    "Отвечай на языке пилота. Ты советуешь по печати, языкам, скорочтению и разделам: Мостик, Миссии, "
+    "Свой текст, Бортжурнал, Языки, Скорочтение, Отдых, Радиорубка, Эфир, Орион, Настройки. "
+    "Отметка [КОРАБЛЬ] показывает открытый раздел. Файлов сайта ты не видишь и менять его не можешь: "
+    "для этого пилот скачивает программу на компьютер и разрешает агенту менять свою копию."
+)
+
+
+def default_manners(name: str) -> str:
+    """Заготовка характера — как orion.default_character на десктопе."""
+    return (
+        f"Ты — {name or 'агент'}, член экипажа звездолёта Star Typing.\n\n"
+        "ХАРАКТЕР: вежливый дворецкий с сухой иронией.\n"
+        "ОБРАЩЕНИЕ: по позывному пилота или «сэр».\n"
+        "ЮМОР: немного, в серьёзных делах — без шуток.\n\n"
+        "ОТВЕТЫ: короткие, 2–5 предложений, как реплика в чате, а не отчёт.\n"
+        "ЯЗЫК: тот, на котором пишет пилот."
+    )
+
+
+#: Модель не ответила — другая бесплатная модель того же сервиса (десктоп: stamina/model_backup.py).
+BACKUP_MODELS = {
+    "https://openrouter.ai/api/v1": ("openrouter/free",),
+    "https://generativelanguage.googleapis.com/v1beta/openai": (
+        "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"),
+    "https://api.groq.com/openai/v1": (
+        "openai/gpt-oss-20b", "openai/gpt-oss-120b", "llama-3.3-70b-versatile"),
+}
+
+
+def backup_models(base_url: str, model: str) -> list[str]:
+    """Чем заменить модель. Платную на другую молча не меняем."""
+    rows = BACKUP_MODELS.get((base_url or "").rstrip("/"), ())
+    if model == "openrouter/free":
+        return [model]              # каждый раз выбирает другую модель сам
+    if model not in rows and not model.endswith(":free"):
+        return []
+    return [m for m in rows if m != model]
+
+
+def retry_model(code: str) -> bool:
+    """Сбой модели, а не ключа, адреса или сети."""
+    return code in ("empty", "provider_error", "http_404", "http_408", "http_429") or code.startswith("http_5")
 
 
 def call_provider(provider: str, base_url: str, model: str, key: str, history: list[dict],
@@ -443,6 +489,19 @@ def opencode_allowed(pilot_id: int) -> bool:
     return not settings.is_public() or developer_callsign("", pilot_id)
 
 
+def agent_access(pilot: Pilot | None, access: str) -> str:
+    """Права агента на сайте. Сайт общий: читать и менять его файлы может только агент разработчика,
+    у остальных — беседа. Свою программу меняют в десктопной версии."""
+    from app.pilots import is_developer
+
+    return (access or "crew") if is_developer(pilot) else "crew"
+
+
+def _owner(a: OrionAgent) -> Pilot | None:
+    db = object_session(a)
+    return db.get(Pilot, a.pilot_id) if db is not None else None
+
+
 def opencode_status() -> dict:
     base = opencode_base_url()
     port = read_opencode_runtime_port()
@@ -512,6 +571,7 @@ async def orion_asr(
 def get_config(db: Session = Depends(get_db), pilot: Pilot | None = Depends(get_optional_pilot)) -> dict:
     return {"mode": current_mode(db, pilot), "modes": mode_status(db, pilot),
             "roles": sorted(roles_of(db, pilot)), "logged_in": pilot is not None,
+            "developer": bool(pilot and pilot.is_developer),
             "pilot": pilot.callsign if pilot else "",
             "byo_storage": "client", "max_images": 3, "max_image_bytes": 2_000_000,
             "opencode": opencode_status() if opencode_allowed(pilot.id if pilot else 0) else
@@ -577,7 +637,7 @@ def _ask_agent(a: OrionAgent, prompt: str, key: str, history: list[dict], images
     if a.kind == "opencode":
         if not opencode_allowed(a.pilot_id):
             raise ProviderError("opencode_owner_only")
-        profile = OPENCODE_PROFILES.get(a.access or "crew", "orion-chat")
+        profile = OPENCODE_PROFILES[agent_access(_owner(a), a.access)]
         model = a.model or settings.orion_opencode_model or DEFAULT_AGENT["model"]
         try:
             return call_opencode(prompt, model, profile)
@@ -588,11 +648,21 @@ def _ask_agent(a: OrionAgent, prompt: str, key: str, history: list[dict], images
             raise
     if not (a.base_url and a.model and key):
         raise ProviderError("agent_not_configured")
-    reply = call_provider(a.provider or "openai", a.base_url, a.model, key, history, prompt, images,
-                          bool(a.vision), check_url=True)
-    if not reply:
-        raise ProviderError("empty")
-    return reply
+    first: ProviderError | None = None
+    limits = 0
+    for model in [a.model, *backup_models(a.base_url, a.model)]:
+        try:
+            reply = call_provider(a.provider or "openai", a.base_url, model, key, history, prompt, images,
+                                  bool(a.vision), check_url=True)
+            if reply:
+                return reply
+            raise ProviderError("empty")
+        except ProviderError as exc:
+            first = first or exc
+            limits = limits + 1 if str(exc) == "http_429" else 0
+            if not retry_model(str(exc)) or limits >= 2:     # два лимита подряд — лимит всего сервиса
+                break
+    raise first or ProviderError("empty")
 
 
 @router.post("/chat")
@@ -961,7 +1031,7 @@ class AgentIn(BaseModel):
 
 def _agent_out(a: OrionAgent) -> dict:
     return {
-        "id": a.id, "agent_id": a.agent_id, "name": a.name, "kind": a.kind, "access": a.access,
+        "id": a.id, "agent_id": a.agent_id, "name": a.name, "kind": a.kind, "access": agent_access(_owner(a), a.access),
         "enabled": a.enabled, "provider": a.provider, "base_url": a.base_url, "model": a.model,
         "vision": a.vision, "manners": a.manners, "note": getattr(a, "note", "") or "",
         "voice": getattr(a, "voice", "ship") or "ship", "needs_key": a.kind == "openai_compat",
@@ -1087,8 +1157,9 @@ def create_agent(body: AgentIn, db: Session = Depends(get_db),
         url, model = url or presets[body.provider][0], model or presets[body.provider][1]
     row = OrionAgent(
         pilot_id=pilot.id, agent_id=aid, name=(body.name or aid)[:40], kind=body.kind,
-        access=body.access, enabled=body.enabled, provider=body.provider,
-        base_url=url, model=model, vision=body.vision, manners=body.manners,
+        access=agent_access(pilot, body.access), enabled=body.enabled, provider=body.provider,
+        base_url=url, model=model, vision=body.vision,
+        manners=body.manners.strip() or default_manners(body.name or aid),
         note=(body.note or "")[:200], voice=body.voice or "ship",
     )
     db.add(row)
@@ -1108,7 +1179,7 @@ def update_agent(agent_id: str, body: AgentIn, db: Session = Depends(get_db),
         raise HTTPException(404, "agent")
     row.name = (body.name or row.name)[:40]
     row.kind = body.kind
-    row.access = body.access
+    row.access = agent_access(pilot, body.access)
     row.enabled = body.enabled
     row.provider = body.provider
     row.base_url = body.base_url or row.base_url

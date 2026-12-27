@@ -1,4 +1,4 @@
-/** Окно гида: низ экрана, ≤25% высоты, без затемнения и прокрутки. Только клавиатура. */
+/** Окно гида: низ экрана, по высоте текста (до половины экрана), без затемнения. Только клавиатура. */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { guideById } from "./guides";
 import { speakGuide } from "./voice";
@@ -105,7 +105,7 @@ export default function GuideDialog() {
         <p className="guide-line">{line}</p>
         <div className="guide-keys">
           <span>
-            <kbd>Enter</kbd> {last && popup.onYes ? "слушать" : last ? "понятно" : "дальше"}
+            <kbd>Enter</kbd> {last && popup.trigger === "agent_invite" ? "показать" : last && popup.onYes ? "слушать" : last ? "понятно" : "дальше"}
           </span>
           <span>
             <kbd>Esc</kbd> {last && popup.onYes ? "не сейчас" : "закрыть"}

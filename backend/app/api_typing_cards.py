@@ -118,6 +118,44 @@ def _plugin(db: Session, pid: int, code: str):
     return marks, cards, wh, lists, words
 
 
+def _lesson(db: Session, pilot: Pilot | None, code: str, level: str, n: int) -> tuple[dict | None, list[Word]]:
+    """Урок «Пути», на котором стоит пилот, и его слова с примерами (typing_cards.lesson_words десктопа).
+
+    Место в «Пути» браузер присылает сам; без него — первый непройденный урок первого уровня."""
+    from app import api_path as path
+    from app import english_packs as packs
+
+    try:
+        levels = path._levels(code)
+        if not levels:
+            return None, []
+        if level not in levels or not path._gate(db, pilot, code, level)["unlocked"]:
+            level, n = levels[0], 0
+        lessons = path.lessons_of(db, code, level)
+    except HTTPException:                 # у языка нет материалов
+        return None, []
+    if not lessons:
+        return None, []
+    if not 1 <= n <= len(lessons):
+        n = max(0, path._Pilot(db, pilot, code, lessons).view.level()["next"]) + 1
+    lesson = lessons[n - 1]
+    out: list[Word] = []
+    seen: set[str] = set()
+    for block in lesson["blocks"]:
+        for it in block["items"]:
+            if it["key"] in seen or it["kind"] == "grammar":
+                continue
+            seen.add(it["key"])
+            examples = it["examples"]
+            if it["kind"] == "verb":
+                verb = packs.find_verb(it["source_id"]) or {"lemma": it["source_id"]}
+                examples = [t["example"] for t in packs.verb_tenses(verb)]
+            sents = [(x["en"], x.get("ru") or "") for x in examples if x.get("en")]
+            if sents:
+                out.append({"slug": it.get("slug") or it["key"], "word": it["label"], "rank": 0, "sents": sents})
+    return {**path._topic(lesson), "level": level, "count": len(out)}, out
+
+
 def _rows(words: list[Word], per_word: int) -> list[dict[str, str]]:
     out: list[dict[str, str]] = []
     seen: set[str] = set()
@@ -134,6 +172,8 @@ def _rows(words: list[Word], per_word: int) -> list[dict[str, str]]:
 def typing_cards(
     code: str,
     source: str = "study",
+    level: str = Query("", max_length=8),
+    n: int = Query(0, ge=0),
     per_word: int = Query(1, ge=1, le=5),
     offset: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
@@ -146,18 +186,20 @@ def typing_cards(
     pid = pilot.id if pilot else 0
     marks, cards, wh, lists, words_of = _english(db, pid) if code == "en" else _plugin(db, pid, code)
     groups = _groups(marks, cards, wh, lists)
-    if source not in groups:
+    lesson, lesson_words = _lesson(db, pilot, code, level, n)
+    if source not in groups and not (source == "lesson" and lesson_words):
         source = "study"
     load: Callable[[set[str]], dict[str, Word]] = words_of
     have = load({s for slugs in groups.values() for s in slugs})
     names = {f"list:{i}": name for i, name, _s in lists}
-    chosen = [have[s] for s in groups[source] if s in have]
+    chosen = lesson_words if source == "lesson" else [have[s] for s in groups[source] if s in have]
     if source in ("unknown", "known", "warehouse"):
         chosen.sort(key=lambda w: (w["rank"] or 10**9, w["word"].lower()))
     rows = _rows(chosen, per_word)
     return {
         "lang": code,
         "source": source,
+        "lesson": lesson if lesson_words else None,
         "sources": [{"id": sid, "name": names.get(sid, ""), "count": sum(1 for s in slugs if s in have)}
                     for sid, slugs in groups.items()],
         "total": len(rows),

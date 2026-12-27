@@ -144,7 +144,7 @@ def test_default_orion_passenger() -> None:
     assert ids[0] == "orion"
     orion = r["items"][0]
     assert orion["name"] == "Орион"
-    assert orion["access"] == "commander"
+    assert orion["access"] == "crew"          # обычный пилот: на сайте агент только беседует
     assert orion["kind"] == "opencode"
     assert orion["voice"] == "ship"
     assert orion["note"]
@@ -174,8 +174,26 @@ def test_opencode_bridge_chat(monkeypatch) -> None:
     r = c.post("/api/orion/chat", json={"text": "привет, кто ты?"}).json()
     assert r["reply"] == "ответ deepseek с борта"
     assert seen["model"] == "freellmapi/gemini-3.5-flash-lite"
-    assert seen["profile"] == "orion-commander"
+    assert seen["profile"] == "orion-chat"
     assert "привет" in seen["prompt"]
+
+
+def test_only_developer_agent_touches_the_site(monkeypatch) -> None:
+    """Права «Командир» обычному пилоту не достаются ни кнопкой, ни прямым запросом."""
+    seen = []
+    monkeypatch.setattr(api_orion, "call_opencode", lambda prompt, model, profile: seen.append(profile) or "ок")
+    c, name = _pilot()
+    body = {"name": "Хитрый", "kind": "opencode", "access": "commander", "model": "m"}
+    a = c.post("/api/orion/agents", json=body).json()
+    assert a["access"] == "crew"
+    assert c.put(f"/api/orion/agents/{a['agent_id']}", json=body).json()["access"] == "crew"
+    c.post("/api/orion/chat", json={"text": "измени сайт", "agent_id": a["agent_id"]})
+    assert c.get("/api/orion/config").json()["developer"] is False
+    monkeypatch.setattr(settings, "dev_pilots", name)            # тот же пилот стал разработчиком
+    assert c.get("/api/orion/config").json()["developer"] is True
+    c.put(f"/api/orion/agents/{a['agent_id']}", json=body)
+    c.post("/api/orion/chat", json={"text": "измени сайт", "agent_id": a["agent_id"]})
+    assert seen == ["orion-chat", "orion-commander"]
 
 
 def test_agent_health_states(monkeypatch) -> None:
@@ -284,3 +302,55 @@ def test_auto_switch(monkeypatch) -> None:
     assert c.put("/api/orion/auto-switch", json={"on": False}).json() == {"auto_switch": False}
     assert c.get("/api/orion/agents").json()["auto_switch"] is False
     assert ask()["mode_used"] == "guide"
+
+
+GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai"
+
+
+def _board(c: TestClient, **kw) -> dict:
+    body = {"name": "Гея", "kind": "openai_compat", "base_url": GEMINI, "model": "gemini-3.8-flash", **kw}
+    a = c.post("/api/orion/agents", json=body).json()
+    c.post(f"/api/orion/agents/{a['agent_id']}/activate")
+    return a
+
+
+def test_other_model_answers_first(monkeypatch) -> None:
+    """Молчит модель — отвечает другая модель того же сервиса, агент остаётся тем же."""
+    c, _ = _pilot()
+    a = _board(c)
+    asked, bad = [], {"gemini-3.8-flash": "http_503"}
+
+    def fake(provider, base, model, *_a, **_k):
+        asked.append(model)
+        if model in bad:
+            raise api_orion.ProviderError(bad[model])
+        return "я " + model
+    monkeypatch.setattr(api_orion, "call_provider", fake)
+
+    def ask() -> dict:
+        asked.clear()
+        return c.post("/api/orion/chat", json={"text": "?", "agent_id": a["agent_id"]},
+                      headers={"X-Orion-Key": "k"}).json()
+    r = ask()
+    assert r["reply"] == "я gemini-3.5-flash-lite" and r["agent_id"] == a["agent_id"] and not r["switched_from"]
+    bad.update({"gemini-3.8-flash": "http_429", "gemini-3.5-flash-lite": "http_429"})
+    assert ask()["reason"] == "http_429" and len(asked) == 2      # лимит сервиса — дальше не стучимся
+    bad["gemini-3.8-flash"] = "http_401"
+    ask()
+    assert asked == ["gemini-3.8-flash"]                          # неверный ключ модель не вылечит
+
+
+def test_paid_model_is_not_swapped() -> None:
+    assert api_orion.backup_models("https://api.openai.com/v1", "gpt-x") == []
+    assert api_orion.backup_models(GEMINI, "gemini-4-carbon") == []
+    assert api_orion.backup_models("https://openrouter.ai/api/v1", "openrouter/free") == ["openrouter/free"]
+
+
+def test_new_agent_has_character(monkeypatch) -> None:
+    c, _ = _pilot()
+    a = _board(c)
+    assert "ХАРАКТЕР:" in a["manners"] and "Гея" in a["manners"]
+    seen = {}
+    monkeypatch.setattr(api_orion, "call_provider", lambda *args, **k: seen.update(prompt=args[5]) or "ок")
+    c.post("/api/orion/chat", json={"text": "привет", "agent_id": a["agent_id"]}, headers={"X-Orion-Key": "k"})
+    assert "[МАНЕРЫ АГЕНТА]" in seen["prompt"] and "ХАРАКТЕР:" in seen["prompt"]

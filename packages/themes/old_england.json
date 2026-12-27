@@ -74,12 +74,7 @@
     "corner_cuts": false
   },
   "shape": {
-    "panel": "booth",
-    "button": "enamel",
-    "card": "newspaper",
-    "radius": "14px 14px 3px 3px",
-    "radius_btn": "3px",
-    "border": "3px"
+    "card": "newspaper"
   },
   "background": {
     "engine": "london_fog",
@@ -266,6 +261,8 @@
       "en_star_maps": "Картотека слов",
       "en_scanner": "Словарь",
       "en_missions": "Уроки",
+      "en_lessons_tab": "Тематические уроки",
+      "en_lesson_warehouse": "Картотека слов",
       "en_practice": "Уроки",
       "en_scan_ph": "Найти слово в словаре…",
       "en_quick_mission": "Быстрый урок · 10",
@@ -386,7 +383,10 @@
       "uplink_tag": "ПЕРЕВОД",
       "en_wh_strip_title": "КАРТОЧКИ УЧЕНИКА · {0}",
       "en_wh_sent": "Слово лежит среди карточек",
-      "en_wh_no_examples": "Нет примеров — в карточки не попало"
+      "en_wh_no_examples": "Нет примеров — в карточки не попало",
+      "mission_head": "ПОРУЧЕНИЕ {0}-{1} · {2}",
+      "finger_nav": "ПАЛЬЦЫ НА КЛАВИШАХ",
+      "ready_short": "К СМЕНЕ ГОТОВ"
     },
     "uk": {
       "bridge": "Фліт-стріт",
@@ -471,6 +471,8 @@
       "en_star_maps": "Картотека слів",
       "en_scanner": "Словник",
       "en_missions": "Уроки",
+      "en_lessons_tab": "Тематичні уроки",
+      "en_lesson_warehouse": "Картотека слів",
       "en_practice": "Уроки",
       "en_scan_ph": "Знайти слово в словнику…",
       "en_quick_mission": "Швидкий урок · 10",
@@ -633,7 +635,10 @@
       "uplink_tag": "ПЕРЕКЛАД",
       "en_wh_strip_title": "КАРТКИ УЧНЯ · {0}",
       "en_wh_sent": "Слово серед карток",
-      "en_wh_no_examples": "Немає прикладів — до карток не потрапило"
+      "en_wh_no_examples": "Немає прикладів — до карток не потрапило",
+      "mission_head": "ДОРУЧЕННЯ {0}-{1} · {2}",
+      "finger_nav": "ПАЛЬЦІ НА КЛАВІШАХ",
+      "ready_short": "ДО ЗМІНИ ГОТОВИЙ"
     },
     "en": {
       "bridge": "Fleet Street",
@@ -722,6 +727,8 @@
       "en_star_maps": "Word card index",
       "en_scanner": "Dictionary",
       "en_missions": "Lessons",
+      "en_lessons_tab": "Themed lessons",
+      "en_lesson_warehouse": "Word card index",
       "en_practice": "Lessons",
       "en_scan_ph": "Look up a word…",
       "en_quick_mission": "Quick lesson · 10",
@@ -880,7 +887,10 @@
       "uplink_tag": "TRANSLATION",
       "en_wh_strip_title": "PUPIL'S CARDS · {0}",
       "en_wh_sent": "The word is among the cards",
-      "en_wh_no_examples": "No examples — it never reached the cards"
+      "en_wh_no_examples": "No examples — it never reached the cards",
+      "mission_head": "ERRAND {0}-{1} · {2}",
+      "finger_nav": "FINGERS ON THE KEYS",
+      "ready_short": "READY FOR THE SHIFT"
     },
     "de": {
       "bridge": "Fleet Street",
@@ -962,6 +972,8 @@
       "en_star_maps": "Wortkartei",
       "en_scanner": "Wörterbuch",
       "en_missions": "Lektionen",
+      "en_lessons_tab": "Thematische Lektionen",
+      "en_lesson_warehouse": "Wortkartei",
       "en_practice": "Lektionen",
       "en_scan_ph": "Wort nachschlagen…",
       "en_quick_mission": "Schnelle Lektion · 10",
@@ -1127,7 +1139,10 @@
       "uplink_tag": "ÜBERSETZUNG",
       "en_wh_strip_title": "KARTEN DES SCHÜLERS · {0}",
       "en_wh_sent": "Wort liegt bei den Karten",
-      "en_wh_no_examples": "Keine Beispiele — nicht zu den Karten gelangt"
+      "en_wh_no_examples": "Keine Beispiele — nicht zu den Karten gelangt",
+      "mission_head": "AUFTRAG {0}-{1} · {2}",
+      "finger_nav": "FINGER AUF DEN TASTEN",
+      "ready_short": "BEREIT ZUR SCHICHT"
     }
   },
   "sounds_ready": true,
@@ -1176,5 +1191,26 @@
       "thames fog",
       "afternoon tea"
     ]
+  },
+  "kit": {
+    "corner": "scallop",
+    "button": "label",
+    "panel": "column",
+    "key": "enamel",
+    "gauge": "clock",
+    "channel": "tape",
+    "bridge": "desk",
+    "nav": "top",
+    "dash": "rule",
+    "stars": false
+  },
+  "idea": {
+    "ru": "Редакция на Флит-стрит: телеграфная лента, эмалевые клавиши, сводка газетной колонкой.",
+    "uk": "Редакція на Фліт-стріт: телеграфна стрічка, емалеві клавіші, зведення газетною колонкою.",
+    "en": "A Fleet Street newsroom: telegraph tape, enamel keys, figures in a newspaper column.",
+    "de": "Redaktion in der Fleet Street: Telegrafenband, Emailletasten, Zahlen als Zeitungsspalte.",
+    "es": "Una redacción en Fleet Street: cinta telegráfica, teclas esmaltadas, resumen en columna de periódico.",
+    "fr": "Une rédaction sur Fleet Street : ruban télégraphique, touches émaillées, résumé en colonne de journal.",
+    "it": "Una redazione in Fleet Street: nastro telegrafico, tasti smaltati, sommario a colonna di giornale."
   }
 }

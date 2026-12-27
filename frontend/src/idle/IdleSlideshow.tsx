@@ -276,6 +276,7 @@ export default function IdleSlideshow() {
     };
     window.addEventListener("keydown", touch, true);
     window.addEventListener("pointerdown", touch, true);
+    window.addEventListener("st-activity", touch);
     const id = window.setInterval(() => {
       if (!open && isIdle(last.current, Date.now(), minutes) && document.visibilityState === "visible") {
         void openShow();
@@ -286,6 +287,7 @@ export default function IdleSlideshow() {
     return () => {
       window.removeEventListener("keydown", touch, true);
       window.removeEventListener("pointerdown", touch, true);
+      window.removeEventListener("st-activity", touch);
       window.removeEventListener(IDLE_OPEN_EVENT, manual);
       window.clearInterval(id);
     };

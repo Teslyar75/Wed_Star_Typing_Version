@@ -1,4 +1,7 @@
-/** Порт stamina/hud.RingGauge — кольцо точности с делениями. */
+/** Порт stamina/hud.RingGauge и skinkit.accuracy — точность кольцом, шкалой или записью на полях. */
+import { t } from "../i18n";
+import { useKit } from "../theme/kit";
+import { Figure } from "./SpeedGauge";
 
 type Props = {
   value: number | null;
@@ -6,13 +9,15 @@ type Props = {
   title?: string;
 };
 
-function ringColor(v: number): string {
+export function accColor(v: number): string {
   if (v >= 96) return "var(--st-ok)";
   if (v >= 90) return "var(--st-accent)";
   return "var(--st-error)";
 }
 
-export default function AccRing({ value, sub = "", title = "ТОЧНОСТЬ" }: Props) {
+export default function AccRing({ value, sub = "", title = t("accuracy_title") }: Props) {
+  const gauge = useKit("gauge");
+  const bridge = useKit("bridge");
   const W = 200;
   const H = 168;
   const cx = W / 2;
@@ -21,8 +26,30 @@ export default function AccRing({ value, sub = "", title = "ТОЧНОСТЬ" }:
   const tr = r * 0.9;
   const circ = 2 * Math.PI * tr;
   const frac = value == null ? 0 : Math.max(0, Math.min(1, value / 100));
-  const col = value == null ? "var(--st-muted)" : ringColor(value);
+  const col = value == null ? "var(--st-muted)" : accColor(value);
   const label = value == null ? "—" : `${value.toFixed(1)}%`;
+
+  /* глубиномеру и колонке «Сводки» кольцо не по месту: запас воздуха и шкала */
+  if (gauge === "depth" || gauge === "figure" || bridge === "desk") {
+    return (
+      <div className="acc-ring acc-flat">
+        <div className="acc-ring-title">
+          <span>{title}</span>
+          <span className="sg-sub">{sub}</span>
+        </div>
+        {gauge === "figure" ? (
+          <Figure text={label} frac={frac} col={col} />
+        ) : (
+          <div className="air-gauge" aria-hidden>
+            <strong>{label}</strong>
+            <span>
+              <i style={{ width: `${frac * 100}%`, background: col }} />
+            </span>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   const ticks = [];
   for (let i = 0; i < 40; i++) {
@@ -51,14 +78,13 @@ export default function AccRing({ value, sub = "", title = "ТОЧНОСТЬ" }:
     <div className="acc-ring">
       <div className="acc-ring-title">{title}</div>
       <svg className="acc-ring-svg" viewBox={`0 0 ${W} ${H}`} aria-hidden>
+        <circle cx={cx} cy={cy} r={r * 1.1} className="acc-face" />
         {ticks}
         <circle
           cx={cx}
           cy={cy}
           r={tr}
-          fill="none"
-          stroke="color-mix(in srgb, var(--st-cyan) 35%, #061018)"
-          strokeWidth={9}
+          className="acc-track"
         />
         {frac > 0 && (
           <>

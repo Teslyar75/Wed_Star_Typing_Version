@@ -91,6 +91,7 @@ function LanguageCard({ plugin, selected, onHover, onSelectLanguage }: { plugin:
         {Array.from({ length: total }, (_, i) => (
           <span key={i} className={`lang-sector-bar${i < filled ? " on" : ""}`} />
         ))}
+        <b>{Math.round((filled / total) * 100)}%</b>
       </div>
     </button>
   );
@@ -98,12 +99,14 @@ function LanguageCard({ plugin, selected, onHover, onSelectLanguage }: { plugin:
 
 /** Режим «выбор языка»: сетка карточек (стрелки + Enter как на десктопе). */
 function LanguagesGrid(props: GridProps) {
+  // порядок карточек — по коду языка, как на десктопе
+  const plugins = [...props.plugins].sort((a, b) => a.code.localeCompare(b.code));
   const { index: gridIdx, setIndex: setGridIdx } = useGridNav({
-    count: props.plugins.length,
-    cols: Math.max(1, props.plugins.length),
+    count: plugins.length,
+    cols: Math.max(1, plugins.length),
     enabled: true,
     onActivate: (i) => {
-      if (props.plugins[i]) props.onSelectLanguage(props.plugins[i].code);
+      if (plugins[i]) props.onSelectLanguage(plugins[i].code);
     },
   });
 
@@ -111,9 +114,10 @@ function LanguagesGrid(props: GridProps) {
   return (
     <div className="lang-overview-grid" data-grid-nav>
       <section className="lang-sectors-wrap">
+        <h2 className="lang-page-title">{t("ИНОСТРАННЫЕ ЯЗЫКИ")}</h2>
         <h3 className="lang-sec-title">{t("sectors_sets")}</h3>
         <div className="lang-groups">
-          {props.plugins.map((plugin, idx) => (
+          {plugins.map((plugin, idx) => (
             <LanguageCard
               key={plugin.code}
               plugin={plugin}

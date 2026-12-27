@@ -6,6 +6,7 @@ test("миссия 1 → старт → звёзды после финиша", a
   await enrollPilot(page, callsign);
 
   await page.getByRole("tab", { name: /Мостик|Bridge|Місток|Brücke/ }).click();
+  await page.getByTestId("bridge-overview").click();
   await page.locator('.bridge-subnav [data-tab="missions"]').click();
   await expect(page.locator(".missions-map")).toBeVisible();
   await expect(
@@ -45,6 +46,7 @@ test("миссия 1 → старт → звёзды после финиша", a
   await page.reload();
   await dismissGuide(page);
   await page.getByRole("tab", { name: /Мостик|Bridge|Місток|Brücke/ }).click();
+  await page.getByTestId("bridge-overview").click();
   await page.locator('.bridge-subnav [data-tab="missions"]').click();
   await expect(page.locator(".missions-map")).toBeVisible();
   const second = page.locator(".mission-card").nth(1);

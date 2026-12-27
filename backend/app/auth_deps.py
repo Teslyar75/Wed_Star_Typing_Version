@@ -11,7 +11,7 @@ from app.db import get_db
 from app.pilots import Pilot, read_token
 
 COOKIE = "st_token"
-SEEN_EVERY = timedelta(hours=1)
+SEEN_EVERY = timedelta(minutes=2)       # чаще ONLINE_FOR из accounts.py: по отметке считают, кто в сети
 
 
 def _bearer_token(authorization: str | None) -> str | None:

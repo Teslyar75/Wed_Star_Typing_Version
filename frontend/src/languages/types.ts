@@ -4,6 +4,7 @@ export type LangCode = "de" | "en" | "fr" | "es" | "it";
 
 export type LangPage =
   | "overview"
+  | "lessons"
   | "path"
   | "drills"
   | "sets"

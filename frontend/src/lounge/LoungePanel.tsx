@@ -7,12 +7,14 @@ import TetrisGame from "./TetrisGame";
 import BreakoutGame from "./BreakoutGame";
 import VimGame from "./vim/VimGame";
 import TerminalTrainer from "./TerminalTrainer";
+import CoursePanel, { COURSE_IDS, type CourseId } from "./courses/CoursePanel";
+import { ct } from "./courses/courseI18n";
 import { tt, type TerminalKind } from "./terminalI18n";
 
 // Тренажёр грузится отдельным файлом — только когда его открыли.
 const TerraformerStrategy = lazy(() => import("../terraformer/TerraformerStrategy").then((m) => ({ default: m.TerraformerStrategy })));
 
-type GameId = "tetris" | "snake" | "breakout" | "terraformer" | "vim" | TerminalKind;
+type GameId = "tetris" | "snake" | "breakout" | "terraformer" | "vim" | TerminalKind | CourseId;
 
 type GameMeta = {
   id: GameId;
@@ -21,6 +23,30 @@ type GameMeta = {
   blurbKey: string;
   tone: "cyan" | "ok" | "purple" | "amber";
   term?: boolean;
+  course?: boolean;
+};
+
+const COURSE_TONES: Record<CourseId, GameMeta["tone"]> = {
+  sql: "cyan", mongo: "ok", python: "amber", golang: "cyan", datascience: "ok", ml: "purple", neural: "purple", pytorch: "amber",
+  algorithms: "cyan", patterns: "purple", architecture: "ok", html: "amber", css: "cyan", javascript: "amber",
+};
+
+/** Что показать на превью: пара строк «живого» кода курса. */
+const COURSE_PREVIEW: Record<CourseId, string[]> = {
+  sql: ["SELECT s.name, COUNT(c.id)", "FROM ships s LEFT JOIN crew c", "GROUP BY s.id;", "Orion │ 4"],
+  mongo: ["db.crew.aggregate([", "  { $match: { active: true } }", "])", "{ _id: \"Orion\", n: 3 }"],
+  python: ["def fib():", "    while True:", "        yield a", "0 1 1 2 3 5 8"],
+  golang: ["ch := make(chan int)", "go send(ch)", "fmt.Println(<-ch)", "42"],
+  datascience: ["df.groupby(\"ship\")", "  .agg(n=(\"ms\", \"size\"))", "Orion   3", "Vega    2"],
+  ml: ["err = X @ w + b - y", "w -= lr * X.T @ err / n", "loss 4.81", "loss 0.01"],
+  neural: ["h = relu(X @ W1 + b1)", "p = softmax(h @ W2 + b2)", "dW2 = h.T @ dz2", "XOR: 0.01 0.99"],
+  pytorch: ["opt.zero_grad()", "loss.backward()", "opt.step()", "acc 0.981"],
+  algorithms: ["while lo < hi:", "    mid = (lo + hi) // 2", "    lo = mid + 1", "O(log n)"],
+  patterns: ["class Logistics(ABC):", "    def create_transport(self): ...", "class SeaLogistics(Logistics):", "S · O · L · I · D"],
+  architecture: ["HTTP → порт → ПРАВИЛА", "ПРАВИЛА → порт → база", "R + W > N", "SLO 99,9%"],
+  html: ["<main>", "  <h1>Станция Орион</h1>", "  <button>Старт</button>", "</main>"],
+  css: [".cards {", "  display: grid;", "  gap: 16px;", "▢ ▢ ▢"],
+  javascript: ["const res = await fetch(url);", "list.addEventListener(", "  \"click\", toggle);", "Promise {}"],
 };
 
 const GAMES: GameMeta[] = [
@@ -76,21 +102,38 @@ const GAMES: GameMeta[] = [
     tone: "amber",
     term: true,
   },
+  ...COURSE_IDS.map((id): GameMeta => ({
+    id, titleKey: `${id}_title`, subKey: `${id}_sub`, blurbKey: `${id}_blurb`, tone: COURSE_TONES[id], course: true,
+  })),
 ];
 
-const ALL_IDS: GameId[] = ["tetris", "snake", "breakout", "terraformer", "vim", "docker", "linux", "powershell"];
+const ALL_IDS: GameId[] = GAMES.map((g) => g.id);
+const NO_RECORDS = Object.fromEntries(ALL_IDS.map((id) => [id, 0])) as Record<GameId, number>;
+const isCourse = (id: GameId): id is CourseId => (COURSE_IDS as readonly string[]).includes(id);
+/** Под каким именем рекорд лежит на сервере: у курсов — как на десктопе. */
+const scoreName = (id: GameId): string => (isCourse(id) ? `course_${id}` : id);
 const isTerminalKind = (id: GameId): id is TerminalKind =>
   id === "linux" || id === "docker" || id === "powershell";
 
 function labelOf(g: GameMeta, field: "titleKey" | "subKey" | "blurbKey"): string {
-  return g.term ? tt(g[field]) : t(g[field]);
+  return g.course ? ct(g[field]) : g.term ? tt(g[field]) : t(g[field]);
 }
+
+/** Знаки технологий — те же файлы, что на десктопе (stamina/assets/lounge_emblems). У аркад своего знака нет. */
+const EMBLEMS = Object.fromEntries(
+  Object.entries(import.meta.glob<string>("./emblems/*.svg", { eager: true, query: "?url", import: "default" }))
+    .map(([path, url]) => [path.slice(path.lastIndexOf("/") + 1, -4), url]),
+);
 
 /** Мини-превью как canvas на десктопе — без обводки, только тонированный фон. */
 function Preview({ id, tone }: { id: GameId; tone: GameMeta["tone"] }) {
   return (
     <div className={`lounge-prev tone-${tone}`} aria-hidden>
       <svg viewBox="0 0 200 90" preserveAspectRatio="xMidYMid meet">
+        {isCourse(id) && COURSE_PREVIEW[id].map((line, n) => (
+          <text key={line} x="64" y={24 + n * 15} className={n === 3 ? "head" : ""}>{line}</text>
+        ))}
+        {EMBLEMS[id] && <image href={EMBLEMS[id]} x="6" y="20" width="50" height="50" data-emblem={id} />}
         {id === "tetris" && (
           <>
             <rect x="78" y="10" width="18" height="18" />
@@ -122,26 +165,26 @@ function Preview({ id, tone }: { id: GameId; tone: GameMeta["tone"] }) {
           </>
         )}
         {id === "vim" && (
-          <>
+          <g transform="translate(56 13.5) scale(0.7)">
             <rect x="20" y="18" width="160" height="54" rx="3" opacity="0.35" />
             {Array.from({ length: 4 }, (_, r) => (
               <rect key={r} x="28" y={26 + r * 11} width={120 - r * 18} height="6" opacity={0.75 - r * 0.12} />
             ))}
             <rect x="28" y="70" width="8" height="8" />
-          </>
+          </g>
         )}
         {id === "linux" && (
-          <>
+          <g transform="translate(56 13.5) scale(0.7)">
             <rect x="20" y="14" width="160" height="62" rx="4" opacity="0.28" />
             <rect x="30" y="24" width="14" height="8" />
             <rect x="50" y="24" width="82" height="8" opacity="0.7" />
             <rect x="30" y="38" width="110" height="6" opacity="0.45" />
             <rect x="30" y="50" width="90" height="6" opacity="0.45" />
             <rect x="30" y="62" width="10" height="8" className="head" />
-          </>
+          </g>
         )}
         {id === "docker" && (
-          <>
+          <g transform="translate(56 13.5) scale(0.7)">
             <rect x="34" y="44" width="132" height="22" rx="4" opacity="0.35" />
             <rect x="46" y="26" width="20" height="16" />
             <rect x="70" y="26" width="20" height="16" />
@@ -149,16 +192,16 @@ function Preview({ id, tone }: { id: GameId; tone: GameMeta["tone"] }) {
             <rect x="118" y="26" width="20" height="16" opacity="0.75" />
             <rect x="70" y="10" width="20" height="14" opacity="0.85" />
             <rect x="94" y="10" width="20" height="14" opacity="0.65" />
-          </>
+          </g>
         )}
         {id === "powershell" && (
-          <>
+          <g transform="translate(56 13.5) scale(0.7)">
             <rect x="20" y="14" width="160" height="62" rx="4" opacity="0.28" />
             <polygon points="32,26 48,36 32,46 32,40 40,36 32,32" />
             <rect x="56" y="32" width="76" height="8" opacity="0.8" />
             <rect x="32" y="54" width="118" height="6" opacity="0.45" />
             <rect x="56" y="64" width="24" height="6" className="head" />
-          </>
+          </g>
         )}
         {id === "breakout" && (
           <>
@@ -185,16 +228,7 @@ function Preview({ id, tone }: { id: GameId; tone: GameMeta["tone"] }) {
 
 export default function LoungePanel() {
   const [active, setActive] = useState<GameId | null>(null);
-  const [records, setRecords] = useState<Record<GameId, number>>({
-    tetris: 0,
-    snake: 0,
-    breakout: 0,
-    terraformer: 0,
-    vim: 0,
-    linux: 0,
-    docker: 0,
-    powershell: 0,
-  });
+  const [records, setRecords] = useState(NO_RECORDS);
   const [msg, setMsg] = useState("");
 
   useEffect(() => {
@@ -222,20 +256,11 @@ export default function LoungePanel() {
   }, []);
 
   const refreshRecords = useCallback(async () => {
-    const next: Record<GameId, number> = {
-      tetris: 0,
-      snake: 0,
-      breakout: 0,
-      terraformer: 0,
-      vim: 0,
-      linux: 0,
-      docker: 0,
-      powershell: 0,
-    };
+    const next: Record<GameId, number> = { ...NO_RECORDS };
     await Promise.all(
       ALL_IDS.map(async (g) => {
         try {
-          const rows = (await (await fetch(`/api/lounge/scores?game=${g}&limit=1`)).json()) as {
+          const rows = (await (await fetch(`/api/lounge/scores?game=${scoreName(g)}&limit=1`)).json()) as {
             score: number;
           }[];
           next[g] = rows[0]?.score ?? Number(localStorage.getItem(`st_${g}_best`) || "0");
@@ -256,7 +281,7 @@ export default function LoungePanel() {
     const key = `st_${active}_best`;
     const prev = Number(localStorage.getItem(key) || "0");
     if (score > prev) localStorage.setItem(key, String(score));
-    if (isTerminalKind(active)) {
+    if (isTerminalKind(active) || isCourse(active)) {
       setMsg(`${t("lounge_xp")} · ${score}`);
       void refreshRecords();
       return;
@@ -304,6 +329,7 @@ export default function LoungePanel() {
         {active === "vim" && (
           <VimGame onLobby={backToLobby} onScore={onScore} />
         )}
+        {isCourse(active) && <CoursePanel id={active} onLobby={backToLobby} onScore={onScore} />}
         {isTerminalKind(active) && (
           <TerminalTrainer kind={active} record={records[active]} onLobby={backToLobby} onScore={onScore} />
         )}

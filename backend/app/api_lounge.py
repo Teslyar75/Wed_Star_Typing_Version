@@ -71,8 +71,12 @@ def top_scores(game: str | None = None, limit: int = 20, db: Session = Depends(g
 
 
 class TermExecIn(BaseModel):
-    cmd: str = Field(default="", max_length=500)
+    cmd: str = Field(default="", max_length=1000)
     mission_id: str | None = Field(default=None, max_length=32)
+
+
+class TermMissionIn(BaseModel):
+    mission_id: str = Field(max_length=32)
 
 
 class TermResetIn(BaseModel):
@@ -89,8 +93,8 @@ def _check_kind(kind: str) -> str:
 def _terminal_call(operation, *args, **kwargs) -> dict:
     try:
         return operation(*args, **kwargs)
-    except term_eng.TrainerContentUnavailable as exc:
-        raise HTTPException(503, str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(404, "unknown mission") from exc
 
 
 @router.get("/terminal/{kind}/state")
@@ -138,6 +142,26 @@ def terminal_exec(
         )
         db.commit()
     return res
+
+
+@router.post("/terminal/{kind}/mission")
+def terminal_mission(
+    kind: str,
+    body: TermMissionIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    return _terminal_call(term_eng.start_mission, db, pilot.id if pilot else None, _check_kind(kind), body.mission_id)
+
+
+@router.post("/terminal/{kind}/hint")
+def terminal_hint(
+    kind: str,
+    body: TermMissionIn,
+    db: Session = Depends(get_db),
+    pilot: Pilot | None = Depends(get_optional_pilot),
+) -> dict:
+    return _terminal_call(term_eng.next_tip, db, pilot.id if pilot else None, _check_kind(kind), body.mission_id)
 
 
 @router.post("/terminal/{kind}/reset")

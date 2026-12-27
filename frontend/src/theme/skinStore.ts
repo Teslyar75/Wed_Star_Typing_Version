@@ -73,13 +73,24 @@ export const useSkin = create<SkinState>((set) => ({
   },
 }));
 
-/** Старт кабины. preferBase=true — всегда «Звездолёт». */
-export function bootSkin(opts?: { preferBase?: boolean }) {
-  const id = opts?.preferBase ? "spaceship" : useSkin.getState().skin.id;
+/** Старт кабины: скин, выбранный в прошлый раз (как settings["skin"] десктопа). */
+export function bootSkin() {
+  let id = "spaceship";
   try {
-    if (opts?.preferBase) localStorage.setItem(KEY, "spaceship");
+    id = localStorage.getItem(KEY) || id;
   } catch {
     /* ignore */
   }
   useSkin.getState().setSkin(id);
+}
+
+/** Выбор в «Настройках»: сразу применить и запомнить у пилота, чтобы вход на другом устройстве дал тот же мир. */
+export function chooseSkin(id: string) {
+  useSkin.getState().setSkin(id);
+  void fetch("/api/pilots/me", {
+    method: "PATCH",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ skin: id }),
+  }).catch(() => undefined);
 }

@@ -1,13 +1,13 @@
-﻿/** Тренажёр VIM в вебе — паритет `stamina/lounge/vim_trainer.py`.
+/** Тренажёр VIM в вебе — паритет `stamina/lounge/vim_trainer.py`.
  * Уроки приходят из общей базы (`/api/lounge/trainers/vim/lessons`).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { t } from "../../i18n";
 import GameShell from "../GameShell";
 import { useFieldSize } from "../useFieldSize";
-import { gridText, initFromGrid, type VimState } from "./engine";
-import { processKey } from "./operations";
-import { checkExpect, type CheckContext, type Expect } from "./lessons";
+import { gridText } from "./engine";
+import { type Expect } from "./lessons";
+import { press, startSession, type Session } from "./session";
 import VimReference, { type VimTopic } from "./VimReference";
 import "./vim.css";
 
@@ -22,7 +22,13 @@ export type VimLesson = {
   focus?: string[];
   expect?: Expect;
   goal_pos?: [number, number];
+  cursor?: [number, number];
+  word_targets?: [number, number][];
+  line_targets?: [number, number][];
+  delete_targets?: [number, number][];
   target?: string;
+  /** Нажатий у опытного пользователя. */
+  par?: number;
   exam?: boolean;
   hints?: string[];
 };
@@ -57,6 +63,7 @@ const MODULES = [
   { size: 5, title: "Поиск и замена" },
   { size: 4, title: "Автоматизация" },
   { size: 4, title: "Практикум и экзамен" },
+  { size: 5, title: "Каждый день" },
 ];
 
 type Props = {
@@ -75,7 +82,8 @@ const SPECIAL: Record<string, string> = {
 };
 
 export default function VimTrainer({ lessons, topics = [], completed, onComplete, onLobby }: Props) {
-  const [index, setIndex] = useState(0);
+  // Продолжаем с первого непройденного урока, а не с начала курса
+  const [index, setIndex] = useState(() => Math.max(0, lessons.findIndex((_, i) => !completed.includes(i))));
   const [reference, setReference] = useState(false);
   const [sandbox, setSandbox] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -88,25 +96,13 @@ export default function VimTrainer({ lessons, topics = [], completed, onComplete
   const field = useFieldSize(gridRef);
   const lesson = sandbox ? PRACTICE_LESSON : lessons[index];
   const isExam = Boolean(lesson?.exam);
-  const stateRef = useRef<VimState | null>(null);
-  const ctxRef = useRef<CheckContext | null>(null);
-  const pendingCount = useRef("");
+  const sessionRef = useRef<Session | null>(null);
   const handlerRef = useRef<(e: KeyboardEvent) => void>(() => undefined);
 
   const resetLesson = useCallback(
     (item: VimLesson | undefined) => {
       if (!item) return;
-      const state = initFromGrid(item.grid ?? []);
-      stateRef.current = state;
-      ctxRef.current = {
-        state,
-        targets: [],
-        keyLog: [],
-        typedCommands: [],
-        macros: {},
-        macroReplayed: false,
-      };
-      pendingCount.current = "";
+      sessionRef.current = startSession(item);
       setMessage(item.hint ?? "");
       setMessageOk(false);
       setVersion((v) => v + 1);
@@ -121,7 +117,8 @@ export default function VimTrainer({ lessons, topics = [], completed, onComplete
 
   const finish = useCallback(() => {
     if (!lesson) return;
-    setMessage(t("vim_lesson_done"));
+    const keys = sessionRef.current?.strokes ?? 0;
+    setMessage(`${t("vim_lesson_done")} · ⌨ ${keys}${lesson.par ? ` / ${lesson.par}` : ""}`);
     setMessageOk(true);
     onComplete(index);
   }, [lesson, onComplete]);
@@ -146,37 +143,15 @@ export default function VimTrainer({ lessons, topics = [], completed, onComplete
 
   const applyKey = useCallback(
     (raw: string, ctrl: boolean) => {
-      const state = stateRef.current;
-      const ctx = ctxRef.current;
-      if (!state || !ctx || !lesson) return;
-
+      const session = sessionRef.current;
       const key = SPECIAL[raw] ?? raw;
-      if (!key) return;
-
-      if (key === "?" && state.mode === "NORMAL") {
-        showHint();
-        return;
-      }
-
-      // Счётчик — как на десктопе: цифры копятся до команды.
-      if (/^[1-9]$/.test(key)) {
-        pendingCount.current += key;
-        state.pendingCount = pendingCount.current;
-        setVersion((v) => v + 1);
-        return;
-      }
-      state.pendingCount = pendingCount.current;
-      pendingCount.current = "";
-
-      ctx.keyLog.push(key);
-      if (/^[a-zA-Z]$/.test(key) || key.length > 1) ctx.typedCommands.push(key);
-      processKey(state, key, ctrl);
+      if (!session || !lesson || !key) return;
+      const result = press(session, key, ctrl);
+      if (result === "hint") showHint();
       setVersion((v) => v + 1);
-
-      if (completed.includes(index)) return;
-      if (checkExpect(lesson.expect ?? {}, ctx)) finish();
+      if (result === "done" && !sandbox) finish();
     },
-    [lesson, index, completed, finish],
+    [lesson, finish, sandbox, showHint],
   );
 
   const onKey = (e: KeyboardEvent) => {
@@ -230,7 +205,7 @@ export default function VimTrainer({ lessons, topics = [], completed, onComplete
     return () => window.removeEventListener("keydown", listener);
   }, []);
 
-  const state = stateRef.current;
+  const state = sessionRef.current?.state ?? null;
   const rows = useMemo(() => (state ? gridText(state) : []), [state, version]);
   const pos = state ? [state.x, state.y] : [0, 0];
   const mode = state?.mode ?? "NORMAL";

@@ -37,6 +37,9 @@ type Props = {
   onBook: () => void;
   onLibrary: () => void;
   onTrainer: (code: string) => void;
+  /** Коды тренировки дня и длительность — подписи карточек, как на десктопе. */
+  today: string[];
+  minutes: Record<string, number>;
 };
 
 function CompRing({ avg }: { avg: number | null }) {
@@ -120,6 +123,8 @@ export default function SpeedOverview({
   onBook,
   onLibrary,
   onTrainer,
+  today,
+  minutes,
 }: Props) {
   const readPct = book.totalWords > 0 ? Math.round((100 * book.readWord) / book.totalWords) : 0;
   const typePct =
@@ -214,17 +219,20 @@ export default function SpeedOverview({
         </aside>
       </div>
 
-      <h3 className="sr-trainers-title">{t("sr_trainers")}</h3>
+      <h3 className="sr-trainers-title">{t("ТРЕНАЖЁРЫ ОБЗОРА")}</h3>
       <div className="sr-trainers" data-nav-group="sr-trainers">
         {trainers.map((tr) => (
           <button
             key={tr.code}
             type="button"
-            className={`sr-trainer ${tr.ready ? "ready" : "soon"}`}
+            className={`sr-trainer ${tr.ready ? "ready" : "soon"}${today.includes(tr.code) ? " today" : ""}`}
             disabled={!tr.ready}
             onClick={() => tr.ready && onTrainer(tr.code)}
           >
-            <span className="sr-tr-code">{tr.code}</span>
+            <span className="sr-tr-code">
+              {t("{0} мин").replace("{0}", String(minutes[tr.code] ?? 0))}
+              {today.includes(tr.code) ? ` · ${t("СЕГОДНЯ")}` : ""}
+            </span>
             <strong className="sr-tr-title">{tr.title}</strong>
             <span className="muted sr-tr-desc">{tr.desc}</span>
             <span className={`sr-tr-best ${tr.ready ? "ok" : ""}`}>

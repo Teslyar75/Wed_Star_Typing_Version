@@ -4,6 +4,8 @@
  * а подготовка текста не режет чужие слова как склейки («acabo» → «a cabo»).
  */
 
+import { readPlace, type PathTitle } from "../languages/pathApi";
+
 export const CARD_LANGS = ["en", "de", "fr", "es", "it"] as const;
 export type CardLang = (typeof CARD_LANGS)[number];
 export const PER_WORD = [1, 2, 3, 5] as const;
@@ -13,6 +15,8 @@ export type CardSentence = { slug: string; word: string; en: string; ru: string;
 export type CardSource = { id: string; name: string; count: number };
 export type CardPage = {
   lang: string;
+  /** урок «Пути», на котором стоит пилот */
+  lesson?: (PathTitle & { level: string; count: number }) | null;
   source: string;
   sources: CardSource[];
   total: number;
@@ -24,11 +28,14 @@ export async function fetchCardSentences(
   lang: string,
   p: { source: string; perWord: number; offset: number; limit: number },
 ): Promise<CardPage> {
+  const place = readPlace(lang);
   const q = new URLSearchParams({
     source: p.source,
     per_word: String(p.perWord),
     offset: String(p.offset),
     limit: String(p.limit),
+    level: place.level,
+    n: String(place.n),
   });
   const r = await fetch(`/api/typing-cards/${lang}?${q}`, { credentials: "include" });
   if (!r.ok) throw new Error(await r.text());
@@ -75,6 +82,18 @@ export function lookupCards(text: string | null | undefined): CardText | null {
   for (const l of new Set(hits)) byLang.set(memory[l]![0], (byLang.get(memory[l]![0]) || 0) + 1);
   const lang = [...byLang].sort((a, b) => b[1] - a[1])[0]![0];
   return { lang, known: new Map(hits.map((l) => [l, { tr: memory[l]![1], trLang: memory[l]![2] }])) };
+}
+
+/**
+ * Текст — практика по карточкам: его место не запоминается, книга остаётся на борту.
+ * Считаем и по знакам: книга одной строкой с дописанными предложениями остаётся книгой.
+ */
+export function isCardsText(text: string | null | undefined): boolean {
+  const c = lookupCards(text);
+  if (!c) return false;
+  const lines = (text || "").split("\n").map(oneLine);
+  const size = (ls: string[]) => ls.reduce((n, l) => n + l.length, 0);
+  return size(lines.filter((l) => c.known.has(l))) * 2 >= size(lines);
 }
 
 /** Склейки ищутся по русскому и английскому словарю — чужие предложения он портит. */

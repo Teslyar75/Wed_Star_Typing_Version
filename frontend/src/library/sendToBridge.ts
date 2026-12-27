@@ -1,10 +1,10 @@
 /**
  * Отправить книгу библиотеки в слепую печать (мостик): берётся подготовленный текст
  * (/prepared — те же фильтры подготовки: регистр, пробелы, пунктуация, склейка слов),
- * позиция печати сохраняется, если это та же книга. Возвращает текст ошибки или null.
+ * печать продолжается с места, где эту книгу оставили. Возвращает текст ошибки или null.
  */
 import { t } from "../i18n";
-import { PENDING_CARGO_KEY, loadCargoBoard, saveCargoBoard } from "../cargo/processText";
+import { PENDING_CARGO_KEY, loadCargoBoard, saveCargoBoard, typingPlace } from "../cargo/processText";
 
 export async function sendTextToBridge(it: {
   textId: number;
@@ -25,7 +25,8 @@ export async function sendTextToBridge(it: {
   }
   const board = loadCargoBoard();
   const sameBook = board?.textId === it.textId && board.text === body;
-  const index = sameBook && board.index > 0 && board.index < body.length ? board.index : 0;
+  const place = typingPlace(body) || (sameBook ? board.index : 0);
+  const index = place > 0 && place < body.length ? place : 0;
   const title = prep.title || it.title || "";
   saveCargoBoard({ text: body, original: original || body, index, textId: it.textId, title });
   sessionStorage.setItem(

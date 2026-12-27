@@ -30,6 +30,23 @@ def test_sentences_of_studied_words(words, clock):  # noqa: F811
     assert words.get("/api/typing-cards/xx").status_code == 404
 
 
+def test_sentences_of_the_current_lesson(me):  # noqa: F811
+    url = "/api/typing-cards/en"
+
+    def ask(n, **kw):
+        return me.get(url, params={"source": "lesson", "level": "A1", "n": n, "limit": 100, **kw}).json()
+
+    first, second = ask(1), ask(2)
+    assert (first["source"], first["lesson"]["level"], first["lesson"]["index"]) == ("lesson", "A1", 1)
+    assert second["lesson"]["index"] == 2
+    for page, n in ((first, 1), (second, 2)):
+        labels = {it["label"] for b in me.get(f"/api/languages/en/path/A1/{n}").json()["blocks"] for it in b["items"]}
+        assert page["items"] and {i["word"] for i in page["items"]} <= labels
+    assert {i["en"] for i in first["items"]} != {i["en"] for i in second["items"]}
+    fresh = me.get(url, params={"source": "lesson"}).json()          # в «Путь» ещё не заходили
+    assert (fresh["lesson"]["level"], fresh["lesson"]["index"]) == ("A1", 1)
+
+
 @needs_desktop
 def test_foreign_language_uses_its_own_words(me, clock):  # noqa: F811
     j = me.get("/api/typing-cards/de").json()

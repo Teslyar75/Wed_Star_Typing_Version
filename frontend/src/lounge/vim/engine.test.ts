@@ -68,8 +68,8 @@ describe("правка", () => {
 });
 
 describe("регистры и отмена", () => {
-  it("p вставляет регистр после курсора — как на десктопе", () => {
-    expect(run(["copy", "next"], ["y", "y", "p"]).text).toEqual(["ccopyopy", "next"]);
+  it("yyp кладёт копию строки ниже — как в настоящем VIM и на десктопе", () => {
+    expect(run(["copy", "next"], ["y", "y", "p"]).text).toEqual(["copy", "copy", "next"]);
   });
 
   it("u отменяет, Ctrl+r возвращает", () => {

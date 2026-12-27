@@ -17,6 +17,18 @@
   flex: none;
   flex-wrap: wrap;
 }
+/* широкое окно: список слева, редактор справа (stamina/docs_screen.py) */
+@media (min-width: 1101px) {
+  .docs-panel { flex-direction: row; gap: 0.6rem; }
+  .docs-panel > .docs-side { flex: 0 0 min(23rem, 30%); }
+  .docs-blank, .docs-editor { flex: 1 1 0; min-width: 0; }
+}
+.docs-side, .docs-blank, .docs-panel > .docs-editor { display: flex; flex-direction: column; gap: 6px; min-height: 0; padding: 0.7rem 0.9rem; }
+.docs-side { flex-grow: 1; }
+.docs-panel h3 { margin: 0; }
+.docs-row.on { border-color: var(--st-cyan); }
+.docs-side .docs-row { flex-direction: column; justify-content: center; gap: 2px; align-items: stretch; }
+.docs-side .docs-row-title { flex: none; }
 .docs-status { font-size: 12px; opacity: 0.85; }
 .docs-status.err, .docs-status.conflict { color: #e6c45c; }
 .docs-status.ok { color: #6fbf73; }
@@ -97,7 +109,7 @@
   padding: 6px 10px;
   border: 1px solid rgba(127, 200, 255, 0.22);
   border-radius: 6px;
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--st-bg2, rgba(0, 0, 0, 0.35));
   display: flex;
   align-items: center;
   gap: 10px;
@@ -140,7 +152,7 @@
   font: inherit;
   font-size: 12px;
   padding: 4px 6px;
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--st-bg2, rgba(0, 0, 0, 0.35));
   border: 1px solid rgba(127, 200, 255, 0.25);
   border-radius: 6px;
   color: inherit;
@@ -150,7 +162,7 @@
   flex: none;
   font: inherit;
   padding: 6px 8px;
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--st-bg2, rgba(0, 0, 0, 0.35));
   border: 1px solid rgba(127, 200, 255, 0.25);
   border-radius: 6px;
   color: inherit;
@@ -162,7 +174,7 @@
   font: inherit;
   line-height: 1.45;
   padding: 8px;
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--st-bg2, rgba(0, 0, 0, 0.35));
   border: 1px solid rgba(127, 200, 255, 0.25);
   border-radius: 6px;
   color: inherit;
@@ -171,6 +183,13 @@
 .docs-preview img { max-width: 100%; height: auto; }
 .docs-preview table { border-collapse: collapse; }
 .docs-preview td, .docs-preview th { border: 1px solid rgba(127, 200, 255, 0.35); padding: 2px 6px; }
+.docs-pics { flex: none; display: flex; gap: 8px; overflow-x: auto; max-height: 104px; }
+.docs-pics figure { flex: none; margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.docs-pics figure > button { padding: 0; height: 66px; min-width: 60px; background: #fff; border: 1px solid var(--st-line, #15314d); cursor: pointer; }
+.docs-pics figure > button:focus-visible { outline: 2px solid var(--st-cyan, #7ec8ff); }
+.docs-pics img { display: block; height: 64px; max-width: 150px; object-fit: contain; }
+.docs-pics figcaption { display: flex; gap: 2px; }
+.docs-pics .btn { font-size: 11px; padding: 2px 6px; }
 .docs-pager {
   display: flex;
   gap: 8px;

@@ -78,8 +78,9 @@ describe("макросы", () => {
     processKey(state, "x");
     processKey(state, "q");
     expect(state.macros.a).toEqual(["x"]);
-    processKey(state, "@");
     expect(gridText(state)).toEqual(["bcabc"]);
+    processKey(state, "@");
+    expect(gridText(state)).toEqual(["cabc"]);
     expect(state.macroReplayed).toBe(true);
   });
 

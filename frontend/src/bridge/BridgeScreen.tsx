@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isTextEditTarget } from "../shell/keyboardNav";
 import { DONE, ERROR, TypingEngine } from "../typing/engine";
 import { FINGER_COLORS, HOME_BUMPS, keyForChar, MOD_FINGER, ROWS } from "../typing/layouts";
-import { t, onLangChange, getLang } from "../i18n";
+import { t, tf, onLangChange, getLang } from "../i18n";
 import { missionTitle, voiceLookup } from "../theme/voice";
 import {
+  clearTypingSession,
   loadCargoBoard,
   loadTypingSession,
   saveCargoBoard,
@@ -18,16 +19,28 @@ import { getTrStore, uplinkDst } from "../speedread/trCache";
 import Heatmap, { type KeyRate } from "./Heatmap";
 import { wordAt, wordCursor } from "./uplink";
 import { buildUplinkSegments, uplinkSegIndexAt, uplinkSourceAt, type UplinkSeg } from "./uplinkSegments";
-import AccRing from "./AccRing";
+import AccRing, { accColor } from "./AccRing";
+import StatLine from "./StatLine";
+import { useKit } from "../theme/kit";
 import SpeedGauge from "./SpeedGauge";
 import RhythmBar from "./RhythmBar";
-import MissionMiniPlaque, { type MissionBrief } from "./MissionMiniPlaque";
 import DebriefModal, { type DebriefData } from "./DebriefModal";
 import { useCabin } from "../settings/cabinStore";
 import { useZen } from "../zen/zenStore";
 import { setModalStack } from "../shell/routeStore";
 import ZenPortal from "../zen/ZenPortal";
 import { zt } from "../zen/zenI18n";
+
+type MissionBrief = {
+  id: string;
+  lang: string;
+  num: number;
+  title: string;
+  sector: string;
+  new: string;
+  goal: number;
+  best_stars?: number;
+};
 
 function WordSight({ word, cursor }: { word: string; cursor: number }) {
   if (!word) return <span className="sight-word-empty">—</span>;
@@ -83,6 +96,7 @@ export default function BridgeScreen() {
   const [tick, setTick] = useState(0);
   const [flash, setFlash] = useState(false);
   const [keyErr, setKeyErr] = useState(false);
+  const [wrongKey, setWrongKey] = useState("");
   const [pauseSub, setPauseSub] = useState("");
   const [status, setStatus] = useState(() => t("ready"));
   const [segStarts, setSegStarts] = useState<number[]>([]);
@@ -90,6 +104,10 @@ export default function BridgeScreen() {
     boot?.text ? buildUplinkSegments(boot.text, boot.original || null) : [],
   );
   const [activeDrill, setActiveDrill] = useState<string | null>(null);
+  /** Предложения из карточек: место не пишем, книга ждёт на борту. */
+  const [cards, setCards] = useState(false);
+  const cardsRef = useRef(cards);
+  cardsRef.current = cards;
   const [activeMission, setActiveMission] = useState<MissionBrief | null>(null);
   const [keyRates, setKeyRates] = useState<KeyRate[]>([]);
   const [showHeat, setShowHeat] = useState(false);
@@ -129,6 +147,7 @@ export default function BridgeScreen() {
   const duckOnType = useRadio((s) => s.duckOnType);
   const setDuck = useRadio((s) => s.setDuck);
   const duckTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const layout = useKit("bridge");
   const showKeyboard = useCabin((s) => s.keyboard);
   const showZones = useCabin((s) => s.zones);
   const showTranslator = useCabin((s) => s.translator);
@@ -287,10 +306,13 @@ export default function BridgeScreen() {
         original?: string;
         text_id?: number;
         title?: string;
+        cards?: boolean;
       };
       if (j.lang) setLang(j.lang);
       const isCargo = j.id === "cargo";
+      const isCards = isCargo && Boolean(j.cards);
       setActiveDrill(isCargo ? null : j.id);
+      setCards(isCards);
       if (isCargo) {
         setActiveMission(null);
       } else {
@@ -312,7 +334,7 @@ export default function BridgeScreen() {
       setUplinkSegs(isCargo ? buildUplinkSegments(j.text, orig || null) : []);
       setTextId(isCargo && j.text_id != null ? j.text_id : null);
       const idx = j.index && j.index > 0 && j.index < j.text.length ? j.index : 0;
-      if (isCargo) {
+      if (isCargo && !isCards) {
         saveCargoBoard({
           text: j.text,
           original: orig || j.text,
@@ -516,6 +538,25 @@ export default function BridgeScreen() {
     reloadEngine(j.text);
   };
 
+  /** После карточек — обратно к книге, ровно на её место. */
+  const onDebriefBook = () => {
+    const b = loadTypingSession();
+    if (!b) return;
+    setDebrief(null);
+    setCards(false);
+    setActiveDrill(null);
+    setActiveMission(null);
+    setDraft(b.text);
+    setCargoOriginal((b.original || "").trim());
+    setTextId(b.textId ?? null);
+    setSegStarts([]);
+    setEngine(
+      new TypingEngine(b.text, { index: b.index, typed: b.typed ?? b.index, errors: b.errors ?? 0, elapsed: b.elapsed ?? 0 }),
+    );
+    setStatus(t("ready"));
+    setTick((x) => x + 1);
+  };
+
   const onDebriefClose = () => {
     setDebrief(null);
     setStatus(t("flight_done"));
@@ -588,6 +629,8 @@ export default function BridgeScreen() {
     if (res === ERROR) {
       playError();
       showErrorFlash();
+      const shown = (c: string) => (c === " " ? "␣" : c);
+      setWrongKey(tf("wrong_key", shown(ch), shown(engine.current ?? "")));
     } else if (res === DONE) {
       playFinish();
       setStatus(t("finish"));
@@ -596,6 +639,7 @@ export default function BridgeScreen() {
       setKeyErr(false);
     } else {
       playClick();
+      setWrongKey("");
       setStatus(t("flying"));
       setFlash(false);
       setKeyErr(false);
@@ -610,7 +654,9 @@ export default function BridgeScreen() {
   const end = Math.min(engine.text.length, start + WINDOW);
   const slice = engine.text.slice(start, end);
   const cursorLocal = idx - start;
+  const aheadFrom = cursorLocal + (engine.finished ? 0 : 1);
   const highlight = keyForChar(engine.current, lang);
+  const finger = ROWS.flat().find(([id]) => id === highlight)?.[4];
 
   const stats = useMemo(() => {
     const t0 = now();
@@ -768,8 +814,12 @@ export default function BridgeScreen() {
 
   /* Автосохранение сессии груза — порт bridge.persist (session.json + cargo). */
   useEffect(() => {
-    if (activeDrill) return;
-    if (!engine.text || engine.finished) return;
+    if (activeDrill || cards || !engine.text) return;
+    if (engine.finished) {
+      /* текст пройден: в следующий раз он начнётся сначала */
+      if (loadCargoBoard()?.text === engine.text) clearTypingSession();
+      return;
+    }
     const tmr = window.setTimeout(() => {
       const prev = loadCargoBoard();
       saveCargoBoard({
@@ -783,7 +833,7 @@ export default function BridgeScreen() {
       });
     }, 400);
     return () => clearTimeout(tmr);
-  }, [activeDrill, engine.index, engine.typed, engine.errors, engine.text, engine.finished, cargoOriginal, textId]);
+  }, [activeDrill, cards, engine.index, engine.typed, engine.errors, engine.text, engine.finished, cargoOriginal, textId]);
 
   useEffect(() => {
     if (!activeDrill && engine.text && engine.text !== DEFAULT_DRAFT) noteBook(engine.index, engine.text.length);
@@ -792,7 +842,7 @@ export default function BridgeScreen() {
   /* Перед закрытием вкладки — force persist, как leave_current. */
   useEffect(() => {
     const flush = () => {
-      if (activeDrillRef.current) return;
+      if (activeDrillRef.current || cardsRef.current) return;
       const eng = engineRef.current;
       if (!eng.text || eng.finished) return;
       const prev = loadCargoBoard();
@@ -819,8 +869,37 @@ export default function BridgeScreen() {
     ? Boolean(sentTr && sentTr !== "…" && sentTr !== "—" && sentTr !== sightSource)
     : false;
 
+  /* одной строкой показания идут у «Неона» и «Сада»; в мастерской точность — отдельный манометр */
+  const inLine = layout === "line" || layout === "calm";
+  const goal = activeMission?.goal ?? 0;
+  const statusText = engine.finished ? status : engine.paused ? t("pause") : t(engine.started ? "flying" : "ready_short");
+  const accuracy = <AccRing value={stats.acc} title={t("accuracy_title")} sub={`${t("errors_of")} ${stats.err}`} />;
+  const rhythm = <RhythmBar value={stats.rhythm} />;
+  const readouts = (
+    <ul className="tele-list">
+      <li className="tele-time">
+        <span className="lab">{t("time")}</span>
+        <strong>{stats.elLabel}</strong>
+      </li>
+      <li className={stats.err ? "tele-err" : "tele-ok"}>
+        <span className="lab">{t("errors")}</span>
+        <strong>{stats.err}</strong>
+      </li>
+      <li className="tele-streak">
+        <span className="lab">{t("streak")}</span>
+        <strong>
+          {stats.streak} / {stats.bestStreak}
+        </strong>
+      </li>
+      <li className="tele-left">
+        <span className="lab">{t("remaining")}</span>
+        <strong>{stats.leftLabel}</strong>
+      </li>
+    </ul>
+  );
+
   return (
-    <section className="bridge bridge-cockpit">
+    <section className={`bridge bridge-cockpit bl-${layout}`}>
       {zen ? (
         <ZenPortal
           text={engine.text}
@@ -838,6 +917,7 @@ export default function BridgeScreen() {
           data={debrief}
           onRepeat={onDebriefRepeat}
           onNext={debrief.nextId ? onDebriefNext : undefined}
+          onBook={cards && !activeDrill && loadTypingSession() ? onDebriefBook : undefined}
           onRepair={debrief.weak.length || keyRates.length ? () => void onDebriefRepair() : undefined}
           onClose={onDebriefClose}
         />
@@ -846,27 +926,39 @@ export default function BridgeScreen() {
         <div className="route-head-left">
           <h2 className="route-title">
             {activeMission
-              ? `${t("missions")} · ${missionTitle(activeMission.num, activeMission.title, getLang())}`
+              ? tf(
+                  "mission_head",
+                  activeMission.lang.toUpperCase(),
+                  String(activeMission.num).padStart(2, "0"),
+                  missionTitle(activeMission.num, activeMission.title, getLang()),
+                )
               : `${t("own_text")} · ${t("cargo_run")}`}
           </h2>
-          <p className="muted">{t("progress_autosave")}</p>
+          <p className="muted">
+            {activeMission
+              ? tf("mission_sub", activeMission.sector.toLowerCase() || "—", activeMission.new.toUpperCase().split("").join(" ") || "—", goal, 92)
+              : cards && !activeDrill
+                ? t("cards_no_place")
+                : tf("cargo_sub", `${engine.text.slice(0, 40).trim()}…`)}
+          </p>
         </div>
-        {activeMission ? <MissionMiniPlaque mission={activeMission} /> : <div className="route-head-spacer" />}
         <div className="route-progress" aria-label={t("route_progress")}>
-          <span className="lab">{t("route_progress")}</span>
+          <div className="route-line">
+            <span className="lab">{t("route_progress")}</span>
+            <span className="route-meta">
+              {stats.done.toLocaleString()} / {stats.len.toLocaleString()} · {stats.pct}%
+            </span>
+          </div>
           <div className="route-bar">
             <div className="route-bar-fill" style={{ width: `${stats.pct}%` }} />
           </div>
-          <span className="route-meta">
-            {stats.done.toLocaleString()} / {stats.len.toLocaleString()} · {stats.pct}%
-          </span>
         </div>
       </header>
 
       <div className="nav-channel">
         <div className="nav-channel-top">
           <span className="lab">{t("nav_channel")}</span>
-          <span className={`flight-status ${engine.finished ? "done" : ""}`}>{status}</span>
+          <span className={`flight-status ${engine.finished ? "done" : engine.started ? "" : "wait"}`}>{statusText}</span>
         </div>
         <div
           className={`viewport sight-line ${flash ? "flash" : ""} ${engine.paused ? "is-paused" : ""}`}
@@ -874,13 +966,15 @@ export default function BridgeScreen() {
         >
           {/* Прицел фиксирован по центру — буквы проходят сквозь него (Viewport.redraw) */}
           <div className="sight-left typed" aria-hidden>
-            {slice.slice(0, cursorLocal)}
+            <span className="far">{slice.slice(0, Math.max(0, cursorLocal - 10))}</span>
+            {slice.slice(Math.max(0, cursorLocal - 10), cursorLocal)}
           </div>
           <span className={`cursor ${sightOn ? "sight-crosshair" : "sight-underline"}`}>
             {engine.current ?? (engine.finished ? "¶" : " ")}
           </span>
           <div className="sight-right ahead" aria-hidden>
-            {slice.slice(cursorLocal + (engine.finished ? 0 : 1))}
+            {slice.slice(aheadFrom, aheadFrom + 14)}
+            <span className="far">{slice.slice(aheadFrom + 14)}</span>
           </div>
           {engine.paused ? (
             <div className="bridge-pause-overlay" aria-live="polite">
@@ -896,7 +990,7 @@ export default function BridgeScreen() {
             className="ghost-input"
             onKeyDown={onKey}
             onBlur={() => {
-              if (!engine.finished && !engine.paused) enterPause(t("pause_focus"));
+              if (engine.started && !engine.finished && !engine.paused) enterPause(t("pause_focus"));
             }}
             autoComplete="off"
             autoCorrect="off"
@@ -905,9 +999,27 @@ export default function BridgeScreen() {
           />
         </div>
 
-        {showTranslator && (
+        <div className="channel-foot">
+          <span style={{ color: finger == null ? undefined : FINGER_COLORS[finger] }}>{finger == null ? "" : `▸ ${t(`finger_${finger}`)}`}</span>
+          {wrongKey ? (
+            <span className="wrong-key">{wrongKey}</span>
+          ) : !engine.started && !engine.finished && !engine.paused ? (
+            <span className="start-hint">{t("type_start")}</span>
+          ) : null}
+        </div>
+      </div>
+
+        {showTranslator && (!activeMission || uplinkOn) && (
           <div className="uplink sight-uplink">
-            <div className="uplink-title">{voiceLookup("uplink_tag", getLang()) ?? "UPLINK"} // {t("uplink")}</div>
+            <span className="uplink-amber-tick" aria-hidden />
+            <div className="uplink-head">
+              <div className="uplink-title">
+                {voiceLookup("uplink_tag", getLang()) ?? "UPLINK"} // {t("uplink")}
+                {uplinkOn ? ` \u00a0 ${(uplinkSegs[0]?.lang || "en").toUpperCase()} → ${uplinkDst(uplinkSegs[0]?.lang || "en").toUpperCase()}` : ""}
+              </div>
+              {sightIsTranslation ? <div className="uplink-status">{t("uplink_ok")}</div> : null}
+            </div>
+            <p className="uplink-source">{uplinkOn ? sightSource : ""}</p>
             <div className="sight-box">
               <div className="sight-tick top" aria-hidden />
               <WordSight word={sightWord} cursor={sightCursor} />
@@ -926,14 +1038,36 @@ export default function BridgeScreen() {
             <p className={`sight-sentence ${sightIsTranslation ? "" : "muted"}`}>{sightSentence || "—"}</p>
           </div>
         )}
-      </div>
 
       <div className="instruments">
-        <aside className="inst-panel inst-engine">
-          <h3>{t("engine")}</h3>
-          <SpeedGauge value={stats.live} avg={stats.cpm} wpm={stats.wpm} title={t("speed_label")} unit={t("cpm_unit")} />
-          <RhythmBar value={stats.rhythm} />
-        </aside>
+        {inLine ? (
+          <StatLine
+            quiet={layout === "calm"}
+            stats={[
+              { key: "speed", title: t("speed_label"), value: `${Math.round(stats.live)}${goal ? ` / ${goal}` : ""}`,
+                color: goal && stats.live >= goal ? "var(--st-ok)" : "var(--st-cyan)" },
+              { key: "acc", title: t("accuracy_title"), value: stats.acc == null ? "—" : `${stats.acc.toFixed(1)}%`,
+                color: stats.acc == null ? "var(--st-muted)" : accColor(stats.acc) },
+              { key: "rhythm", title: t("rhythm_short"), value: stats.rhythm == null ? "—" : `${Math.round(stats.rhythm)}%` },
+              { key: "time", title: t("time"), value: stats.elLabel, color: "var(--st-cyan)" },
+              { key: "err", title: t("errors"), value: String(stats.err), color: stats.err ? "var(--st-error)" : "var(--st-ok)" },
+              { key: "streak", title: t("streak"), value: `${stats.streak} / ${stats.bestStreak}`, color: "var(--st-accent)" },
+              { key: "left", title: t("remaining"), value: stats.leftLabel },
+            ]}
+          />
+        ) : (
+          <aside className="inst-panel inst-engine">
+            <h3>{t("engine")}</h3>
+            <SpeedGauge value={stats.live} avg={stats.cpm} wpm={stats.wpm} goal={goal} />
+            {layout === "bench" ? null : rhythm}
+          </aside>
+        )}
+        {layout === "bench" ? (
+          <aside className="inst-panel inst-dial">
+            <h3>{t("telemetry")}</h3>
+            {accuracy}
+          </aside>
+        ) : null}
 
         <aside className="inst-panel inst-keys">
           <h3>{t("finger_nav")}</h3>
@@ -957,11 +1091,11 @@ export default function BridgeScreen() {
                           ...(active
                             ? {}
                             : {
-                                ["--st-frame-line" as string]: isMod ? "var(--st-line)" : zone,
+                                ["--key-zone" as string]: isMod ? "var(--st-line-hi, var(--st-line))" : zone,
                                 ["--st-frame-fill" as string]: isMod
-                                  ? "color-mix(in srgb, var(--st-panel) 14%, transparent)"
+                                  ? "var(--st-panel)"
                                   : showZones
-                                    ? `color-mix(in srgb, ${zone} 18%, transparent)`
+                                    ? `color-mix(in srgb, ${zone} 18%, var(--st-panel))`
                                     : "color-mix(in srgb, var(--st-panel) 14%, transparent)",
                               }),
                         }}
@@ -979,18 +1113,6 @@ export default function BridgeScreen() {
           <div className="bridge-actions inst-actions">
             <button
               type="button"
-              className="hud-btn zen-enter"
-              title={zt("enter_title")}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                if (!engine.paused && engine.started) enterPause();
-                setZen(true);
-              }}
-            >
-              {zt("enter")} Ctrl+M
-            </button>
-            <button
-              type="button"
               className={`hud-btn ${engine.paused ? "amber" : ""}`}
               onMouseDown={(e) => {
                 /* не забирать фокус у ghost-input — иначе blur ставит паузу, а click её сразу снимает */
@@ -1006,22 +1128,26 @@ export default function BridgeScreen() {
             </button>
             <button
               type="button"
-              className="hud-btn amber"
+              className="hud-btn"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
                 reloadEngine(draft.includes("… (+") ? engine.text : draft);
                 inputRef.current?.focus();
               }}
             >
-              {t("again")} F5
+              ↻ {t("again")} F5
             </button>
             <button
               type="button"
-              className={`hud-btn ${showHeat ? "amber" : ""}`}
+              className="hud-btn zen-enter"
+              title={zt("enter_title")}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => setShowHeat((v) => !v)}
+              onClick={() => {
+                if (!engine.paused && engine.started) enterPause();
+                setZen(true);
+              }}
             >
-              {t("heatmap")}
+              ◯ {t("zen_dzen")} Ctrl+M
             </button>
             <button
               type="button"
@@ -1029,39 +1155,27 @@ export default function BridgeScreen() {
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => useZen.getState().toggle()}
             >
-              ◯ {t("zen_dzen")}  Ctrl+M
+              {zt("enter")}
+            </button>
+            <button
+              type="button"
+              className={`hud-btn heat-btn ${showHeat ? "amber" : ""}`}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setShowHeat((v) => !v)}
+            >
+              {t("heatmap")}
             </button>
           </div>
         </aside>
 
-        <aside className="inst-panel inst-tele">
-          <h3>{t("telemetry")}</h3>
-          <AccRing
-            value={stats.acc}
-            title={t("accuracy_title")}
-            sub={`${t("errors_of")} ${stats.err}`}
-          />
-          <ul className="tele-list">
-            <li className="tele-time">
-              <span className="lab">{t("time")}</span>
-              <strong>{stats.elLabel}</strong>
-            </li>
-            <li className={stats.err ? "tele-err" : "tele-ok"}>
-              <span className="lab">{t("errors")}</span>
-              <strong>{stats.err}</strong>
-            </li>
-            <li className="tele-streak">
-              <span className="lab">{t("streak")}</span>
-              <strong>
-                {stats.streak} / {stats.bestStreak}
-              </strong>
-            </li>
-            <li className="tele-left">
-              <span className="lab">{t("remaining")}</span>
-              <strong>{stats.leftLabel}</strong>
-            </li>
-          </ul>
-        </aside>
+        {inLine ? null : (
+          <aside className="inst-panel inst-tele">
+            <h3>{t(layout === "bench" ? "master_notes" : "telemetry")}</h3>
+            {layout === "bench" ? null : accuracy}
+            {readouts}
+            {layout === "bench" ? rhythm : null}
+          </aside>
+        )}
       </div>
 
       {showHeat && keyRates.length > 0 && <Heatmap rates={keyRates} lang={lang} />}

@@ -1,15 +1,16 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
-import { applyTheme } from "./theme/applyTheme";
+import { applyTheme, type SkinTheme } from "./theme/applyTheme";
 import { initI18n } from "./i18n/setup";
 import spaceship from "../../packages/themes/spaceship.json";
 import "./index.css";
 import "./theme/shapes.css";
 import "./viewportFit.css";
+import "./theme/kit.css";
 import { installNoWheelScroll } from "./shell/noWheelScroll";
 
-applyTheme(spaceship);
+applyTheme(spaceship as SkinTheme);
 installNoWheelScroll();
 
 async function boot() {

@@ -9,6 +9,8 @@ const OPT: AddEventListenerOptions = { capture: true, passive: false };
 const WHEEL_OK =
   [
     ".hud-select-menu",
+    // Документы: доска схемы сама масштабирует и сдвигает, у списков и полей своя прокрутка.
+    ".sch", ".sch *", ".sch-menu", ".sch-menu *", ".sch-dialog", ".sch-dialog *", ".docs-pics", ".docs-pics *",
     ".hud-select.open",
     ".top-bar-scroll",
     ".top-bar-scroll *",

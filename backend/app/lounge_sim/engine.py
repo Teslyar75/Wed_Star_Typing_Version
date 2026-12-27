@@ -12,9 +12,11 @@ from sqlalchemy.orm import Mapped, mapped_column, Session
 from app.content_db_source import _DbContentSource
 from app.db import Base
 from app.lounge_sim import docker_reference, linux_reference, powershell_reference
+from app.lounge_sim import terminal_missions as tm
 from app.lounge_sim.docker_sim import DockerSimulator
-from app.lounge_sim.missions import MISSIONS_BY_KIND
-from app.lounge_sim.terminal_sim import FakeTerminalSimulator
+from app.lounge_sim.linux_sim import HOME, LinuxSimulator
+from app.lounge_sim.ps_sim import PowerShellSimulator
+from app.lounge_sim.terminal_missions import MISSIONS_BY_KIND
 
 VALID_KINDS = ("linux", "docker", "powershell")
 
@@ -31,17 +33,16 @@ TITLE_BY_KIND = {
 }
 
 
-class TrainerContentUnavailable(RuntimeError):
-    def __init__(self, kind: str, section: str) -> None:
-        self.kind = kind
-        self.section = section
-        super().__init__(f"{kind} trainer {section} are not seeded in the shared database")
+SIM_BY_KIND = {"linux": LinuxSimulator, "docker": DockerSimulator, "powershell": PowerShellSimulator}
+Simulator = LinuxSimulator | DockerSimulator | PowerShellSimulator
 
 
 def _missions_from_database(kind: str) -> list[dict[str, Any]]:
     lessons = _DbContentSource().trainer_lessons(kind)
-    if not lessons:
-        raise TrainerContentUnavailable(kind, "missions")
+    # Новая установка с пустой базой или тексты прошлых выпусков (без подсказок): они описывают
+    # другие задания под теми же id. Пока базу не засеяли, берём миссии, с которыми поставляется сервер.
+    if not lessons or any("tips" not in lesson for lesson in lessons):
+        return list(MISSIONS_BY_KIND[kind])
 
     checks = {
         str(mission["id"]): mission["check"]
@@ -58,10 +59,7 @@ def _missions_from_database(kind: str) -> list[dict[str, Any]]:
 
 
 def _references_from_database(kind: str) -> list[dict[str, Any]]:
-    topics = _DbContentSource().trainer_references(kind)
-    if not topics:
-        raise TrainerContentUnavailable(kind, "references")
-    return topics
+    return _DbContentSource().trainer_references(kind) or REF_BY_KIND[kind].topics()
 
 
 def _completions_from_topics(kind: str, topics: list[dict[str, Any]]) -> list[str]:
@@ -114,38 +112,44 @@ def _get_or_create_row(db: Session, pilot_id: int | None, kind: str) -> Terminal
     return row
 
 
-def _load_sim(kind: str, state_json: str) -> FakeTerminalSimulator | DockerSimulator:
+def _load(kind: str, state_json: str) -> tuple[Simulator, dict[str, Any]]:
+    """Стенд и ход текущей миссии: {"mission", "log", "tips"}."""
+    run: dict[str, Any] = {"mission": "", "log": [], "tips": 0}
     if state_json:
         try:
             data = json.loads(state_json)
-            if kind == "docker":
-                return DockerSimulator.from_dict(data)
-            sim = FakeTerminalSimulator.from_dict(data)
-            calls = data.get("_calls")
-            if isinstance(calls, list):
-                sim.calls = [str(c) for c in calls[-80:]]
-            return sim
-        except Exception:
+            sim = SIM_BY_KIND[kind].from_dict(data)
+            sim.calls = [str(c) for c in data.get("_calls") or []]
+            return sim, {**run, **(data.get("_run") or {})}
+        except Exception:  # noqa: BLE001 — состояние прошлой версии: начинаем с чистого стенда
             pass
-    return DockerSimulator() if kind == "docker" else FakeTerminalSimulator()
+    return SIM_BY_KIND[kind](), run
 
 
-def _dump_sim(kind: str, sim: FakeTerminalSimulator | DockerSimulator) -> str:
+def _dump(sim: Simulator, run: dict[str, Any]) -> str:
     data = sim.to_dict()
-    if kind != "docker" and isinstance(sim, FakeTerminalSimulator):
-        data["_calls"] = list(sim.calls[-80:])
+    data["_calls"] = list(getattr(sim, "calls", []))[-80:]
+    data["_run"] = {**run, "log": run["log"][-60:]}
     return json.dumps(data, ensure_ascii=False)
 
 
-def _prompt_for(kind: str, sim: FakeTerminalSimulator | DockerSimulator) -> tuple[str, str]:
+def _prompt_for(kind: str, sim: Simulator) -> tuple[str, str]:
     if kind == "docker":
         return "~", "docker@ship:~$"
-    cwd = getattr(sim, "cwd", "/home/orion")
     if kind == "powershell":
-        win_cwd = "C:\\ship" if cwd == "/home/orion" else ("C:" + cwd.replace("/", "\\"))
-        return win_cwd, f"PS {win_cwd}>"
-    short = "~" if cwd == "/home/orion" else cwd
-    return cwd, f"orion@ship:{short}$"
+        return sim.cwd, f"PS {sim.cwd}>"
+    short = "~" + sim.cwd[len(HOME):] if sim.cwd.startswith(HOME) else sim.cwd
+    return sim.cwd, f"orion@ship:{short}$"
+
+
+def _begin(mission: dict[str, Any], sim: Simulator, run: dict[str, Any]) -> None:
+    """Начать миссию: подготовить стенд, забыть команды и подсказки предыдущей."""
+    run.update(mission=mission["id"], log=[], tips=0)
+    tm.prepare(mission, sim)
+
+
+def _find(missions: list[dict[str, Any]], mission_id: str | None) -> dict[str, Any] | None:
+    return next((m for m in missions if m["id"] == mission_id), None)
 
 
 def _completed_list(row: TerminalProgress) -> list[str]:
@@ -160,10 +164,9 @@ def get_state(db: Session, pilot_id: int | None, kind: str) -> dict[str, Any]:
     missions = _missions_from_database(kind)
     topics = _references_from_database(kind)
     row = _get_or_create_row(db, pilot_id, kind)
-    sim = _load_sim(kind, row.sim_state_json)
+    sim, _run = _load(kind, row.sim_state_json)
     done = set(_completed_list(row))
     cwd, prompt = _prompt_for(kind, sim)
-    ref = REF_BY_KIND[kind]
     missions_out = [
         {
             "id": m["id"],
@@ -171,7 +174,7 @@ def get_state(db: Session, pilot_id: int | None, kind: str) -> dict[str, Any]:
             "subtitle": m["subtitle"],
             "desc": m["desc"],
             "hint": m["hint"],
-            "expected": list(m.get("expected", [])),
+            "tips": len(m.get("tips") or []),
             "xp": int(m.get("xp", 30)),
             "done": m["id"] in done,
         }
@@ -237,58 +240,33 @@ def exec_command(
 ) -> dict[str, Any]:
     missions = _missions_from_database(kind)
     row = _get_or_create_row(db, pilot_id, kind)
-    sim = _load_sim(kind, row.sim_state_json)
+    sim, run = _load(kind, row.sim_state_json)
     done = _completed_list(row)
-    done_set = set(done)
+
+    # Без номера миссии — песочница: команды выполняются, но ничего не засчитывается
+    target = _find(missions, mission_id)
+    if target is not None and run["mission"] != target["id"]:
+        _begin(target, sim, run)
 
     cmd_clean = (cmd or "").strip()
-    if not cmd_clean:
-        cwd, prompt = _prompt_for(kind, sim)
-        return {
-            "output": "",
-            "exit_code": 0,
-            "cwd": cwd,
-            "prompt": prompt,
-            "solved": False,
-            "solved_mission_id": None,
-            "xp_gained": 0,
-            "completed_ids": done,
-            "score": int(row.score or 0),
-        }
-
-    output, exit_code = sim.execute(cmd_clean)
-
-    # Проверяем выбранную миссию (или первую незавершённую, если mission_id не указан)
-    target = None
-    if mission_id:
-        for m in missions:
-            if m["id"] == mission_id:
-                target = m
-                break
-    else:
-        for m in missions:
-            if m["id"] not in done_set:
-                target = m
-                break
-
-    solved = False
-    solved_id: str | None = None
-    xp_gained = 0
-    if target is not None:
-        try:
-            ok = bool(target["check"](sim, output))
-        except Exception:
-            ok = False
-        if ok:
-            solved = True
-            solved_id = target["id"]
-            if target["id"] not in done_set:
+    output, exit_code = sim.execute(cmd_clean) if cmd_clean else ("", 0)
+    solved, xp_gained, note, after = False, 0, "", ""
+    if target is not None and cmd_clean:
+        if exit_code == 0:
+            run["log"].append(cmd_clean)
+        solved = tm.solved(target, sim, output, run["log"])
+        if solved:
+            after = str(target.get("after") or "")
+            if target["id"] not in done:
                 done.append(target["id"])
-                xp_gained = int(target.get("xp", 30))
+                xp_gained = tm.reward(target, int(run["tips"]))
                 row.completed_json = json.dumps(done, ensure_ascii=False)
                 row.score = int(row.score or 0) + xp_gained
+            run.update(mission="", log=[], tips=0)
+        else:
+            note = tm.progress_note(target, run["log"])
 
-    row.sim_state_json = _dump_sim(kind, sim)
+    row.sim_state_json = _dump(sim, run)
     db.commit()
     db.refresh(row)
 
@@ -299,7 +277,9 @@ def exec_command(
         "cwd": cwd,
         "prompt": prompt,
         "solved": solved,
-        "solved_mission_id": solved_id,
+        "solved_mission_id": target["id"] if solved and target else None,
+        "after": after,
+        "note": note,
         "xp_gained": xp_gained,
         "completed_ids": done,
         "score": int(row.score or 0),
@@ -308,6 +288,41 @@ def exec_command(
         res["containers_count"] = len(sim.containers)
         res["images_count"] = len(sim.images)
     return res
+
+
+def start_mission(db: Session, pilot_id: int | None, kind: str, mission_id: str) -> dict[str, Any]:
+    """Открыть миссию: стенд для неё готов заранее, ещё до первой команды."""
+    target = _find(_missions_from_database(kind), mission_id)
+    if target is None:
+        raise KeyError(mission_id)
+    row = _get_or_create_row(db, pilot_id, kind)
+    sim, run = _load(kind, row.sim_state_json)
+    _begin(target, sim, run)
+    row.sim_state_json = _dump(sim, run)
+    db.commit()
+    cwd, prompt = _prompt_for(kind, sim)
+    return {"mission_id": target["id"], "cwd": cwd, "prompt": prompt}
+
+
+def next_tip(db: Session, pilot_id: int | None, kind: str, mission_id: str) -> dict[str, Any]:
+    """Подсказки по одной; после последней — решение. Снижают награду за миссию."""
+    target = _find(_missions_from_database(kind), mission_id)
+    if target is None:
+        raise KeyError(mission_id)
+    row = _get_or_create_row(db, pilot_id, kind)
+    sim, run = _load(kind, row.sim_state_json)
+    if run["mission"] != target["id"]:
+        _begin(target, sim, run)
+    tips = list(target.get("tips") or [])
+    if int(run["tips"]) < len(tips):
+        run["tips"] = int(run["tips"]) + 1
+        out = {"n": run["tips"], "total": len(tips), "tip": tips[run["tips"] - 1], "solution": []}
+    else:
+        run["tips"] = tm.SOLUTION
+        out = {"n": len(tips), "total": len(tips), "tip": "", "solution": list(target.get("expected") or [])}
+    row.sim_state_json = _dump(sim, run)
+    db.commit()
+    return out
 
 
 def reset_session(

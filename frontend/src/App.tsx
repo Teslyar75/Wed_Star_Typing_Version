@@ -10,6 +10,8 @@ import IdleSlideshow from "./idle/IdleSlideshow";
 import HelpDrawer from "./shell/HelpDrawer";
 import CommandPalette from "./shell/CommandPalette";
 import { bootSkin, useSkin } from "./theme/skinStore";
+import { useKit, zoneGlyph } from "./theme/kit";
+import ClassicHeader, { StatusBar } from "./shell/ClassicHeader";
 import { skinRank } from "./theme/voice";
 import { detectSpaceProfile } from "./fx/canvasBudget";
 import { t, setLang, getLang, onLangChange } from "./i18n";
@@ -23,7 +25,7 @@ import {
   handleTabNav,
   isTextEditTarget,
 } from "./shell/keyboardNav";
-import { ZONE_ORDER, homeTabForZone, isBridgeZone, zoneFromDigit, zoneOf, type ZoneId } from "./shell/zones";
+import { ZONE_ORDER, homeTabForZone, zoneFromDigit, zoneOf, type ZoneId, zoneKey } from "./shell/zones";
 import PathCrumbs from "./shell/PathCrumbs";
 import CompartmentHeader from "./shell/CompartmentHeader";
 import { useUiVariant } from "./shell/uiVariant";
@@ -37,7 +39,8 @@ import OrionCallButton from "./guide/OrionCallButton";
 import MarksCapture from "./orion/MarksCapture";
 import { useElementFullscreen } from "./shell/useElementFullscreen";
 import { clearDeepRoute } from "./shell/routeStore";
-import { COMM_UNREAD_EVENT } from "./comm/commApi";
+import { COMM_UNREAD_EVENT, type CommCounts } from "./comm/commApi";
+import MiniChat, { MiniChatButton } from "./comm/MiniChat";
 import RadioMinibar from "./radio/RadioMinibar";
 import RadioAudioHost from "./radio/RadioAudioHost";
 import MobileModuleWidget from "./mobileModule/MobileModuleWidget";
@@ -52,6 +55,8 @@ import TabErrorBoundary from "./shell/TabErrorBoundary";
 import UpdateBanner from "./update/UpdateBanner";
 
 const CockpitEntry = lazy(() => import("./auth/CockpitEntry"));
+const AgentWizard = lazy(() => import("./orion/AgentWizard"));
+import { useAgentWizard } from "./orion/agentWizardStore";
 import { applyImportClient } from "./auth/applyImportClient";
 const ASK_CREW_KEY = "st_ask_crew_on_start";
 
@@ -100,12 +105,13 @@ export default function App() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [spaceProfile, setSpaceProfile] = useState<SpaceProfile>(() =>
-    detectSpaceProfile(localStorage.getItem("st_space_profile")) || "full",
+    detectSpaceProfile(localStorage.getItem("st_space_profile")) || "frost",
   );
   const [muted, setMuted] = useState(() => soundsMuted());
   const [pilot, setPilot] = useState<PilotChip | null>(null);
-  const [commUnread, setCommUnread] = useState(0);
+  const [{ unread: commUnread, dm: dmUnread }, setCommUnread] = useState<CommCounts>({ unread: 0, dm: 0 });
   const [crewOpen, setCrewOpen] = useState(false);
+  const wizardOpen = useAgentWizard((s) => s.open);
   const [showAch, setShowAch] = useState(0);
   const [logPage, setLogPage] = useState<{ page: LogPage; n: number }>();
   const [, bump] = useState(0);
@@ -222,23 +228,22 @@ export default function App() {
 
   useEffect(() => {
     if (!pilotName) {
-      setCommUnread(0);
+      setCommUnread({ unread: 0, dm: 0 });
       return;
     }
     let stop = false;
     const tick = () => {
       void fetch("/api/comm/unread", { credentials: "include" })
-        .then((r) => (r.ok ? r.json() : { unread: 0 }))
-        .then((d: { unread?: number }) => {
-          if (!stop) setCommUnread(Number(d.unread) || 0);
+        .then((r) => (r.ok ? r.json() : {}))
+        .then((d: Partial<CommCounts>) => {
+          if (!stop) setCommUnread({ unread: Number(d.unread) || 0, dm: Number(d.dm) || 0 });
         })
         .catch(() => {
           /* гость / сеть — бейдж молчит */
         });
     };
     const onEvt = (e: Event) => {
-      const n = Number((e as CustomEvent).detail);
-      if (!stop && Number.isFinite(n)) setCommUnread(n);
+      if (!stop) setCommUnread((e as CustomEvent<CommCounts>).detail);
     };
     tick();
     const id = window.setInterval(tick, 15000);
@@ -254,16 +259,16 @@ export default function App() {
   const pilotRankRef = useRef<string | undefined>(undefined);
   pilotRankRef.current = pilot?.rank;
   useEffect(() => {
-    if (!pilotName || crewOpen) return;
+    if (!pilotName || crewOpen || wizardOpen) return; // гид ждёт, пока закроют вход и мастер
     const g = useGuide.getState();
     if (g.pilot !== pilotName) g.setPilot(pilotName);
     g.fire("first_launch", { skin: useSkin.getState().skin.id, onYes: () => setTab("bridge") });
     g.onEntry(pilotRankRef.current, { bridge: bridgeName() }, useSkin.getState().skin.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pilotName, crewOpen]);
+  }, [pilotName, crewOpen, wizardOpen]);
   // гид G2: первый вход в зону / подстраницу мостика (после first_launch, по общим лимитам)
   useEffect(() => {
-    if (!pilotName || crewOpen) return;
+    if (!pilotName || crewOpen || wizardOpen) return; // гид ждёт, пока закроют вход и мастер
     const tr = zoneTrigger(tab);
     if (!tr) return;
     const g = useGuide.getState();
@@ -271,7 +276,7 @@ export default function App() {
     // ждём, пока first_launch не будет показан (он «съедает» мостик и запускает лимит)
     if (!g.st.seen.includes("first_launch") && g.st.id !== "none") return;
     g.fire(tr, { skin: useSkin.getState().skin.id, vars: { zone: zoneName(tab) } });
-  }, [tab, pilotName, crewOpen]);
+  }, [tab, pilotName, crewOpen, wizardOpen]);
   const refreshPilot = useCallback(async (applySkin = true): Promise<boolean> => {
     try {
       const me = await fetch("/api/pilots/me", { credentials: "include" });
@@ -307,11 +312,12 @@ export default function App() {
     if (new URLSearchParams(window.location.search).get("crew") === "0") {
       localStorage.setItem(ASK_CREW_KEY, "0");
     }
-    bootSkin({ preferBase: true });
+    bootSkin();
     useCabin.getState().hydrate();
-    if (!localStorage.getItem("st_space_profile")) {
-      localStorage.setItem("st_space_profile", "full");
-      setSpaceProfile("full");
+    /* «Живой космос» по умолчанию выключен, как на десктопе. Раньше сайт включал его сам, не спрашивая. */
+    if (localStorage.getItem("st_space_v") !== "2") {
+      localStorage.setItem("st_space_v", "2");
+      setProfile("frost");
     }
     void (async () => {
       const hasPilot = await refreshPilot();
@@ -430,6 +436,28 @@ export default function App() {
   }, []);
 
 
+  const toggleSound = () => {
+    setMuted(!muted);
+    setSoundsMuted(!muted);
+  };
+  /* F8: меню отсеков значками или с подписями — как nav_collapsed десктопа */
+  const [navOpen, setNavOpen] = useState(() => localStorage.getItem("st_nav_open") === "1");
+  const toggleNav = useCallback(() => {
+    setNavOpen((v) => {
+      localStorage.setItem("st_nav_open", v ? "0" : "1");
+      return !v;
+    });
+  }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "F8" || e.ctrlKey || e.altKey || e.metaKey) return;
+      e.preventDefault();
+      toggleNav();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [toggleNav]);
+
   const switchLang = (code: string) => {
     setLang(code);
     setLangState(code);
@@ -450,20 +478,47 @@ export default function App() {
     label: zoneLabel(id),
   }));
 
-  const bridgeSubs: { id: Tab; label: string }[] = [
-    { id: "missions", label: t("missions") },
-    { id: "cargo", label: t("own_text") },
-    { id: "log", label: t("flight_log") },
-    { id: "bridgeSettings", label: t("bridge_settings") },
-  ];
 
   const activeZone = zoneOf(tab);
+  const kitNav = useKit("nav");
+  const classic = !alt && !experienced;
+  const navSide = classic ? kitNav : "top";
+  const icons = classic && !navOpen;
   const wallUrl = alt ? wallpaperUrl(skin.id, activeZone) : null;
 
+  /* где меню отсеков, решает мир скина: сверху, столбцом слева или снизу (cockpit.py _build_classic_chrome) */
+  const zonesNav = (
+    <nav
+      className={`top-nav nav-${navSide} ${icons ? "nav-icons" : ""}`}
+      aria-label="zones"
+      role="tablist"
+      data-nav-group="tabs"
+    >
+      {zoneTabs.map((x) => (
+        <button
+          key={x.id}
+          type="button"
+          aria-label={x.label}
+          role="tab"
+          data-zone={x.id}
+          data-tab={x.id}
+          data-nav-menu="1"
+          aria-selected={activeZone === x.id}
+          className={`nav-tab ${activeZone === x.id ? "on" : ""} ${x.id === "comm" && commUnread > 0 && activeZone !== "comm" ? "unread" : ""}`}
+          data-comm-unread={x.id === "comm" ? String(commUnread) : undefined}
+          onClick={() => setZone(x.id)}
+        >
+          {classic ? <i aria-hidden>{zoneGlyph(skin.id, x.id)}</i> : null}
+          <span>{x.label}{icons && zoneKey(x.id) ? ` · Ctrl+${zoneKey(x.id)}` : ""}</span>
+        </button>
+      ))}
+    </nav>
+  );
+
   return (
-    <div className={`cockpit cockpit-desktop ${experienced ? "is-experienced" : ""} ${zenith ? "is-zenith" : ""}`} data-skin={skin.id}>
+    <div className={`cockpit cockpit-desktop ${experienced ? "is-experienced" : ""} ${zenith ? "is-zenith" : ""}`} data-skin={skin.id} data-nav={classic ? navSide : undefined} data-nav-open={classic && navOpen ? "1" : undefined}>
       <MarksCapture tab={tab} />
-      {starsOn && (
+      {starsOn && spaceProfile !== "frost" && (
         <div
           className={`space-bg space-bg-${spaceProfile} skin-bg skin-bg-${bgEngineOf(skin)}`}
           aria-hidden
@@ -472,7 +527,7 @@ export default function App() {
           <SkinBackground
             key={`skin-bg-${skin.id}-${skinGen}-${spaceProfile}`}
             skin={skin}
-            profile={spaceProfile === "frost" ? "frost" : spaceProfile === "light" ? "light" : "full"}
+            profile={spaceProfile}
           />
         </div>
       )}
@@ -512,7 +567,46 @@ export default function App() {
         />
       ) : null}
 
-      {!experienced ? (
+      {classic ? (
+        <ClassicHeader
+          tab={tab}
+          onJump={setTab}
+          navOpen={navOpen}
+          onNav={toggleNav}
+          nav={icons && navSide !== "left" ? zonesNav : null}
+          radio={<RadioMinibar onOpen={() => setTab("radio")} />}
+          orion={<OrionCallButton />}
+          more={
+            <>
+              <button type="button" className="hud-btn" onClick={() => setHelpOpen((v) => !v)}>
+                ? {t("help")} · F1
+              </button>
+              <SlideshowButton />
+              {fullscreen ? null : <FullscreenButton fullscreen={fullscreen} onToggle={toggleFullscreen} />}
+              <button type="button" className={`hud-btn ${muted ? "" : "on"}`} onClick={toggleSound}>
+                ♪ {muted ? t("sound_off") : t("sound_on")}
+              </button>
+            </>
+          }
+          pilot={
+            <>
+              {pilot ? (
+                <button type="button" className="pilot-chip" onClick={() => setCrewOpen(true)}>
+                  <strong>{pilot.callsign}</strong>
+                  {pilot.rank ? <span>★ {skinRank(pilot.rank, getLang())}</span> : null}
+                  {pilot.xp != null ? <span className="xp">{pilot.xp}{pilot.xp_next != null ? ` / ${pilot.xp_next}` : ""} XP</span> : null}
+                </button>
+              ) : (
+                <button type="button" className="hud-btn" onClick={() => setCrewOpen(true)}>
+                  {t("crew")}
+                </button>
+              )}
+              {pilotName ? <MiniChatButton unread={dmUnread} /> : null}
+            </>
+          }
+        />
+      ) : null}
+      {alt ? (
       <header className="top-bar" data-nav-zone="chrome">
         <div className="brand">
           <div className="brand-title">★ STAR TYPING</div>
@@ -524,30 +618,9 @@ export default function App() {
           title={t("nav_wheel_hint")}
         >
           <div className="top-bar-scroll-inner">
-            <nav
-              className="top-nav"
-              aria-label="zones"
-              role="tablist"
-              data-nav-group="tabs"
-            >
-              {zoneTabs.map((x) => (
-                <button
-                  key={x.id}
-                  type="button"
-                  role="tab"
-                  data-zone={x.id}
-                  data-tab={x.id}
-                  data-nav-menu="1"
-                  aria-selected={activeZone === x.id}
-                  className={`nav-tab ${activeZone === x.id ? "on" : ""} ${x.id === "comm" && commUnread > 0 && activeZone !== "comm" ? "unread" : ""}`}
-                  data-comm-unread={x.id === "comm" ? String(commUnread) : undefined}
-                  onClick={() => setZone(x.id)}
-                >
-                  {x.label}
-                </button>
-              ))}
-            </nav>
+            {zonesNav}
             <div className="top-right" data-nav-group="chrome-tools">
+              {pilotName ? <MiniChatButton unread={dmUnread} /> : null}
               {pilot ? (
                 <button type="button" className="pilot-chip" onClick={() => setCrewOpen(true)}>
                   <strong>{pilot.callsign}</strong>
@@ -578,11 +651,7 @@ export default function App() {
               <button
                 type="button"
                 className={`hud-btn hud-btn-icon ${muted ? "" : "on"}`}
-                onClick={() => {
-                  const next = !muted;
-                  setMuted(next);
-                  setSoundsMuted(next);
-                }}
+                onClick={toggleSound}
                 title={muted ? t("sound_off") : t("sound_on")}
                 aria-label={muted ? t("sound_off") : t("sound_on")}
               >
@@ -593,7 +662,7 @@ export default function App() {
         </div>
       </header>
       ) : null}
-      {!experienced && !fullscreen ? (
+      {alt && !fullscreen ? (
         <div className={`chrome-under-bar ${alt ? "alt" : ""}`}>
           {alt ? <CompartmentHeader tab={tab} onJump={setTab} /> : <PathCrumbs tab={tab} onJump={setTab} />}
           <div className="chrome-under-actions" data-nav-group="chrome-actions">
@@ -603,6 +672,7 @@ export default function App() {
           </div>
         </div>
       ) : null}
+      {classic && (navOpen || navSide === "left") ? zonesNav : null}
       <RadioAudioHost />
       <MobileModuleWidget
         callsign={pilotName ?? null}
@@ -611,25 +681,6 @@ export default function App() {
         }}
       />
 
-      {isBridgeZone(tab) && !alt && !experienced ? (
-        <nav
-          className="zone-subnav bridge-subnav"
-          data-nav-group="bridge-sub"
-          aria-label={t("bridge_subnav")}
-        >
-          {bridgeSubs.map((x) => (
-            <button
-              key={x.id}
-              type="button"
-              className={`hud-btn ${tab === x.id ? "amber" : ""}`}
-              data-tab={x.id}
-              onClick={() => setTab(x.id)}
-            >
-              {x.label}
-            </button>
-          ))}
-        </nav>
-      ) : null}
 
       <main
         ref={stageRef}
@@ -703,6 +754,8 @@ export default function App() {
         </LazyTab>
       </main>
 
+      {classic ? <StatusBar /> : null}
+
       <HelpDrawer
         tab={tab}
         open={helpOpen}
@@ -719,6 +772,8 @@ export default function App() {
         }}
       />
       <TaskNews pilot={pilotName} />
+      {pilotName ? <MiniChat key={pilotName} pilot={pilotName} /> : null}
+      {pilotName && experienced ? <MiniChatButton unread={dmUnread} floating /> : null}
       <IdleSlideshow />
             <GuideDialog />
       <GuideEvents />
@@ -739,6 +794,11 @@ export default function App() {
             />
           </Suspense>
         </div>
+      ) : null}
+      {wizardOpen ? (
+        <Suspense fallback={null}>
+          <AgentWizard pilot={pilotName ?? ""} onLogin={() => setCrewOpen(true)} />
+        </Suspense>
       ) : null}
     </div>
   );

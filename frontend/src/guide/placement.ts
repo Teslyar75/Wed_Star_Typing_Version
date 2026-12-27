@@ -1,5 +1,5 @@
 /** Куда поставить окно гида (px от низа), чтобы не закрыть важные ряды кнопок. */
-export const GAP = 14;
+export const GAP = 40;
 
 export function dialogBottom(vh: number, h: number, avoid: { top: number; bottom: number }[]): number {
   let bottom = GAP;
