@@ -1,12 +1,17 @@
-import { ALL_SKINS, useSkin } from "./skinStore";
+import { ALL_SKINS, chooseSkin, useSkin } from "./skinStore";
+import type { SkinTheme } from "./applyTheme";
 import { getLang, t } from "../i18n";
 import { experiencedLabel, useUiVariant, type UiVariant } from "../shell/uiVariant";
 import "../shell/compartmentHeader.css";
 import { playClick, setSoundsMuted, soundsMuted } from "../fx/sounds";
 
+function skinName(s: SkinTheme): string {
+  const n = s.name as Record<string, string> | undefined;
+  return n?.[getLang()] ?? n?.en ?? s.id;
+}
+
 export default function SkinPicker() {
   const skin = useSkin((s) => s.skin);
-  const setSkin = useSkin((s) => s.setSkin);
   const muted = soundsMuted();
   const variant = useUiVariant((s) => s.variant);
   const setVariant = useUiVariant((s) => s.setVariant);
@@ -32,12 +37,12 @@ export default function SkinPicker() {
           </button>
         ))}
         <span className="muted">
-          {t("alt_skin_variant")}: {(skin.name as Record<string, string>)?.ru || skin.id} +{" "}
+          {t("alt_skin_variant")}: {skinName(skin)} +{" "}
           {variant === "experienced" ? experiencedLabel(getLang()) : t(variant === "alt" ? "alt_variant_alt" : "alt_variant_classic")}
         </span>
       </div>
       <p className="muted">
-        Эталон — «Звездолёт» (звёздное небо). При смене — полный сброс артефактов. Другие скины: пока только палитра.
+        {t("skins_note")}
       </p>
       <div className="skin-grid">
         {ALL_SKINS.map((s) => (
@@ -47,14 +52,14 @@ export default function SkinPicker() {
             className={`skin-card ${skin.id === s.id ? "on" : ""}`}
             style={{ borderColor: s.colors.accent || s.colors.cyan }}
             onClick={() => {
-              setSkin(s.id);
+              chooseSkin(s.id);
               playClick();
             }}
           >
             <strong>
-              {(s.name as Record<string, string>)?.ru || s.id}
-              {s.id === "spaceship" ? " · базовый" : ""}
+              {skinName(s)}
             </strong>
+            <span className="skin-idea">{s.idea?.[getLang()] ?? s.idea?.en}</span>
             <span className="swatch" style={{ background: s.colors.bg }} />
             <span className="swatch" style={{ background: s.colors.accent || s.colors.cyan }} />
           </button>

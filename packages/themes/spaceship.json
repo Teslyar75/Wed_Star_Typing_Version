@@ -141,5 +141,26 @@
   },
   "alt_ui": {
     "profile": "starship"
+  },
+  "kit": {
+    "corner": "cut",
+    "button": "bevel",
+    "panel": "bevel",
+    "key": "bevel",
+    "gauge": "dial",
+    "channel": "bevel",
+    "bridge": "console",
+    "nav": "top",
+    "dash": "line",
+    "stars": true
+  },
+  "idea": {
+    "ru": "Рубка корабля: все приборы на виду вокруг клавиатуры.",
+    "uk": "Рубка корабля: усі прилади на видноті навколо клавіатури.",
+    "en": "A ship's bridge: every instrument in view around the keyboard.",
+    "de": "Schiffsbrücke: alle Instrumente rund um die Tastatur im Blick.",
+    "es": "El puente de la nave: todos los instrumentos a la vista alrededor del teclado.",
+    "fr": "La passerelle du vaisseau : tous les instruments en vue autour du clavier.",
+    "it": "La plancia della nave: tutti gli strumenti in vista attorno alla tastiera."
   }
 }

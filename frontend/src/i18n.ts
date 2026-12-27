@@ -38,3 +38,8 @@ export function t(key: string): string {
   if (i18n.exists(key, { ns: "stamina" })) return i18n.t(key, { ns: "stamina" });
   return i18n.t(key, { ns: "ui", defaultValue: key });
 }
+
+/** Подпись с подстановками {0}, {1}… */
+export function tf(key: string, ...args: (string | number)[]): string {
+  return t(key).replace(/\{(\d)\}/g, (all, i) => String(args[Number(i)] ?? all));
+}

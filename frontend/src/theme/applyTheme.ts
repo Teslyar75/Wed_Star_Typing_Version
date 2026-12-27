@@ -1,5 +1,7 @@
 /** Применяет JSON-тему (формат docs/skins/SKINS.md) к :root. */
 
+import type { SkinKit } from "./kit";
+
 export type SkinSounds = {
   click?: string;
   error?: string;
@@ -12,6 +14,10 @@ export type SkinSounds = {
 export type SkinTheme = {
   id: string;
   name?: Record<string, string> | string;
+  /** Одна фраза о том, чем скин отличается в работе. */
+  idea?: Record<string, string>;
+  /** Набор форм: приборы, клавиши, рамки, порядок мостика (kit.css). */
+  kit?: Partial<SkinKit>;
   colors: Record<string, string>;
   fonts?: {
     ui?: string[];
@@ -20,15 +26,8 @@ export type SkinTheme = {
     /** Локальные OFL-файлы шрифтов скина (public/fonts/<id>/). */
     files?: { family: string; src: string; weight?: string; style?: string }[];
   };
-  /** Shape kit: формы панелей/кнопок/карточек (CSS по data-shape-*). */
-  shape?: {
-    panel?: string;
-    button?: string;
-    card?: string;
-    radius?: string;
-    radius_btn?: string;
-    border?: string;
-  };
+  /** Карточки-«газета» (CSS по data-shape-card). */
+  shape?: { card?: string };
   /** Voice pack: lang → key → строка (ui-ключи, `entry.*`, `skin.help`). */
   voice?: Record<string, Record<string, string>>;
   ranks?: string[];
@@ -67,19 +66,28 @@ const COLOR_MAP: Record<string, string> = {
 
 export const SKIN_FONTS_ID = "st-skin-fonts";
 
-function isLightHex(hex: string | undefined): boolean {
-  if (!hex || !hex.startsWith("#")) return false;
+function luminance(hex: string | undefined): number | null {
+  if (!hex || !hex.startsWith("#")) return null;
   let h = hex.slice(1).trim();
   if (h.length === 3) h = h.split("").map((c) => c + c).join("");
-  if (h.length !== 6) return false;
+  if (h.length !== 6) return null;
   const n = parseInt(h, 16);
-  if (Number.isNaN(n)) return false;
+  if (Number.isNaN(n)) return null;
   const lin = (c: number) => {
     const s = c / 255;
     return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
   };
-  const lum = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
-  return lum > 0.4;
+  return 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+}
+
+/** Самый контрастный цвет текста на заливке (skinkit.readable). */
+export function readable(fill: string, ...own: string[]): string {
+  const at = luminance(fill) ?? 0;
+  const contrast = (c: string) => {
+    const l = luminance(c) ?? 0;
+    return (Math.max(l, at) + 0.05) / (Math.min(l, at) + 0.05);
+  };
+  return [...own, "#ffffff", "#111111"].reduce((a, b) => (contrast(b) > contrast(a) ? b : a));
 }
 
 function fontStack(list: string[] | undefined, fallback: string): string | null {
@@ -101,8 +109,7 @@ export function clearSkinArtifacts(root: HTMLElement = document.documentElement)
 
   delete root.dataset.skin;
   delete root.dataset.bgEngine;
-  delete root.dataset.shapePanel;
-  delete root.dataset.shapeButton;
+  for (const key of Object.keys(root.dataset)) if (key.startsWith("kit")) delete root.dataset[key];
   delete root.dataset.shapeCard;
   delete root.dataset.skinTone;
   delete root.dataset.altProfile;
@@ -132,21 +139,15 @@ export function applyTheme(theme: SkinTheme): void {
     if (hex) root.style.setProperty(cssVar, hex);
   }
 
-  const ui = theme.fonts?.ui?.[0];
-  const mono = theme.fonts?.typing?.[0];
-  root.style.setProperty(
-    "--st-font-ui",
-    ui ? `"${ui}", system-ui, sans-serif` : '"Bahnschrift", "Segoe UI", system-ui, sans-serif',
-  );
-  root.style.setProperty(
-    "--st-font-mono",
-    mono ? `"${mono}", Consolas, monospace` : '"Cascadia Mono", Consolas, monospace',
-  );
+  /* список целиком: первого шрифта на компьютере может не быть */
+  root.style.setProperty("--st-font-ui", fontStack(theme.fonts?.ui, "system-ui, sans-serif") ?? '"Bahnschrift", "Segoe UI", system-ui, sans-serif');
+  root.style.setProperty("--st-font-mono", fontStack(theme.fonts?.typing, "Consolas, monospace") ?? '"Cascadia Mono", Consolas, monospace');
+  const { text = "#ffffff", bg = "#111111", accent, cyan } = theme.colors;
+  if (accent) root.style.setProperty("--st-on-accent", readable(accent, text, bg));
+  if (cyan) root.style.setProperty("--st-on-cyan", readable(cyan, text, bg));
 
   const title = fontStack(theme.fonts?.title, "serif");
   if (title) root.style.setProperty("--st-font-title", title);
-  const uiStack = fontStack(theme.fonts?.ui, "system-ui, sans-serif");
-  if (uiStack && theme.fonts?.files?.length) root.style.setProperty("--st-font-ui", uiStack);
 
   const files = theme.fonts?.files;
   if (files?.length && typeof document !== "undefined") {
@@ -161,14 +162,9 @@ export function applyTheme(theme: SkinTheme): void {
     document.head.appendChild(st);
   }
 
-  const sh = theme.shape;
-  if (sh) {
-    if (sh.panel) root.dataset.shapePanel = sh.panel;
-    if (sh.button) root.dataset.shapeButton = sh.button;
-    if (sh.card) root.dataset.shapeCard = sh.card;
-    if (sh.radius) root.style.setProperty("--st-shape-radius", sh.radius);
-    if (sh.radius_btn) root.style.setProperty("--st-shape-radius-btn", sh.radius_btn);
-    if (sh.border) root.style.setProperty("--st-shape-border", sh.border);
+  if (theme.shape?.card) root.dataset.shapeCard = theme.shape.card;
+  for (const [part, form] of Object.entries(theme.kit ?? {})) {
+    root.dataset[`kit${part[0]!.toUpperCase()}${part.slice(1)}`] = String(form);
   }
   for (const [k, v] of Object.entries(theme.colors)) {
     if (!COLOR_MAP[k] && /^[a-z]+$/.test(k) && ["paper", "ink", "enamel"].includes(k)) {
@@ -176,7 +172,7 @@ export function applyTheme(theme: SkinTheme): void {
     }
   }
 
-  const tone = isLightHex(theme.colors.bg) ? "light" : "dark";
+  const tone = (luminance(theme.colors.bg) ?? 0) > 0.4 ? "light" : "dark";
   root.dataset.skinTone = tone;
   root.style.colorScheme = tone;
   if (theme.alt_ui?.profile) root.dataset.altProfile = theme.alt_ui.profile;

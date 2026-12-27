@@ -10,6 +10,7 @@ import IdleSlideshow from "./idle/IdleSlideshow";
 import HelpDrawer from "./shell/HelpDrawer";
 import CommandPalette from "./shell/CommandPalette";
 import { bootSkin, useSkin } from "./theme/skinStore";
+import { useKit, zoneGlyph } from "./theme/kit";
 import { skinRank } from "./theme/voice";
 import { detectSpaceProfile } from "./fx/canvasBudget";
 import { t, setLang, getLang, onLangChange } from "./i18n";
@@ -310,7 +311,7 @@ export default function App() {
     if (new URLSearchParams(window.location.search).get("crew") === "0") {
       localStorage.setItem(ASK_CREW_KEY, "0");
     }
-    bootSkin({ preferBase: true });
+    bootSkin();
     useCabin.getState().hydrate();
     if (!localStorage.getItem("st_space_profile")) {
       localStorage.setItem("st_space_profile", "full");
@@ -461,10 +462,41 @@ export default function App() {
   ];
 
   const activeZone = zoneOf(tab);
+  const kitNav = useKit("nav");
+  const navSide = alt || experienced ? "top" : kitNav;
   const wallUrl = alt ? wallpaperUrl(skin.id, activeZone) : null;
 
+  /* где меню отсеков, решает мир скина: сверху, столбцом слева или снизу (cockpit.py _build_classic_chrome) */
+  const zonesNav = (
+    <nav
+      className={`top-nav nav-${navSide}`}
+      aria-label="zones"
+      role="tablist"
+      data-nav-group="tabs"
+    >
+      {zoneTabs.map((x) => (
+        <button
+          key={x.id}
+          type="button"
+          title={navSide === "left" ? x.label : undefined}
+          role="tab"
+          data-zone={x.id}
+          data-tab={x.id}
+          data-nav-menu="1"
+          aria-selected={activeZone === x.id}
+          className={`nav-tab ${activeZone === x.id ? "on" : ""} ${x.id === "comm" && commUnread > 0 && activeZone !== "comm" ? "unread" : ""}`}
+          data-comm-unread={x.id === "comm" ? String(commUnread) : undefined}
+          onClick={() => setZone(x.id)}
+        >
+          {navSide === "left" ? <i aria-hidden>{zoneGlyph(skin.id, x.id)}</i> : null}
+          <span>{x.label}</span>
+        </button>
+      ))}
+    </nav>
+  );
+
   return (
-    <div className={`cockpit cockpit-desktop ${experienced ? "is-experienced" : ""} ${zenith ? "is-zenith" : ""}`} data-skin={skin.id}>
+    <div className={`cockpit cockpit-desktop ${experienced ? "is-experienced" : ""} ${zenith ? "is-zenith" : ""}`} data-skin={skin.id} data-nav={navSide}>
       <MarksCapture tab={tab} />
       {starsOn && (
         <div
@@ -527,29 +559,7 @@ export default function App() {
           title={t("nav_wheel_hint")}
         >
           <div className="top-bar-scroll-inner">
-            <nav
-              className="top-nav"
-              aria-label="zones"
-              role="tablist"
-              data-nav-group="tabs"
-            >
-              {zoneTabs.map((x) => (
-                <button
-                  key={x.id}
-                  type="button"
-                  role="tab"
-                  data-zone={x.id}
-                  data-tab={x.id}
-                  data-nav-menu="1"
-                  aria-selected={activeZone === x.id}
-                  className={`nav-tab ${activeZone === x.id ? "on" : ""} ${x.id === "comm" && commUnread > 0 && activeZone !== "comm" ? "unread" : ""}`}
-                  data-comm-unread={x.id === "comm" ? String(commUnread) : undefined}
-                  onClick={() => setZone(x.id)}
-                >
-                  {x.label}
-                </button>
-              ))}
-            </nav>
+            {navSide === "top" ? zonesNav : null}
             <div className="top-right" data-nav-group="chrome-tools">
               {pilotName ? <MiniChatButton unread={dmUnread} /> : null}
               {pilot ? (
@@ -607,6 +617,7 @@ export default function App() {
           </div>
         </div>
       ) : null}
+      {!experienced && navSide !== "top" ? zonesNav : null}
       <RadioAudioHost />
       <MobileModuleWidget
         callsign={pilotName ?? null}

@@ -56,7 +56,10 @@
     "icon": "docs/skins/images/neon_city/icon1.jpg"
   },
   "ranks": [
+    "Новичок",
+    "Курьер",
     "Раннер",
+    "Взломщик",
     "Хакер",
     "Нетраннер",
     "Фиксер",
@@ -68,5 +71,142 @@
     "finish": "/sounds/skins/neon_city/finish.wav",
     "ok": "/sounds/skins/neon_city/finish.wav",
     "start": "/sounds/skins/neon_city/start.wav"
+  },
+  "kit": {
+    "corner": "cut",
+    "button": "bracket",
+    "panel": "bracket",
+    "key": "wire",
+    "gauge": "meter",
+    "channel": "bracket",
+    "bridge": "line",
+    "nav": "bottom",
+    "dash": "bar",
+    "stars": false
+  },
+  "idea": {
+    "ru": "Терминал раннера: показания одной строкой, меню внизу, клавиатура во всю ширину.",
+    "uk": "Термінал ранера: показники одним рядком, меню внизу, клавіатура на всю ширину.",
+    "en": "A runner's terminal: readings in one line, menu at the bottom, full-width keyboard.",
+    "de": "Runner-Terminal: Werte in einer Zeile, Menü unten, Tastatur in voller Breite.",
+    "es": "La terminal del runner: datos en una línea, menú abajo, teclado a todo lo ancho.",
+    "fr": "Le terminal du runner : mesures sur une ligne, menu en bas, clavier sur toute la largeur.",
+    "it": "Il terminale del runner: dati su una riga, menu in basso, tastiera a tutta larghezza."
+  },
+  "ranks_i18n": {
+    "ru": [
+      "Новичок",
+      "Курьер",
+      "Раннер",
+      "Взломщик",
+      "Хакер",
+      "Нетраннер",
+      "Фиксер",
+      "Легенда сети"
+    ],
+    "uk": [
+      "Новачок",
+      "Кур'єр",
+      "Ранер",
+      "Зламник",
+      "Хакер",
+      "Нетранер",
+      "Фіксер",
+      "Легенда мережі"
+    ],
+    "en": [
+      "Newbie",
+      "Courier",
+      "Runner",
+      "Cracker",
+      "Hacker",
+      "Netrunner",
+      "Fixer",
+      "Legend of the Net"
+    ],
+    "de": [
+      "Neuling",
+      "Kurier",
+      "Runner",
+      "Cracker",
+      "Hacker",
+      "Netrunner",
+      "Fixer",
+      "Netzlegende"
+    ]
+  },
+  "voice": {
+    "ru": {
+      "bridge": "ТЕРМИНАЛ",
+      "missions": "КОНТРАКТЫ",
+      "flight_log": "ЛОГ",
+      "mission_head": "КОНТРАКТ {0}-{1} · {2}",
+      "route_progress": "ПЕРЕДАНО",
+      "nav_channel": "ПОТОК ДАННЫХ",
+      "engine": "ПОТОК",
+      "finger_nav": "КЛАВИАТУРА",
+      "telemetry": "СИГНАЛ",
+      "ready_short": "КАНАЛ ОТКРЫТ",
+      "flying": "● В СЕТИ",
+      "debrief_mission_ok": "КОНТРАКТ ЗАКРЫТ",
+      "debrief_mission_fail": "КОНТРАКТ СОРВАН",
+      "debrief_title": "ОТЧЁТ О ЗАБЕГЕ",
+      "console_sub": "ТЕРМИНАЛ РАННЕРА",
+      "pause_hint": "Esc или Пробел — вернуться в сеть"
+    },
+    "uk": {
+      "bridge": "ТЕРМІНАЛ",
+      "missions": "КОНТРАКТИ",
+      "flight_log": "ЛОГ",
+      "mission_head": "КОНТРАКТ {0}-{1} · {2}",
+      "route_progress": "ПЕРЕДАНО",
+      "nav_channel": "ПОТІК ДАНИХ",
+      "engine": "ПОТІК",
+      "finger_nav": "КЛАВІАТУРА",
+      "telemetry": "СИГНАЛ",
+      "ready_short": "КАНАЛ ВІДКРИТО",
+      "flying": "● У МЕРЕЖІ",
+      "debrief_mission_ok": "КОНТРАКТ ЗАКРИТО",
+      "debrief_mission_fail": "КОНТРАКТ ЗІРВАНО",
+      "debrief_title": "ЗВІТ ПРО ЗАБІГ",
+      "console_sub": "ТЕРМІНАЛ РАНЕРА",
+      "pause_hint": "Esc або Пробіл — повернутися в мережу"
+    },
+    "en": {
+      "bridge": "TERMINAL",
+      "missions": "CONTRACTS",
+      "flight_log": "LOG",
+      "mission_head": "CONTRACT {0}-{1} · {2}",
+      "route_progress": "TRANSFERRED",
+      "nav_channel": "DATA STREAM",
+      "engine": "THROUGHPUT",
+      "finger_nav": "KEYBOARD",
+      "telemetry": "SIGNAL",
+      "ready_short": "CHANNEL OPEN",
+      "flying": "● ONLINE",
+      "debrief_mission_ok": "CONTRACT CLOSED",
+      "debrief_mission_fail": "CONTRACT BLOWN",
+      "debrief_title": "RUN REPORT",
+      "console_sub": "RUNNER TERMINAL",
+      "pause_hint": "Esc or Space — jack back in"
+    },
+    "de": {
+      "bridge": "TERMINAL",
+      "missions": "VERTRÄGE",
+      "flight_log": "LOG",
+      "mission_head": "VERTRAG {0}-{1} · {2}",
+      "route_progress": "ÜBERTRAGEN",
+      "nav_channel": "DATENSTROM",
+      "engine": "DURCHSATZ",
+      "finger_nav": "TASTATUR",
+      "telemetry": "SIGNAL",
+      "ready_short": "KANAL OFFEN",
+      "flying": "● ONLINE",
+      "debrief_mission_ok": "VERTRAG ERFÜLLT",
+      "debrief_mission_fail": "VERTRAG GEPLATZT",
+      "debrief_title": "RUN-BERICHT",
+      "console_sub": "RUNNER-TERMINAL",
+      "pause_hint": "Esc oder Leertaste — zurück ins Netz"
+    }
   }
 }

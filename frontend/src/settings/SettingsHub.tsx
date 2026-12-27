@@ -20,7 +20,7 @@ import {
   type UiScale,
   type UplinkTarget,
 } from "./cabinStore";
-import { ALL_SKINS, useSkin } from "../theme/skinStore";
+import { ALL_SKINS, chooseSkin, useSkin } from "../theme/skinStore";
 import { registerGoHandler, setDeepRoute, setZoneScreens } from "../shell/routeStore";
 
 const SkinPicker = lazy(() => import("../theme/SkinPicker"));
@@ -81,7 +81,6 @@ export default function SettingsHub({
   const [sub, setSub] = useState<Sub>("cabin");
   const cabin = useCabin();
   const skinId = useSkin((s) => s.skin.id);
-  const setSkin = useSkin((s) => s.setSkin);
   const [fxBank, setBank] = useState(() => getFxBank());
 
   useEffect(() => {
@@ -287,7 +286,7 @@ export default function SettingsHub({
                 key={th.id}
                 type="button"
                 className={`hud-btn ${skinId === th.id ? "amber" : ""}`}
-                onClick={() => setSkin(th.id)}
+                onClick={() => chooseSkin(th.id)}
               >
                 {skinLabel(th.name)}
               </button>

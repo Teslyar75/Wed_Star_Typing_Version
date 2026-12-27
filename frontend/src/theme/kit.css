@@ -1,0 +1,452 @@
+/*
+ * Семь миров: формы деталей (stamina/skinkit.py), порядок мостика (stamina/bridge_layouts.py), место меню.
+ * Какую форму берёт скин, сказано в его JSON (kit) → html[data-kit-*]. «Звездолёт» — bevel и console: его
+ * вид задан в index.css, правил здесь для него нет. Цвета — только через переменные --st-*.
+ */
+
+/* ── Углы карточек и плиток ── */
+html[data-kit-corner="round"] { --st-clip: none; --st-radius: 14px; }
+html[data-kit-corner="square"] { --st-clip: none; --st-radius: 0; }
+html[data-kit-corner="scallop"] {
+  --st-radius: 0;
+  --c: 9px;
+  --st-clip: polygon(
+    var(--c) 0, calc(100% - var(--c)) 0, calc(100% - var(--c) * 0.92) calc(var(--c) * 0.38), calc(100% - var(--c) * 0.71) calc(var(--c) * 0.71), calc(100% - var(--c) * 0.38) calc(var(--c) * 0.92),
+    100% var(--c), 100% calc(100% - var(--c)), calc(100% - var(--c) * 0.38) calc(100% - var(--c) * 0.92), calc(100% - var(--c) * 0.71) calc(100% - var(--c) * 0.71), calc(100% - var(--c) * 0.92) calc(100% - var(--c) * 0.38),
+    calc(100% - var(--c)) 100%, var(--c) 100%, calc(var(--c) * 0.92) calc(100% - var(--c) * 0.38), calc(var(--c) * 0.71) calc(100% - var(--c) * 0.71), calc(var(--c) * 0.38) calc(100% - var(--c) * 0.92),
+    0 calc(100% - var(--c)), 0 var(--c), calc(var(--c) * 0.38) calc(var(--c) * 0.92), calc(var(--c) * 0.71) calc(var(--c) * 0.71), calc(var(--c) * 0.92) calc(var(--c) * 0.38)
+  );
+}
+/* свечение рамки — примета корабля и неона */
+html[data-kit-corner="round"], html[data-kit-corner="square"], html[data-kit-corner="scallop"] {
+  --st-glow-filter: none;
+  --st-glow-wash: 0;
+}
+
+/* ── Кнопки ── */
+html[data-kit-button="pill"] { --st-clip-btn: none; --st-radius-btn: 999px; }
+html[data-kit-button="pill"] :is(.hud-btn, .nav-tab, .tab) { padding-inline: 0.9rem; }
+html[data-kit-button="pill"] :is(.hud-btn, .nav-tab, .tab):is(.on, .amber.on, [aria-selected="true"]) {
+  box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--st-panel) 80%, transparent), inset 0 0 0 5px color-mix(in srgb, currentColor 55%, transparent);
+}
+
+/* латунная табличка на винтах, нажатая утоплена */
+html[data-kit-button="plate"] { --st-clip-btn: none; }
+html[data-kit-button="plate"] :is(.hud-btn, .nav-tab, .tab) {
+  --screw: radial-gradient(circle, var(--st-line) 1.6px, transparent 2.2px);
+  --st-frame-art: var(--screw) left 3px center / 7px 7px no-repeat, var(--screw) right 3px center / 7px 7px no-repeat;
+  padding-inline: 0.85rem !important;
+  box-shadow: 0 3px 0 -1px color-mix(in srgb, var(--st-line) 35%, var(--st-bg));
+}
+html:is([data-kit-button="plate"], [data-kit-button="bracket"], [data-kit-button="plain"]) :is(.hud-btn, .nav-tab, .tab)::before {
+  z-index: -1;
+  padding: 0;
+  border: 1px solid var(--st-frame-line);
+  background: var(--st-frame-art, none);
+  filter: none;
+  -webkit-mask: none;
+  mask: none;
+}
+html:is([data-kit-button="plate"], [data-kit-button="bracket"], [data-kit-button="plain"]) :is(.hud-btn, .nav-tab, .tab)::after { z-index: -2; }
+html[data-kit-button="plate"] :is(.hud-btn, .nav-tab, .tab):is(.on, :active, [aria-selected="true"]) {
+  box-shadow: inset 0 2px 4px color-mix(in srgb, var(--st-bg) 70%, transparent);
+  translate: 0 1px;
+}
+
+/* строка оглавления, выбранная — закладка с вырезом */
+html[data-kit-button="ribbon"] { --st-clip-btn: none; }
+html[data-kit-button="ribbon"] :is(.hud-btn, .nav-tab, .tab) { --st-frame-line: transparent; }
+html[data-kit-button="ribbon"] :is(.hud-btn, .nav-tab, .tab):not(.on, [aria-selected="true"]) {
+  --st-frame-fill: transparent;
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, currentColor 45%, transparent);
+}
+html[data-kit-button="ribbon"] :is(.hud-btn, .nav-tab, .tab):is(.on, [aria-selected="true"]) {
+  --st-frame-fill: var(--st-accent);
+  color: var(--st-on-accent);
+  padding-right: 1.1rem;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 50%, 100% 100%, 0 100%);
+}
+
+/* скобки терминала, включённая залита целиком */
+html[data-kit-button="bracket"] { --st-clip-btn: none; }
+html[data-kit-button="bracket"] :is(.hud-btn, .nav-tab, .tab) { --st-frame-line: transparent; }
+html[data-kit-button="bracket"] :is(.hud-btn, .nav-tab, .tab):not(.on, [aria-selected="true"]) {
+  --e: linear-gradient(currentColor, currentColor);
+  --st-frame-art:
+    var(--e) left top / 1px 100% no-repeat, var(--e) right top / 1px 100% no-repeat,
+    var(--e) left top / 6px 1px no-repeat, var(--e) right top / 6px 1px no-repeat,
+    var(--e) left bottom / 6px 1px no-repeat, var(--e) right bottom / 6px 1px no-repeat;
+}
+html[data-kit-button="bracket"] :is(.hud-btn, .nav-tab, .tab):is(.on, [aria-selected="true"]) {
+  --st-frame-fill: var(--st-cyan);
+  color: var(--st-on-cyan);
+}
+
+/* только слово на мягкой плашке, без рамки */
+html[data-kit-button="plain"] { --st-clip-btn: none; --st-radius-btn: 8px; }
+html[data-kit-button="plain"] :is(.hud-btn, .nav-tab, .tab) {
+  --st-frame-line: transparent;
+  --st-frame-fill: color-mix(in srgb, currentColor 8%, transparent);
+  box-shadow: none;
+}
+html[data-kit-button="plain"] :is(.hud-btn, .nav-tab, .tab):hover { --st-frame-fill: color-mix(in srgb, currentColor 15%, transparent); }
+html[data-kit-button="plain"] :is(.hud-btn, .nav-tab, .tab):is(.on, [aria-selected="true"]) {
+  --st-frame-fill: color-mix(in srgb, currentColor 22%, transparent);
+  --st-frame-art: radial-gradient(circle, currentColor 2px, transparent 2.6px) center bottom 0 / 6px 6px no-repeat;
+}
+
+/* двойная линейка, выбранная — сургуч */
+html[data-kit-button="label"] { --st-clip-btn: none; }
+html[data-kit-button="label"] :is(.hud-btn, .nav-tab, .tab) {
+  font-family: var(--st-font-title, inherit);
+  box-shadow: inset 0 0 0 3px var(--st-panel), inset 0 0 0 4px color-mix(in srgb, var(--st-line-hi) 55%, var(--st-panel));
+}
+html[data-kit-button="label"] :is(.hud-btn, .nav-tab, .tab):is(.on, [aria-selected="true"]) {
+  --st-frame-fill: var(--st-accent);
+  --st-frame-line: var(--st-accent);
+  color: var(--st-on-accent);
+  box-shadow: inset 0 0 0 3px var(--st-accent), inset 0 0 0 4px var(--st-on-accent);
+}
+
+/* ── Панели. ::after — заливка, ::before — рамка и украшения поверх неё ── */
+html:is([data-kit-panel="porthole"], [data-kit-panel="plate"], [data-kit-panel="page"], [data-kit-panel="bracket"], [data-kit-panel="soft"], [data-kit-panel="column"]) .inst-panel {
+  --st-frame-fill: color-mix(in srgb, var(--st-panel) 90%, transparent);
+  --rivet: transparent;
+  clip-path: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html:is([data-kit-panel="porthole"], [data-kit-panel="plate"], [data-kit-panel="page"], [data-kit-panel="bracket"], [data-kit-panel="soft"], [data-kit-panel="column"]) .inst-panel::before {
+  z-index: -1;
+  padding: 0;
+  background: none;
+  clip-path: none;
+  filter: none;
+  -webkit-mask: none;
+  mask: none;
+}
+html:is([data-kit-panel="porthole"], [data-kit-panel="plate"], [data-kit-panel="page"], [data-kit-panel="bracket"], [data-kit-panel="soft"], [data-kit-panel="column"]) .inst-panel::after { z-index: -2; }
+
+html[data-kit-panel="porthole"] .inst-panel { border-radius: 18px; }
+/* заклёпки — только на мостике: в маленьких плитках других отсеков они ложились на текст */
+html:is([data-kit-panel="porthole"], [data-kit-panel="plate"]) .bridge-cockpit .inst-panel::before {
+  --r: radial-gradient(circle, var(--rivet) 2.2px, transparent 3px);
+  background: var(--r) left 6px top 6px / 10px 10px no-repeat, var(--r) right 6px top 6px / 10px 10px no-repeat,
+    var(--r) left 6px bottom 6px / 10px 10px no-repeat, var(--r) right 6px bottom 6px / 10px 10px no-repeat;
+}
+html[data-kit-panel="porthole"] .inst-panel::before {
+  --rivet: color-mix(in srgb, var(--st-accent) 60%, var(--st-panel));
+  border: 2px solid color-mix(in srgb, var(--st-line-hi) 65%, var(--st-panel));
+}
+html[data-kit-panel="porthole"] .inst-panel > h3 { padding-left: 0.8rem; }
+
+html[data-kit-panel="plate"] .inst-panel { border-radius: 0; }
+html[data-kit-panel="plate"] .inst-panel::before {
+  --rivet: var(--st-line-hi);
+  border: 2px solid var(--st-line-hi);
+  outline: 1px solid color-mix(in srgb, var(--st-line-hi) 35%, var(--st-panel));
+  outline-offset: -6px;
+}
+html[data-kit-panel="plate"] .inst-panel > h3 {
+  align-self: center;
+  padding: 0.05rem 0.8rem;
+  color: var(--st-on-cyan);
+  background: var(--st-cyan);
+}
+
+html[data-kit-panel="page"] .inst-panel { border-radius: 0; }
+html[data-kit-panel="page"] .inst-panel::before {
+  border: 1px solid color-mix(in srgb, var(--st-line-hi) 70%, var(--st-panel));
+  background: linear-gradient(var(--st-accent), var(--st-accent)) 8px 0 / 1px 100% no-repeat;
+  opacity: 0.7;
+}
+html[data-kit-panel="page"] .inst-panel > h3 {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+  justify-content: center;
+  color: var(--st-accent);
+}
+html[data-kit-panel="page"] .inst-panel > h3::before,
+html[data-kit-panel="page"] .inst-panel > h3::after {
+  content: "";
+  flex: 1;
+  max-width: 7rem;
+  height: 1px;
+  background: color-mix(in srgb, var(--st-line-hi) 50%, var(--st-panel));
+}
+
+html[data-kit-panel="bracket"] .inst-panel::before {
+  --a: linear-gradient(var(--st-accent), var(--st-accent));
+  background:
+    var(--a) left top / 16px 2px no-repeat, var(--a) left top / 2px 16px no-repeat,
+    var(--a) right top / 16px 2px no-repeat, var(--a) right top / 2px 16px no-repeat,
+    var(--a) left bottom / 16px 2px no-repeat, var(--a) left bottom / 2px 16px no-repeat,
+    var(--a) right bottom / 16px 2px no-repeat, var(--a) right bottom / 2px 16px no-repeat;
+}
+html[data-kit-panel="bracket"] .inst-panel > h3 { color: var(--st-accent); }
+html[data-kit-panel="bracket"] .inst-panel > h3::before { content: "// "; }
+
+html[data-kit-panel="soft"] .inst-panel { border-radius: 12px; }
+html[data-kit-panel="soft"] .inst-panel > h3 { color: var(--st-muted); }
+
+html[data-kit-panel="column"] .inst-panel::before {
+  border-top: 3px solid var(--st-accent);
+  border-bottom: 1px solid color-mix(in srgb, var(--st-accent) 50%, var(--st-panel));
+}
+html[data-kit-panel="column"] .inst-panel > h3 {
+  text-align: center;
+  font-family: var(--st-font-title, inherit);
+  color: color-mix(in srgb, var(--st-accent) 75%, var(--st-text));
+  border-bottom: 1px solid color-mix(in srgb, var(--st-accent) 50%, var(--st-panel));
+}
+
+/* ── Клавиши ── */
+html:is([data-kit-key="round"], [data-kit-key="typewriter"], [data-kit-key="ink"], [data-kit-key="wire"], [data-kit-key="soft"], [data-kit-key="enamel"]) .keyboard .key {
+  clip-path: none;
+  border-color: transparent;
+}
+html[data-kit-key="round"] .keyboard .key { border-radius: 16px; }
+html[data-kit-key="round"] .keyboard .key.mod { border-radius: 14px; }
+html[data-kit-key="typewriter"] .keyboard .key { border-radius: 999px; }
+html[data-kit-key="typewriter"] .keyboard .key { box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--st-panel) 80%, transparent), inset 0 0 0 4px color-mix(in srgb, var(--st-frame-line) 55%, var(--st-bg)); }
+html:is([data-kit-key="round"], [data-kit-key="typewriter"]) .keyboard.lang-en .key-ru,
+html:is([data-kit-key="round"], [data-kit-key="typewriter"]) .keyboard.lang-ru .key-en { right: 20% !important; bottom: 9% !important; }
+html[data-kit-key="ink"] .keyboard .key { border-radius: 0; box-shadow: inset 0 -2px 0 var(--st-frame-line); }
+html[data-kit-key="ink"] .keyboard .key::before { display: none; }
+html[data-kit-key="wire"] .keyboard .key { border-radius: 0; }
+html[data-kit-key="soft"] .keyboard .key { border-radius: 9px; }
+html[data-kit-key="soft"] .keyboard .key:not(.active)::before { display: none; }
+html[data-kit-key="enamel"] .keyboard .key { border-radius: 5px; box-shadow: inset 0 2px 0 color-mix(in srgb, #fff 16%, transparent); }
+html[data-kit-key] .keyboard .key.active:not(.err) { --st-frame-fill: var(--st-accent); color: var(--st-on-accent); }
+html[data-kit-key] .keyboard .key.active:not(.err) .key-ru { color: inherit; }
+
+/* ── Строка набора ── */
+html:is([data-kit-channel="porthole"], [data-kit-channel="platen"], [data-kit-channel="ruled"], [data-kit-channel="bracket"], [data-kit-channel="none"], [data-kit-channel="tape"]) .bridge-cockpit .nav-channel {
+  --st-frame-fill: color-mix(in srgb, var(--st-bg2) 88%, transparent);
+  clip-path: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html:is([data-kit-channel="porthole"], [data-kit-channel="platen"], [data-kit-channel="ruled"], [data-kit-channel="bracket"], [data-kit-channel="none"], [data-kit-channel="tape"]) .bridge-cockpit .nav-channel::before {
+  z-index: -1;
+  padding: 0;
+  background: none;
+  clip-path: none;
+  filter: none;
+  -webkit-mask: none;
+  mask: none;
+}
+html:is([data-kit-channel="porthole"], [data-kit-channel="platen"], [data-kit-channel="ruled"], [data-kit-channel="bracket"], [data-kit-channel="none"], [data-kit-channel="tape"]) .bridge-cockpit .nav-channel::after { z-index: -2; }
+html:is([data-kit-channel="porthole"], [data-kit-channel="platen"], [data-kit-channel="ruled"], [data-kit-channel="bracket"], [data-kit-channel="none"], [data-kit-channel="tape"]) .bridge-cockpit .viewport.sight-line {
+  --st-frame-line: transparent;
+  --st-frame-fill: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html[data-kit-channel="porthole"] .bridge-cockpit .nav-channel { border-radius: 26px; padding-inline: 1.4rem !important; }
+html[data-kit-channel="porthole"] .bridge-cockpit .nav-channel::before {
+  border: 2px solid var(--st-line-hi);
+  outline: 1px solid color-mix(in srgb, var(--st-line-hi) 35%, var(--st-bg));
+  outline-offset: -8px;
+}
+/* валик пишущей машинки: ручки по краям, лист между ними */
+html[data-kit-channel="platen"] .bridge-cockpit .nav-channel { border-radius: 0; margin-inline: 12px; overflow: visible; }
+html[data-kit-channel="platen"] .bridge-cockpit .nav-channel::before {
+  inset: 0 -12px;
+  --knob: repeating-linear-gradient(var(--st-bg) 0 1px, color-mix(in srgb, var(--st-panel) 50%, var(--st-line-hi)) 1px 9px);
+  background: var(--knob) left center / 11px 40% no-repeat, var(--knob) right center / 11px 40% no-repeat,
+    linear-gradient(var(--st-line-hi), var(--st-line-hi)) 12px 0 / 1px 100% no-repeat,
+    linear-gradient(var(--st-line-hi), var(--st-line-hi)) right 12px top 0 / 1px 100% no-repeat,
+    linear-gradient(var(--st-line-hi), var(--st-line-hi)) center top / calc(100% - 24px) 1px no-repeat,
+    linear-gradient(var(--st-line-hi), var(--st-line-hi)) center bottom / calc(100% - 24px) 1px no-repeat;
+}
+/* разлинованный лист рукописи */
+html[data-kit-channel="ruled"] .bridge-cockpit .nav-channel { border-radius: 0; padding-left: 1.6rem !important; }
+html[data-kit-channel="ruled"] .bridge-cockpit .nav-channel::before {
+  background:
+    linear-gradient(color-mix(in srgb, var(--st-accent) 55%, var(--st-bg2)), color-mix(in srgb, var(--st-accent) 55%, var(--st-bg2))) 12px 0 / 1px 100% no-repeat,
+    repeating-linear-gradient(transparent 0 33px, color-mix(in srgb, var(--st-line-hi) 28%, var(--st-bg2)) 33px 34px);
+}
+html[data-kit-channel="bracket"] .bridge-cockpit .nav-channel::before {
+  --a: linear-gradient(var(--st-cyan), var(--st-cyan));
+  background:
+    var(--a) left top / 22px 2px no-repeat, var(--a) left top / 2px 22px no-repeat,
+    var(--a) right top / 22px 2px no-repeat, var(--a) right top / 2px 22px no-repeat,
+    var(--a) left bottom / 22px 2px no-repeat, var(--a) left bottom / 2px 22px no-repeat,
+    var(--a) right bottom / 22px 2px no-repeat, var(--a) right bottom / 2px 22px no-repeat;
+}
+/* телеграфная лента с перфорацией */
+html[data-kit-channel="tape"] .bridge-cockpit .nav-channel { padding-block: 0.8rem !important; }
+html[data-kit-channel="tape"] .bridge-cockpit .nav-channel::before {
+  --p: radial-gradient(circle, color-mix(in srgb, var(--st-line) 65%, var(--st-bg2)) 1.6px, transparent 2.2px);
+  border-block: 2px solid var(--st-line);
+  background: var(--p) 0 1px / 18px 6px repeat-x, var(--p) 0 calc(100% - 1px) / 18px 6px repeat-x;
+}
+
+/* ── Приборы ── */
+.sg-face { fill: color-mix(in srgb, var(--st-bg) 80%, #000); stroke: var(--st-line); }
+.sg-inner { fill: none; stroke: color-mix(in srgb, var(--st-line) 50%, transparent); }
+.sg-track, .acc-track { fill: none; stroke: color-mix(in srgb, var(--st-cyan) 35%, #061018); stroke-width: 9; }
+.sg-mark { stroke: var(--st-faint, #2b4762); }
+.sg-mark.major { stroke: var(--st-muted); stroke-width: 2; }
+.sg-goal { stroke: var(--st-accent); stroke-width: 3; }
+.sg-hand { stroke: var(--st-accent); stroke-width: 2; }
+.sg-hand-glow { stroke: color-mix(in srgb, var(--st-accent) 50%, #000); stroke-width: 6; }
+.sg-hub { fill: color-mix(in srgb, var(--st-accent) 40%, #000); stroke: var(--st-accent); }
+.sg-value.big { font-size: 34px; }
+.acc-face { fill: none; }
+html[data-kit-gauge="manometer"] { --dial: color-mix(in srgb, var(--st-text) 88%, var(--st-panel)); --ink: #2b1a0e; --hand: #8c1f14; --dial-track: color-mix(in srgb, var(--st-text) 65%, var(--st-panel)); }
+html[data-kit-gauge="clock"] { --dial: #efe7d4; --ink: #1d1d1b; --hand: #1d1d1b; --dial-track: #d8cdb2; }
+html:is([data-kit-gauge="manometer"], [data-kit-gauge="clock"]) :is(.sg-face, .acc-face) { fill: var(--dial); stroke: var(--st-cyan); stroke-width: 3; }
+html:is([data-kit-gauge="manometer"], [data-kit-gauge="clock"]) :is(.sg-track, .acc-track) { stroke: var(--dial-track); }
+html:is([data-kit-gauge="manometer"], [data-kit-gauge="clock"]) .sg-inner { stroke: color-mix(in srgb, var(--ink) 40%, transparent); }
+html:is([data-kit-gauge="manometer"], [data-kit-gauge="clock"]) :is(.sg-mark, .sg-mark.major) { stroke: var(--ink); }
+html:is([data-kit-gauge="manometer"], [data-kit-gauge="clock"]) .sg-dial :is(.sg-tick, .sg-value, .sg-unit),
+html:is([data-kit-gauge="manometer"], [data-kit-gauge="clock"]) .acc-ring-svg text { fill: var(--ink); }
+html:is([data-kit-gauge="manometer"], [data-kit-gauge="clock"]) .sg-hand { stroke: var(--hand); }
+html:is([data-kit-gauge="manometer"], [data-kit-gauge="clock"]) .sg-hand-glow { stroke: color-mix(in srgb, var(--hand) 45%, var(--dial)); }
+html:is([data-kit-gauge="manometer"], [data-kit-gauge="clock"]) .sg-hub { fill: var(--st-cyan); stroke: var(--hand); }
+
+.fig-gauge { display: grid; justify-items: center; align-content: center; gap: 0.2rem; min-height: 4.5rem; }
+.fig-gauge strong { font: 700 clamp(1.6rem, 4.6vh, 2.8rem) / 1.1 var(--st-font-title, var(--st-font-ui)); color: var(--st-text); }
+.fig-line { position: relative; width: 68%; height: 1px; background: color-mix(in srgb, var(--st-line) 55%, transparent); }
+.fig-line i { position: absolute; inset: -1px auto auto 0; height: 3px; }
+.fig-line b { position: absolute; top: -5px; width: 2px; height: 11px; background: var(--st-accent); }
+.fig-unit { color: var(--st-muted); font-size: 0.68rem; font-weight: 700; }
+.acc-flat .acc-ring-title { display: flex; justify-content: space-between; gap: 0.5rem; }
+.air-gauge { display: grid; gap: 0.35rem; padding: 0.3rem 0.4rem 0.5rem; text-align: center; }
+.air-gauge strong { font: 700 1.3rem var(--st-font-mono); }
+.air-gauge > span { height: 12px; padding: 2px; border: 1px solid var(--st-line-hi); border-radius: 6px; background: var(--st-bg2); }
+.air-gauge i { display: block; height: 100%; border-radius: 4px; }
+
+.start-hint { margin: 0.1rem 0; text-align: right; color: var(--st-accent); font-size: 0.78rem; font-weight: 700; }
+
+/* ── Порядок мостика ── */
+.bridge-cockpit:not(.bl-console) { display: grid !important; gap: 0.5rem; padding-bottom: 0.3rem; }
+.bridge-cockpit:not(.bl-console) > .instruments { display: contents !important; }
+.bridge-cockpit:not(.bl-console) > .route-head { grid-area: head; }
+.bridge-cockpit:not(.bl-console) > .nav-channel { grid-area: chan; margin-block: 0 !important; display: flex; flex-direction: column; justify-content: safe center; }
+/* строка ниже, чем у «Звездолёта»: пауза занимает её целиком и без отдельного значка */
+.bridge-cockpit:not(.bl-console) .bridge-pause-overlay { inset: 0; background: color-mix(in srgb, var(--st-bg2, var(--st-bg)) 90%, transparent); }
+.bridge-cockpit:not(.bl-console) .bridge-pause-icon { display: none; }
+.bridge-cockpit:not(.bl-console) .viewport.sight-line { flex: 1 1 auto; min-height: 5.4rem !important; max-height: none; }
+.bridge-cockpit:not(.bl-console) .uplink { flex: 0 0 auto; }
+.bridge-cockpit .inst-engine { grid-area: speed; }
+.bridge-cockpit .inst-tele { grid-area: tele; }
+.bridge-cockpit .inst-keys { grid-area: keys; }
+.bridge-cockpit .inst-dial { grid-area: dial; }
+.bridge-cockpit .stat-line { grid-area: stat; }
+.bridge-cockpit:not(.bl-console) > :not(.route-head, .nav-channel, .instruments, [role="dialog"], .debrief-overlay) { grid-column: 1 / -1; }
+.bridge-cockpit.bl-console :is(.inst-engine, .inst-tele, .inst-keys) { grid-area: auto; }
+
+/* приборная колонка: слева во всю высоту, на полях листа, газетной сводкой справа */
+.bridge-cockpit.bl-left {
+  grid-template: "head head" auto "speed chan" minmax(16.5rem, 0.6fr) "speed keys" minmax(0, 0.4fr) "tele keys" minmax(0, 1fr) / minmax(13rem, 17rem) minmax(0, 1fr);
+}
+.bridge-cockpit.bl-page {
+  grid-template: "head head" auto "chan speed" minmax(17rem, 1fr) "keys tele" minmax(0, 1.3fr) / minmax(0, 1fr) minmax(12rem, 15rem);
+}
+.bridge-cockpit.bl-page { --st-viewport-font: clamp(1.8rem, 4.4vh, 3.2rem); }
+.bridge-cockpit.bl-desk {
+  grid-template: "head head" auto "chan speed" minmax(16.5rem, 0.8fr) "keys speed" minmax(0, 0.2fr) "keys tele" minmax(0, 1fr) / minmax(0, 1fr) minmax(13rem, 17rem);
+}
+/* два манометра по сторонам листа, клавиатура-машинка шире */
+.bridge-cockpit.bl-bench {
+  grid-template: "head head head" auto "speed chan dial" minmax(16.5rem, 0.65fr) "keys keys tele" minmax(0, 1fr) / minmax(11rem, 14rem) minmax(0, 1fr) minmax(11rem, 14rem);
+}
+.bridge-cockpit.bl-bench :is(.sg-svg, .acc-ring-svg) { max-height: 100%; flex: 1 1 0; min-height: 0; }
+.bridge-cockpit.bl-bench :is(.speed-gauge, .acc-ring) { display: flex; flex-direction: column; }
+.bridge-cockpit.bl-bench .inst-dial .acc-ring { max-height: none; }
+.bridge-cockpit.bl-bench .tele-list { flex: 1 1 auto !important; display: flex; flex-direction: column; justify-content: space-evenly; }
+/* показания одной строкой */
+.bridge-cockpit.bl-line { grid-template: "head" auto "stat" auto "chan" minmax(16.5rem, 0.7fr) "keys" minmax(0, 1fr) / minmax(0, 1fr); }
+.bridge-cockpit.bl-calm { grid-template: "head" auto "chan" minmax(16.5rem, 0.75fr) "keys" minmax(0, 1fr) "stat" auto / minmax(0, 1fr); }
+.bridge-cockpit.bl-calm .inst-keys { margin-inline: clamp(0rem, 5vw, 5rem); }
+
+.stat-line { display: flex; margin: 0; }
+.stat-line > div { flex: 1 1 0; min-width: 0; padding: 0.1rem 0.7rem; }
+.stat-line > div + div { border-left: 1px solid color-mix(in srgb, var(--st-line) 50%, transparent); }
+.stat-line dt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--st-muted); font-size: 0.68rem; font-weight: 700; text-transform: uppercase; }
+.stat-line dd { margin: 0; white-space: nowrap; font: 700 1.05rem var(--st-font-mono); }
+.stat-line > div:nth-child(-n + 2) dd { font-size: 1.3rem; }
+.stat-line.quiet > div { display: flex; gap: 0.4rem; align-items: baseline; justify-content: center; border: 0; }
+.stat-line.quiet dt { font-size: 0.85rem; font-weight: 400; text-transform: lowercase; }
+.stat-line.quiet dt::first-letter { text-transform: uppercase; }
+.stat-line.quiet dd { font: 700 0.95rem var(--st-font-ui) !important; }
+
+/* небольшое окно: колонки уже; телефон — всё друг под другом, экран прокручивается */
+@media (max-width: 1100px) {
+  .bridge-cockpit:is(.bl-left, .bl-desk, .bl-page) { --side: minmax(10rem, 12rem); }
+  .bridge-cockpit.bl-left { grid-template-columns: var(--side) minmax(0, 1fr); }
+  .bridge-cockpit:is(.bl-desk, .bl-page) { grid-template-columns: minmax(0, 1fr) var(--side); }
+  .bridge-cockpit.bl-bench { grid-template-columns: minmax(9.5rem, 11rem) minmax(0, 1fr) minmax(9.5rem, 11rem); }
+  .stat-line dt { font-size: 0.6rem; }
+}
+@media (min-width: 721px) and (max-width: 1000px) {
+  /* у «Звездолёта» приборы вставали столбцом, и клавиатура сжималась в полоску */
+  .bridge-cockpit.bl-console .instruments { grid-template-columns: 10rem minmax(0, 1fr) 10rem; }
+}
+@media (max-height: 780px) {
+  .bridge-cockpit .uplink { min-height: 0; }
+  .bridge-cockpit .sight-sentence { font-size: 0.95rem; }
+  .bridge-cockpit.bl-line { grid-template-rows: auto auto 13rem minmax(0, 1fr); }
+  .bridge-cockpit.bl-calm { grid-template-rows: auto 13rem minmax(0, 1fr) auto; }
+}
+@media (max-width: 720px) {
+  .bridge-cockpit:not(.bl-console) { display: flex !important; overflow-y: auto !important; }
+  .bridge-cockpit:not(.bl-console) > .instruments { display: grid !important; flex: 0 0 auto !important; grid-template: none; grid-auto-rows: auto; overflow: visible !important; }
+  .bridge-cockpit:not(.bl-console) > .nav-channel { flex: 0 0 auto; }
+  .bridge-cockpit:not(.bl-console) .inst-panel { height: auto !important; max-height: none !important; }
+  .bridge-cockpit:not(.bl-console) .inst-keys .keyboard { min-height: 15rem !important; }
+  .bridge-cockpit :is(.inst-engine, .inst-tele, .inst-keys, .inst-dial, .stat-line) { grid-area: auto; }
+  .stat-line { flex-wrap: wrap; }
+  .stat-line > div { flex-basis: 30%; }
+}
+
+/* ── Меню отсеков слева или снизу ── */
+.cockpit-desktop[data-nav="left"] { padding-left: 10.8rem; }
+.cockpit > nav.top-nav.nav-left {
+  position: fixed !important;
+  z-index: 4 !important;
+  inset: 0 auto 0 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(0.15rem, 0.8vh, 0.45rem);
+  width: 10.6rem;
+  min-width: 0;
+  padding: 0.5rem;
+  overflow: hidden auto;
+  background: color-mix(in srgb, var(--st-bg) 82%, transparent);
+}
+.nav-left .nav-tab { display: flex; gap: 0.5rem; align-items: center; width: 100%; text-align: left; }
+.nav-left .nav-tab i { width: 1.3em; font-style: normal; font-size: 1.15rem; line-height: 1; text-align: center; }
+.nav-left .nav-tab span { overflow: hidden; text-overflow: ellipsis; }
+.cockpit > nav.top-nav.nav-bottom { order: 9; flex: 0 0 auto; justify-content: center; min-width: 0; padding: 0.25rem 0.6rem 0.4rem; overflow: auto hidden; }
+@media (max-width: 1100px) {
+  .cockpit-desktop[data-nav="left"] { padding-left: 3.4rem; }
+  .cockpit > nav.top-nav.nav-left { width: 3.3rem; padding: 0.4rem 0.3rem; }
+  .nav-left .nav-tab { justify-content: center; padding-inline: 0 !important; }
+  .nav-left .nav-tab span { display: none; }
+}
+@media (max-width: 900px) {
+  .cockpit > nav.top-nav.nav-bottom { justify-content: flex-start; }
+}
+
+/* ── Чёрточки «Опытного пилота» ── */
+html[data-kit-dash="bubble"] :is(.xp-dash-btn:not(.home) .xp-dash-bar, .xp-side-bar) { width: 10px; height: 10px; border: 2px solid var(--st-cyan); border-radius: 50%; background: var(--st-bg); box-shadow: none; }
+html[data-kit-dash="bubble"] :is(.xp-dash-btn:not(.home), .xp-side-btn):is(.active, .preview, :hover) :is(.xp-dash-bar, .xp-side-bar) { width: 15px; height: 15px; }
+html[data-kit-dash="bubble"] :is(.xp-dash-btn:not(.home), .xp-side-btn).active :is(.xp-dash-bar, .xp-side-bar) { border-color: var(--st-accent); background: var(--st-accent); }
+html[data-kit-dash="pebble"] :is(.xp-dash-btn:not(.home) .xp-dash-bar, .xp-side-bar) { border-radius: 4px; box-shadow: 0 0 0 1.5px var(--st-bg); }
+html[data-kit-dash="pebble"] .xp-dash-btn:not(.home) .xp-dash-bar { height: 7px; }
+html[data-kit-dash="pebble"] .xp-side-bar { width: 7px; }
+html[data-kit-dash="bar"] :is(.xp-dash-btn:not(.home) .xp-dash-bar, .xp-side-bar) { --to: 90deg; height: 5px; border-radius: 0; -webkit-mask: repeating-linear-gradient(var(--to), #000 0 6px, transparent 6px 8px); mask: repeating-linear-gradient(var(--to), #000 0 6px, transparent 6px 8px); }
+html[data-kit-dash="bar"] .xp-side-bar { --to: 180deg; width: 5px; height: 22px; }
+html[data-kit-dash="rule"] :is(.xp-dash-btn:not(.home) .xp-dash-bar, .xp-side-bar) { border-radius: 0; box-shadow: 0 5px 0 -1px var(--st-accent); }
+html[data-kit-dash="rule"] .xp-side-bar { box-shadow: 5px 0 0 -1px var(--st-accent); }
+html[data-kit-dash="quill"] .xp-dash-btn:not(.home) .xp-dash-bar { height: 7px; border-radius: 0; clip-path: polygon(0 50%, 100% 0, 100% 100%); }
+html[data-kit-dash="quill"] .xp-side-bar { width: 7px; border-radius: 0; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+html[data-kit-dash="rivet"] :is(.xp-dash-btn:not(.home) .xp-dash-bar, .xp-side-bar) { position: relative; border-radius: 0; }
+html[data-kit-dash="rivet"] :is(.xp-dash-btn:not(.home) .xp-dash-bar, .xp-side-bar)::after { content: ""; position: absolute; right: -3px; top: 50%; width: 8px; height: 8px; translate: 0 -50%; border: 1px solid var(--st-bg); border-radius: 50%; background: inherit; }
+html[data-kit-dash="rivet"] .xp-side-bar::after { top: 0; }

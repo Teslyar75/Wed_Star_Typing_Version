@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isTextEditTarget } from "../shell/keyboardNav";
 import { DONE, ERROR, TypingEngine } from "../typing/engine";
 import { FINGER_COLORS, HOME_BUMPS, keyForChar, MOD_FINGER, ROWS } from "../typing/layouts";
-import { t, onLangChange, getLang } from "../i18n";
+import { t, tf, onLangChange, getLang } from "../i18n";
 import { missionTitle, voiceLookup } from "../theme/voice";
 import {
   clearTypingSession,
@@ -19,7 +19,9 @@ import { getTrStore, uplinkDst } from "../speedread/trCache";
 import Heatmap, { type KeyRate } from "./Heatmap";
 import { wordAt, wordCursor } from "./uplink";
 import { buildUplinkSegments, uplinkSegIndexAt, uplinkSourceAt, type UplinkSeg } from "./uplinkSegments";
-import AccRing from "./AccRing";
+import AccRing, { accColor } from "./AccRing";
+import StatLine from "./StatLine";
+import { useKit } from "../theme/kit";
 import SpeedGauge from "./SpeedGauge";
 import RhythmBar from "./RhythmBar";
 import MissionMiniPlaque, { type MissionBrief } from "./MissionMiniPlaque";
@@ -134,6 +136,7 @@ export default function BridgeScreen() {
   const duckOnType = useRadio((s) => s.duckOnType);
   const setDuck = useRadio((s) => s.setDuck);
   const duckTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const layout = useKit("bridge");
   const showKeyboard = useCabin((s) => s.keyboard);
   const showZones = useCabin((s) => s.zones);
   const showTranslator = useCabin((s) => s.translator);
@@ -850,8 +853,37 @@ export default function BridgeScreen() {
     ? Boolean(sentTr && sentTr !== "…" && sentTr !== "—" && sentTr !== sightSource)
     : false;
 
+  /* одной строкой показания идут у «Неона» и «Сада»; в мастерской точность — отдельный манометр */
+  const inLine = layout === "line" || layout === "calm";
+  const goal = activeMission?.goal ?? 0;
+  const statusText = engine.finished ? status : engine.paused ? t("pause") : t(engine.started ? "flying" : "ready_short");
+  const accuracy = <AccRing value={stats.acc} title={t("accuracy_title")} sub={`${t("errors_of")} ${stats.err}`} />;
+  const rhythm = <RhythmBar value={stats.rhythm} />;
+  const readouts = (
+    <ul className="tele-list">
+      <li className="tele-time">
+        <span className="lab">{t("time")}</span>
+        <strong>{stats.elLabel}</strong>
+      </li>
+      <li className={stats.err ? "tele-err" : "tele-ok"}>
+        <span className="lab">{t("errors")}</span>
+        <strong>{stats.err}</strong>
+      </li>
+      <li className="tele-streak">
+        <span className="lab">{t("streak")}</span>
+        <strong>
+          {stats.streak} / {stats.bestStreak}
+        </strong>
+      </li>
+      <li className="tele-left">
+        <span className="lab">{t("remaining")}</span>
+        <strong>{stats.leftLabel}</strong>
+      </li>
+    </ul>
+  );
+
   return (
-    <section className="bridge bridge-cockpit">
+    <section className={`bridge bridge-cockpit bl-${layout}`}>
       {zen ? (
         <ZenPortal
           text={engine.text}
@@ -878,7 +910,12 @@ export default function BridgeScreen() {
         <div className="route-head-left">
           <h2 className="route-title">
             {activeMission
-              ? `${t("missions")} · ${missionTitle(activeMission.num, activeMission.title, getLang())}`
+              ? tf(
+                  "mission_head",
+                  activeMission.lang.toUpperCase(),
+                  String(activeMission.num).padStart(2, "0"),
+                  missionTitle(activeMission.num, activeMission.title, getLang()),
+                )
               : `${t("own_text")} · ${t("cargo_run")}`}
           </h2>
           <p className="muted">{t(cards && !activeDrill ? "cards_no_place" : "progress_autosave")}</p>
@@ -898,7 +935,7 @@ export default function BridgeScreen() {
       <div className="nav-channel">
         <div className="nav-channel-top">
           <span className="lab">{t("nav_channel")}</span>
-          <span className={`flight-status ${engine.finished ? "done" : ""}`}>{status}</span>
+          <span className={`flight-status ${engine.finished ? "done" : ""}`}>{statusText}</span>
         </div>
         <div
           className={`viewport sight-line ${flash ? "flash" : ""} ${engine.paused ? "is-paused" : ""}`}
@@ -937,6 +974,8 @@ export default function BridgeScreen() {
           />
         </div>
 
+        {!engine.started && !engine.finished && !engine.paused ? <p className="start-hint">{t("ready")}</p> : null}
+
         {showTranslator && (
           <div className="uplink sight-uplink">
             <div className="uplink-title">{voiceLookup("uplink_tag", getLang()) ?? "UPLINK"} // {t("uplink")}</div>
@@ -961,11 +1000,34 @@ export default function BridgeScreen() {
       </div>
 
       <div className="instruments">
-        <aside className="inst-panel inst-engine">
-          <h3>{t("engine")}</h3>
-          <SpeedGauge value={stats.live} avg={stats.cpm} wpm={stats.wpm} title={t("speed_label")} unit={t("cpm_unit")} />
-          <RhythmBar value={stats.rhythm} />
-        </aside>
+        {inLine ? (
+          <StatLine
+            quiet={layout === "calm"}
+            stats={[
+              { key: "speed", title: t("speed_label"), value: `${Math.round(stats.live)}${goal ? ` / ${goal}` : ""}`,
+                color: goal && stats.live >= goal ? "var(--st-ok)" : "var(--st-cyan)" },
+              { key: "acc", title: t("accuracy_title"), value: stats.acc == null ? "—" : `${stats.acc.toFixed(1)}%`,
+                color: stats.acc == null ? "var(--st-muted)" : accColor(stats.acc) },
+              { key: "rhythm", title: t("rhythm_short"), value: stats.rhythm == null ? "—" : `${Math.round(stats.rhythm)}%` },
+              { key: "time", title: t("time"), value: stats.elLabel, color: "var(--st-cyan)" },
+              { key: "err", title: t("errors"), value: String(stats.err), color: stats.err ? "var(--st-error)" : "var(--st-ok)" },
+              { key: "streak", title: t("streak"), value: `${stats.streak} / ${stats.bestStreak}`, color: "var(--st-accent)" },
+              { key: "left", title: t("remaining"), value: stats.leftLabel },
+            ]}
+          />
+        ) : (
+          <aside className="inst-panel inst-engine">
+            <h3>{t("engine")}</h3>
+            <SpeedGauge value={stats.live} avg={stats.cpm} wpm={stats.wpm} goal={goal} />
+            {layout === "bench" ? null : rhythm}
+          </aside>
+        )}
+        {layout === "bench" ? (
+          <aside className="inst-panel inst-dial">
+            <h3>{t("telemetry")}</h3>
+            {accuracy}
+          </aside>
+        ) : null}
 
         <aside className="inst-panel inst-keys">
           <h3>{t("finger_nav")}</h3>
@@ -1066,34 +1128,14 @@ export default function BridgeScreen() {
           </div>
         </aside>
 
-        <aside className="inst-panel inst-tele">
-          <h3>{t("telemetry")}</h3>
-          <AccRing
-            value={stats.acc}
-            title={t("accuracy_title")}
-            sub={`${t("errors_of")} ${stats.err}`}
-          />
-          <ul className="tele-list">
-            <li className="tele-time">
-              <span className="lab">{t("time")}</span>
-              <strong>{stats.elLabel}</strong>
-            </li>
-            <li className={stats.err ? "tele-err" : "tele-ok"}>
-              <span className="lab">{t("errors")}</span>
-              <strong>{stats.err}</strong>
-            </li>
-            <li className="tele-streak">
-              <span className="lab">{t("streak")}</span>
-              <strong>
-                {stats.streak} / {stats.bestStreak}
-              </strong>
-            </li>
-            <li className="tele-left">
-              <span className="lab">{t("remaining")}</span>
-              <strong>{stats.leftLabel}</strong>
-            </li>
-          </ul>
-        </aside>
+        {inLine ? null : (
+          <aside className="inst-panel inst-tele">
+            <h3>{t(layout === "bench" ? "master_notes" : "telemetry")}</h3>
+            {layout === "bench" ? null : accuracy}
+            {readouts}
+            {layout === "bench" ? rhythm : null}
+          </aside>
+        )}
       </div>
 
       {showHeat && keyRates.length > 0 && <Heatmap rates={keyRates} lang={lang} />}
