@@ -105,7 +105,7 @@ export default function GuideDialog() {
         <p className="guide-line">{line}</p>
         <div className="guide-keys">
           <span>
-            <kbd>Enter</kbd> {last && popup.onYes ? "слушать" : last ? "понятно" : "дальше"}
+            <kbd>Enter</kbd> {last && popup.trigger === "agent_invite" ? "показать" : last && popup.onYes ? "слушать" : last ? "понятно" : "дальше"}
           </span>
           <span>
             <kbd>Esc</kbd> {last && popup.onYes ? "не сейчас" : "закрыть"}

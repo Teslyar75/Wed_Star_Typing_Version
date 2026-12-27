@@ -11,6 +11,8 @@ export type OrionConfig = {
   modes: ModeInfo[];
   roles: string[];
   logged_in: boolean;
+  /** Разработчик сайта: только его агент может читать и менять файлы. */
+  developer?: boolean;
   pilot: string;
   max_images: number;
   max_image_bytes: number;

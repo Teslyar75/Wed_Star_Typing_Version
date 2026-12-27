@@ -15,6 +15,9 @@ import {
   spareKeys,
 } from "./orionApi";
 import AgentsPage from "./AgentsPage";
+import OrionGuide from "./OrionGuide";
+import { AGENT_EVENT, useAgentWizard } from "./agentWizardStore";
+import { aw } from "./agentWizardI18n";
 import OrionLinkIndicator from "./OrionLinkIndicator";
 import { ot } from "./orionI18n";
 import { contextBlock, markSent } from "./marks";
@@ -162,6 +165,10 @@ function ChatScreen({ cfg, quotes, onQuotesUsed, draft, setDraft, boardOn, setBo
       setCrew(r.items.find((x) => x.agent_id === r.active) || null);
     }).catch(() => {});
   }, [cfg.logged_in]);
+  useEffect(() => {
+    window.addEventListener(AGENT_EVENT, loadCrew);
+    return () => window.removeEventListener(AGENT_EVENT, loadCrew);
+  }, [loadCrew]);
 
   useEffect(loadCrew, [loadCrew, cfg.pilot]);
   useEffect(() => {
@@ -312,6 +319,8 @@ function ChatScreen({ cfg, quotes, onQuotesUsed, draft, setDraft, boardOn, setBo
     setImgs((x) => [...x, ...add].slice(0, cfg.max_images));
   };
 
+  const [how, setHow] = useState(false);
+  const closeHow = useCallback(() => setHow(false), []);
   const armedRef = useRef(false);
   const micGen = useRef(0);
   const capRef = useRef<VoiceCapture | null>(null);
@@ -427,7 +436,9 @@ function ChatScreen({ cfg, quotes, onQuotesUsed, draft, setDraft, boardOn, setBo
         <button type="button" className={"hud-btn" + (ttsOn ? " amber" : "")} onClick={() => { setTtsOn((v) => !v); try { window.speechSynthesis?.cancel(); } catch { /* */ } }}>
           {ttsOn ? ot("tts_on") : ot("tts_off")}
         </button>
-        <button type="button" className="hud-btn" onClick={onConnect}>{ot("connect")}</button>
+        <button type="button" className="hud-btn amber" data-testid="orion-board-agent" onClick={() => useAgentWizard.getState().show()}>🤖 {aw("title")}</button>
+        <button type="button" className="hud-btn" data-testid="orion-how" onClick={() => setHow(true)}>{aw("how")}</button>
+        {how ? <OrionGuide onClose={closeHow} /> : null}
         <button type="button" className="hud-btn" onClick={() => void cycle()}>{ot("cycle")}</button>
       </div>
 

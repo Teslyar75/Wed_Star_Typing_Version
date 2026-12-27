@@ -2,6 +2,17 @@
 import { i18n, switchAppLang } from "./i18n/setup";
 import { voiceLookup } from "./theme/voice";
 
+/** Языки интерфейса: окно входа и «Настройки». */
+export const LANG_LIST: { code: string; name: string }[] = [
+  { code: "ru", name: "Русский" },
+  { code: "uk", name: "Українська" },
+  { code: "en", name: "English" },
+  { code: "de", name: "Deutsch" },
+  { code: "es", name: "Español" },
+  { code: "fr", name: "Français" },
+  { code: "it", name: "Italiano" },
+];
+
 export function getLang() {
   return i18n.language || localStorage.getItem("st_lang") || "ru";
 }

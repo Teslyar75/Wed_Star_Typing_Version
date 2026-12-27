@@ -31,6 +31,10 @@
 - Место в книге: набор из карточек не трогает книгу на борту, место каждого текста — `st_cargo_places` в браузере (`cargo/processText.ts`), тест `cargo/bookPlace.test.tsx`.
 - **После слияния обязательно** пересеять контент из новой версии десктопа, иначе VIM отвечает 503 (Docker, Linux и PowerShell на пустой базе берут задания из кода сервера):
   `python -m app.seed_content --trainer vim` (и `docker`, `linux`, `powershell`).
+## Сделано 27.12 — заселение ИИ-агента (ветка `agent/claude/agent-onboarding`)
+
+- Мастер `orion/AgentWizard.tsx`, вход `openrouterLogin.ts` (возврат на `/agent-login/openrouter`), инструкция `OrionGuide.tsx`, замена модели и характер — `api_orion.py`. Карта — узел `ship-agent-wizard` в My_Stamina.
+- Вход OpenRouter одной кнопкой требует https (или localhost).
 
 ## Сделано 23.12 — интеграция клиентов (ветка `agent/claude/module-integration`)
 
