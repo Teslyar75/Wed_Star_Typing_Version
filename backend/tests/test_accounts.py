@@ -204,3 +204,40 @@ def test_summary_counts_words_and_days_without_raw_sql(client):  # noqa: F811
 
     src = inspect.getsource(accounts._known_words) + inspect.getsource(accounts._streak_days)
     assert "text(" not in src and "except" not in src
+
+
+def test_head_count_is_public_and_has_no_names(client):
+    """Счётчик окна входа: два числа без входа; вышедший и удалённый не считаются."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.accounts_models import Account, AccountSession
+    from app.db import SessionLocal
+
+    def count():
+        with TestClient(app) as guest:               # без cookie
+            r = guest.get("/api/v1/accounts/count")
+        assert r.status_code == 200, r.text
+        assert set(r.json()) == {"accounts", "online"}
+        return r.json()["accounts"], r.json()["online"]
+
+    total, online = count()
+    nick = _nick("count")
+    _register(client, nick)
+    assert count() == (total + 1, online + 1)
+    client.post("/api/v1/auth/login", json={"nickname": nick, "password": "lodka12345"})
+    assert count() == (total + 1, online + 1)        # второе устройство - тот же человек
+
+    db = SessionLocal()
+    try:
+        acc = db.query(Account).filter(Account.nickname == nick).one()
+        old = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=6)
+        db.query(AccountSession).filter(AccountSession.account_id == acc.id).update({"last_seen_at": old})
+        db.commit()
+        assert count() == (total + 1, online)        # давно не видели - не в сети
+        assert client.get("/api/v1/me/summary").status_code == 200
+        assert count() == (total + 1, online + 1)    # любое обращение снова отмечает
+        acc.deleted_at = old
+        db.commit()
+        assert count() == (total, online)
+    finally:
+        db.close()
