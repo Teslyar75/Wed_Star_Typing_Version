@@ -158,11 +158,14 @@ export async function startVoiceCapture(opts: VoiceCaptureOpts = {}): Promise<Vo
       } catch {
         throw new Error("network");
       }
-      if (!r.ok) {
-        throw new Error(r.status === 503 ? "no-asr" : `http-${r.status}`);
+      let text: string;
+      if (r.status === 503) {
+        text = await (await import("./browserVosk")).recognizeRussian(pcm); // у сервера нет модели речи
+      } else if (!r.ok) {
+        throw new Error(`http-${r.status}`);
+      } else {
+        text = (((await r.json()) as { text?: string }).text || "").trim();
       }
-      const j = (await r.json()) as { text?: string };
-      const text = (j.text || "").trim();
       if (!text) throw new Error("mic_silent");
       return text;
     })();
