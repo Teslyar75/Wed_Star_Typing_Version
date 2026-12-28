@@ -76,9 +76,9 @@ describe("окно", () => {
     localStorage.setItem("st_cargo_cards_opts", JSON.stringify({ source: "known" }));
     await act(async () => root.render(<CardSentencesModal onClose={() => {}} onText={(x, a) => got.push([x, a])} />));
     expect(urls[0]).toContain("/api/typing-cards/en?source=lesson&per_word=1&offset=0&limit=20&level=A1&n=2");
-    expect(box.textContent).toContain("Предложения 1–2 из 2");
-    await act(async () => box.querySelectorAll<HTMLInputElement>("input[type=checkbox]")[0]!.click());
-    const btn = [...box.querySelectorAll("button")].find((b) => b.textContent === "ДОБАВИТЬ В КОНЕЦ")!;
+    expect(document.body.textContent).toContain("Предложения 1–2 из 2");
+    await act(async () => document.body.querySelectorAll<HTMLInputElement>("input[type=checkbox]")[0]!.click());
+    const btn = [...document.body.querySelectorAll("button")].find((b) => b.textContent === "ДОБАВИТЬ В КОНЕЦ")!;
     await act(async () => btn.click());
     expect(got).toEqual([["¿Qué es eso?", true]]);
     expect(lookupCards("¿Qué es eso?")?.lang).toBe("en");

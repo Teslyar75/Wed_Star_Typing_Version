@@ -441,7 +441,18 @@ async function listenWebSpeech(opts: ListenOpts): Promise<AsrResult> {
         rec.stop();
       } catch {
         finish();
+        return;
       }
+      // Браузер не всегда присылает onend: без запасного таймера «СТОП» ничего не выключал.
+      window.setTimeout(() => {
+        if (settled) return;
+        try {
+          rec.abort?.();
+        } catch {
+          /* */
+        }
+        finish();
+      }, 1500);
     };
     opts.onReadyStop?.(requestStop);
 
@@ -572,7 +583,10 @@ export async function listenOnce(opts: ListenOpts): Promise<AsrResult> {
   }
   // Vosk: реальный VU + downsample 16 kHz + mute (иначе AEC глушит речь).
   if (await voskModelAvailable()) {
-    return listenWithVosk(patched);
+    const res = await listenWithVosk(patched);
+    // Модель не открылась — слушаем браузером. Отказ в микрофоне и тишина сюда не попадают.
+    if (res.engine !== "none" || res.error === "mic-denied" || !getSpeechRecognition()) return res;
+    return listenWebSpeech(patched);
   }
   if (getSpeechRecognition()) {
     return listenWebSpeech(patched);

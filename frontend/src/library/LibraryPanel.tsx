@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
+import Overlay from "../shell/Overlay";
 import { sendTextToBridge } from "./sendToBridge";
 import { typingPlaceOfBook } from "../cargo/processText";
 import { useReadingPos } from "../reading/positionStore";
@@ -556,7 +557,7 @@ export default function LibraryPanel({
       />
 
       {pasteOpen && (
-        <div className="gut-overlay" role="dialog" aria-modal="true" aria-label={t("lib_paste_title")}>
+        <Overlay className="gut-overlay" aria-label={t("lib_paste_title")}>
           <div className="lib-dlg inst-panel">
             <h3 className="route-title">{t("lib_paste_title")}</h3>
             <label className="lib-dlg-field">
@@ -578,11 +579,11 @@ export default function LibraryPanel({
               </button>
             </div>
           </div>
-        </div>
+        </Overlay>
       )}
 
       {renameOpen && selected && (
-        <div className="gut-overlay" role="dialog" aria-modal="true" aria-label={t("lib_rename")}>
+        <Overlay className="gut-overlay" aria-label={t("lib_rename")}>
           <div className="lib-dlg inst-panel lib-dlg-sm">
             <h3 className="route-title">{t("lib_rename")}</h3>
             <label className="lib-dlg-field">
@@ -602,7 +603,7 @@ export default function LibraryPanel({
               </button>
             </div>
           </div>
-        </div>
+        </Overlay>
       )}
     </section>
   );

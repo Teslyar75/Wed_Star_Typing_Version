@@ -1,6 +1,7 @@
 /** Свободные книги · порт stamina/book_shelf.BookCatalogPanel (+ bilingual / адаптив). */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
+import Overlay from "../shell/Overlay";
 import { setModalStack } from "../shell/routeStore";
 import BilingualManualModal from "./BilingualManualModal";
 
@@ -533,7 +534,7 @@ export default function GutenbergModal({ open, onClose, onImported, bilingual = 
   const titleKey = bilingual ? "gut_title_2lang" : "gut_title";
 
   return (
-    <div className="gut-overlay" role="dialog" aria-modal="true" aria-label={t(titleKey)}>
+    <Overlay className="gut-overlay" aria-label={t(titleKey)}>
       <div className="gut-modal inst-panel">
         <header className="gut-head">
           <button type="button" className="hud-btn gut-back" onClick={onClose}>
@@ -794,6 +795,6 @@ export default function GutenbergModal({ open, onClose, onImported, bilingual = 
           }}
         />
       ) : null}
-    </div>
+    </Overlay>
   );
 }

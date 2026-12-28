@@ -1,6 +1,7 @@
 /** Окно «Предложения из карточек слов» — порт stamina/english/typing_cards_dialog.py. */
 import { useEffect, useState } from "react";
 import { t } from "../i18n";
+import Overlay from "../shell/Overlay";
 import Tr from "../i18n/lazyTr";
 import {
   CARD_LANGS,
@@ -112,7 +113,7 @@ export default function CardSentencesModal({ onClose, onText }: Props) {
   );
 
   return (
-    <div className="gut-overlay" role="dialog" aria-modal="true" aria-label={t("ПРЕДЛОЖЕНИЯ ИЗ КАРТОЧЕК СЛОВ")}>
+    <Overlay className="gut-overlay" aria-label={t("ПРЕДЛОЖЕНИЯ ИЗ КАРТОЧЕК СЛОВ")}>
       <div className="gut-modal inst-panel card-sents">
         <h2 className="route-title gut-title">{t("ПРЕДЛОЖЕНИЯ ИЗ КАРТОЧЕК СЛОВ")}</h2>
         <p className="muted card-sents-hint">
@@ -183,7 +184,7 @@ export default function CardSentencesModal({ onClose, onText }: Props) {
             </li>
           ))}
         </ul>
-        <div className="card-sents-row">
+        <div className="card-sents-row card-sents-foot">
           <button type="button" className="hud-btn ok" onClick={() => apply(false)}>
             {t("ЗАМЕНИТЬ ТЕКСТ")}
           </button>
@@ -201,6 +202,6 @@ export default function CardSentencesModal({ onClose, onText }: Props) {
           </button>
         </div>
       </div>
-    </div>
+    </Overlay>
   );
 }

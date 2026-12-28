@@ -69,13 +69,25 @@ export async function idbPutBlob(blob: Blob, key = KEY): Promise<void> {
   });
 }
 
+/** Настоящий архив? Сервер без модели может отдать вместо неё страницу сайта, и Vosk на ней зависает. */
+async function isArchive(blob: Blob): Promise<boolean> {
+  const b = new Uint8Array(await toArrayBuffer(blob.slice(0, 2)));
+  return b[0] === 0x1f && b[1] === 0x8b;
+}
+
+async function cachedArchive(): Promise<Blob | null> {
+  const blob = await idbGetBlob();
+  return blob && (await isArchive(blob)) ? blob : null;
+}
+
 /** Скачать модель (если нет в IDB) и вернуть object URL для createModel. */
 export async function resolveVoskModelUrl(remoteUrl: string): Promise<string> {
-  let blob = await idbGetBlob();
+  let blob = await cachedArchive();
   if (!blob) {
     const r = await fetch(remoteUrl);
     if (!r.ok) throw new Error(`vosk fetch ${r.status}`);
     blob = await r.blob();
+    if (!(await isArchive(blob))) throw new Error("vosk model missing");
     try {
       await idbPutBlob(blob);
     } catch {
@@ -86,10 +98,10 @@ export async function resolveVoskModelUrl(remoteUrl: string): Promise<string> {
 }
 
 export async function voskCachedOrRemote(remoteUrl: string): Promise<boolean> {
-  if (await idbGetBlob()) return true;
+  if (await cachedArchive()) return true;
   try {
     const r = await fetch(remoteUrl, { method: "HEAD" });
-    return r.ok;
+    return r.ok && !/text\/html/i.test(r.headers.get("content-type") || "");
   } catch {
     return false;
   }

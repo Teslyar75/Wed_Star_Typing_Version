@@ -14,6 +14,7 @@ vi.mock("./asr", () => ({
 
 import MicTransmit from "./MicTransmit";
 import * as asr from "./asr";
+import { initI18n } from "../i18n/setup";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -89,5 +90,38 @@ describe("MicTransmit — без самооценки (как десктоп: т
         engine: "webspeech",
       });
     });
+  });
+
+  it("СТОП выключает микрофон, даже если запись так и не началась", async () => {
+    vi.mocked(asr.asrAvailable).mockResolvedValue({ ok: true, engine: "vosk" });
+    let opts!: asr.ListenOpts;
+    vi.mocked(asr.listenOnce).mockImplementation((o) => {
+      opts = o;
+      return new Promise(() => {});
+    });
+    const { el, root } = await mount();
+    await act(async () => el.querySelector("button")!.click());
+    const buttons = () => [...el.querySelectorAll("button")];
+    expect(buttons().length).toBe(2);
+    await act(async () => buttons()[1]!.click());
+    expect(buttons().length).toBe(1);
+    expect(buttons()[0]!.disabled).toBe(false);
+    const late = vi.fn();
+    opts.onReadyStop!(late); // модель догрузилась уже после СТОП
+    expect(late).toHaveBeenCalled();
+    root.unmount();
+  });
+
+  it("запрет микрофона — подсказка словами, а не код ошибки", async () => {
+    await initI18n("ru");
+    vi.mocked(asr.asrAvailable).mockResolvedValue({ ok: true, engine: "vosk" });
+    vi.mocked(asr.listenOnce).mockResolvedValue({ transcript: "", alternatives: [], score: 0, engine: "none", marks: [], error: "mic-denied" });
+    const { el, root } = await mount();
+    await act(async () => {
+      el.querySelector("button")!.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(el.querySelector(".en-mic-err")?.textContent).toBe("Нет доступа к микрофону — разрешите в браузере");
+    root.unmount();
   });
 });

@@ -1,6 +1,7 @@
 /** Импорт PDF — порт stamina/pdf_dialog.PdfImportDialog (диапазон + превью + импорт). */
 import { useCallback, useEffect, useState } from "react";
 import { t } from "../i18n";
+import Overlay from "../shell/Overlay";
 
 type Preview = {
   filename: string;
@@ -151,7 +152,7 @@ export default function PdfImportModal({ open, file, onClose, onImported }: Prop
       : file.name;
 
   return (
-    <div className="gut-overlay" role="dialog" aria-modal="true" aria-label={t("pdf_title")}>
+    <Overlay className="gut-overlay" aria-label={t("pdf_title")}>
       <div className="lib-dlg pdf-dlg inst-panel">
         <header className="bi-manual-head">
           <h3 className="route-title amber">{t("pdf_title")}</h3>
@@ -205,6 +206,6 @@ export default function PdfImportModal({ open, file, onClose, onImported }: Prop
           </button>
         </footer>
       </div>
-    </div>
+    </Overlay>
   );
 }

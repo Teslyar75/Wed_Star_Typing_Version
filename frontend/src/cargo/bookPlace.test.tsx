@@ -93,7 +93,7 @@ describe("место печати книги", () => {
     expect(JSON.stringify(loadCargoBoard())).toBe(before);
     await type("hund");
     await act(async () => void (await new Promise((r) => setTimeout(r, 50))));
-    const back = [...host.querySelectorAll("button")].find((b) => b.textContent?.includes("Продолжить книгу"))!;
+    const back = [...document.body.querySelectorAll("button")].find((b) => b.textContent?.includes("Продолжить книгу"))!;
     await act(async () => back.click());
     await type(BOOK.slice(12, 14));
     await act(async () => void (await new Promise((r) => setTimeout(r, 500))));
