@@ -23,195 +23,204 @@
   opacity: 1;
 }
 
-.xp-bg-scrim {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(
-    ellipse at 50% 45%,
-    rgba(3, 6, 12, 0.12) 0%,
-    rgba(3, 6, 12, 0.52) 100%
-  );
-}
-
-/* Верхняя лента чёрточек */
+/* Ленты чёрточек: сверху вертикальные — разделы, справа горизонтальные — содержимое раздела.
+   Чёрточка рисуется лежащей (сверху) и стоящей (справа), как задаёт kit.css, и поворачивается: формы миров те же. */
 .xp-top-ribbon {
   position: fixed;
   top: 0;
   left: 0;
-  right: 0;
-  height: 40px;
   z-index: 40;
+  display: flex;
+  padding: 0 8px;
+  max-width: 100%;
+}
+
+.xp-stop {
+  position: relative;
+  /* как на десктопе; на узком экране все разделы остаются на виду */
+  flex: none;
+  width: min(44px, calc((100vw - 60px) / 12));
+}
+
+.xp-dash-btn,
+.xp-side-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 0 44px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--st-bg) 68%, transparent) 0%, transparent 100%);
-  pointer-events: auto;
-}
-
-.xp-dash-btn {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 24px;
   padding: 0;
   border: 0;
   background: transparent;
   cursor: pointer;
   outline: none;
+  touch-action: manipulation;
 }
 
-.xp-dash-bar {
+.xp-dash-btn {
+  width: 100%;
+  height: 40px;
+}
+
+.xp-dash-bar,
+.xp-side-bar {
   display: block;
-  width: 24px;
-  height: 3px;
+  flex: none;
   border-radius: 2px;
-  background: color-mix(in srgb, var(--st-text) 42%, transparent);
-  transition: transform 140ms ease, background 140ms ease, width 140ms ease, box-shadow 140ms ease;
+  background: color-mix(in srgb, var(--st-text) 82%, var(--st-muted));
+  /* кайма цветом фона держит чёрточку видимой на любом фото */
+  filter: drop-shadow(0 0 1px var(--st-bg)) drop-shadow(0 0 1px var(--st-bg)) drop-shadow(0 0 2px var(--st-bg));
+  transition: width 140ms ease, height 140ms ease, background 140ms ease;
 }
 
-.xp-dash-btn:hover .xp-dash-bar,
-.xp-dash-btn:focus-visible .xp-dash-bar,
-.xp-dash-btn.preview .xp-dash-bar {
-  width: 30px;
-  height: 4px;
-  background: var(--st-cyan, #00e5ff);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--st-cyan) 65%, transparent);
-}
+.xp-dash-bar { width: 15px; height: 3px; rotate: -90deg; }
+.xp-side-bar { width: 3px; height: 15px; rotate: 90deg; }
 
-.xp-dash-btn.active .xp-dash-bar {
-  width: 30px;
-  height: 4px;
-  background: var(--st-accent, #ffb000);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--st-accent) 65%, transparent);
-}
+.xp-dash-btn.active .xp-dash-bar { width: 21px; height: 4px; background: var(--st-cyan); }
+.xp-side-btn.active .xp-side-bar { width: 4px; height: 21px; background: var(--st-cyan); }
+.xp-dash-btn:is(.preview, :hover) .xp-dash-bar { width: 28px; height: 4px; background: color-mix(in srgb, var(--st-cyan) 45%, var(--st-text)); }
+.xp-side-btn:is(.preview, :hover) .xp-side-bar { width: 4px; height: 28px; background: color-mix(in srgb, var(--st-cyan) 45%, var(--st-text)); }
 
-.xp-dash-btn.home .xp-dash-bar {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  border: 2px solid color-mix(in srgb, var(--st-cyan) 70%, transparent);
-  background: transparent;
-}
-
-.xp-dash-btn.home.active .xp-dash-bar,
-.xp-dash-btn.home:hover .xp-dash-bar {
-  background: color-mix(in srgb, var(--st-cyan) 35%, transparent);
-  border-color: var(--st-cyan);
-}
-
-.xp-dash-tip {
-  position: absolute;
-  top: 30px;
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  padding: 3px 9px;
-  font-size: 0.74rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--st-text);
-  background: color-mix(in srgb, var(--st-panel) 94%, var(--st-bg));
-  border: 1px solid var(--st-cyan, var(--st-line));
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
-  pointer-events: none;
-  z-index: 60;
-}
-
-/* Правая лента чёрточек (подразделы выбранной зоны) */
 .xp-side-ribbon {
   position: fixed;
   right: 0;
   top: 50%;
-  transform: translateY(-50%);
-  width: 34px;
+  translate: 0 -50%;
   z-index: 40;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 0;
-  background: linear-gradient(270deg, color-mix(in srgb, var(--st-bg) 62%, transparent) 0%, transparent 100%);
-  pointer-events: auto;
 }
 
 .xp-side-btn {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 24px;
-  padding: 0;
+  width: 36px;
+  /* длинный раздел (22 игры и курса): точки ближе друг к другу, но все на виду */
+  height: clamp(12px, calc((100vh - 130px) / var(--xp-n, 6)), 34px);
+}
+
+/* свой слой: списки всегда над плеером и подсказкой */
+.cockpit > .xp-cols {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1060;
+}
+
+/* Списки: у чёрточки и дальше ступенькой влево */
+.xp-col,
+.xp-top-menu {
+  z-index: 1060;
+  min-width: 180px;
+  padding: 6px;
+  color: var(--st-text);
+  background: var(--st-panel);
+  border: 1px solid color-mix(in srgb, var(--st-cyan) 45%, var(--st-line));
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+}
+
+.xp-col {
+  position: fixed;
+  max-width: min(360px, calc(100vw - 48px));
+  max-height: calc(100vh - 54px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.xp-top-menu {
+  position: absolute;
+  top: 42px;
+  left: 50%;
+  translate: -50% 0;
+}
+
+.xp-col-title {
+  padding: 5px 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--st-cyan);
+}
+
+.xp-row {
+  display: flex;
+  width: 100%;
+  padding: 5px 8px;
   border: 0;
+  font: inherit;
+  font-size: 0.84rem;
+  text-align: left;
+  color: inherit;
   background: transparent;
   cursor: pointer;
-  outline: none;
 }
 
-.xp-side-bar {
-  display: block;
-  width: 3px;
-  height: 18px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--st-text) 42%, transparent);
-  transition: transform 140ms ease, background 140ms ease, height 140ms ease, box-shadow 140ms ease;
+.xp-row i {
+  flex: 0 0 1em;
+  font-style: normal;
+  opacity: 0.75;
 }
 
-.xp-side-btn:hover .xp-side-bar,
-.xp-side-btn:focus-visible .xp-side-bar,
-.xp-side-btn.preview .xp-side-bar {
-  width: 4px;
-  height: 24px;
-  background: var(--st-accent, #ffb000);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--st-accent) 65%, transparent);
+.xp-row.on,
+.xp-top-menu .xp-row:hover {
+  color: var(--st-cyan);
+  background: color-mix(in srgb, var(--st-cyan) 16%, var(--st-panel));
 }
 
-.xp-side-btn.active .xp-side-bar {
-  width: 4px;
-  height: 24px;
-  background: var(--st-cyan, #00e5ff);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--st-cyan) 65%, transparent);
-}
+.xp-row-note { padding: 5px 8px; font-size: 0.84rem; opacity: 0.75; }
 
-.xp-side-tip {
-  position: absolute;
-  right: 34px;
-  top: 50%;
-  transform: translateY(-50%);
-  white-space: nowrap;
-  padding: 3px 9px;
-  font-size: 0.74rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--st-text);
-  background: color-mix(in srgb, var(--st-panel) 94%, var(--st-bg));
-  border: 1px solid var(--st-accent, var(--st-line));
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
-  pointer-events: none;
-  z-index: 60;
-}
-
-/* Подсказка на пустом космическом экране */
+/* Подсказка на пустом экране */
 .xp-home-hint {
   position: fixed;
   bottom: 14px;
   left: 50%;
-  transform: translateX(-50%);
+  translate: -50% 0;
   z-index: 30;
-  padding: 4px 14px;
-  font-size: 0.76rem;
-  letter-spacing: 0.04em;
-  color: color-mix(in srgb, var(--st-text) 78%, transparent);
-  background: color-mix(in srgb, var(--st-bg) 55%, transparent);
-  border: 1px solid color-mix(in srgb, var(--st-line) 55%, transparent);
+  max-width: calc(100vw - 280px);
+  padding: 5px 14px;
+  font-size: 0.8rem;
+  text-align: center;
+  color: var(--st-text);
+  background: color-mix(in srgb, var(--st-panel) 92%, transparent);
+  border: 1px solid var(--st-line);
   pointer-events: none;
-  white-space: nowrap;
+}
+
+.hud-btn.xp-screen-btn {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 40;
+  background: var(--st-panel);
+}
+
+/* Плеер */
+.xp-radio,
+.hud-btn.xp-radio-tab {
+  position: fixed;
+  right: 44px;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 41;
+  background: color-mix(in srgb, var(--st-cyan) 8%, var(--st-panel));
+}
+
+.xp-radio {
+  width: 214px;
+  padding: 8px;
+  color: var(--st-text);
+  border: 1px solid var(--st-cyan);
+}
+
+.xp-radio header,
+.xp-radio-keys { display: flex; gap: 4px; align-items: center; justify-content: space-between; }
+.xp-radio header { font-size: 0.72rem; font-weight: 700; color: var(--st-cyan); }
+.xp-radio p { margin: 4px 0; font-size: 0.74rem; color: var(--st-muted); }
+.xp-radio input { width: 100%; accent-color: var(--st-cyan); }
+.xp-radio-name { width: 100%; padding: 6px 0; border: 0; font: inherit; font-size: 0.84rem; text-align: left; color: var(--st-muted); background: transparent; cursor: pointer; }
+.xp-radio-name.on { color: var(--st-ok, var(--st-cyan)); }
+.hud-btn.xp-radio-tab.in-work { top: 4px; right: 4px; translate: none; }
+.xp-radio.in-work { top: 42px; translate: none; }
+
+@media (hover: none), (max-width: 720px) {
+  .xp-home-hint { display: none; }       /* стрелок нет: ленты открываются касанием */
 }
 
 /* Рабочее окно в режиме Опытного пилота: поверх слайдшоу с отступом под тонкие ленты */

@@ -1,5 +1,6 @@
 /** Терраформер: отсек (ангар) и тренажёр. Тренажёр грузится отдельным файлом — только при высадке. */
 import { lazy, Suspense, useEffect, useState } from "react";
+import { openPlace, usePlace } from "../shell/place";
 import { calmBackground } from "../fx/pacer";
 import { t } from "../i18n";
 import { registerGoHandler, setDeepRoute } from "../shell/routeStore";
@@ -13,6 +14,11 @@ type Sub = "bay" | "trainer";
 
 export function TerraformerPanel() {
   const [sub, setSub] = useState<Sub>("bay");
+
+  usePlace("terraformer", ([line]) => {
+    setSub("bay");
+    openPlace("robots", [line!]);
+  });
 
   // Пока открыт терраформер, живой фон стоит: процессор — игре.
   useEffect(() => calmBackground(), []);

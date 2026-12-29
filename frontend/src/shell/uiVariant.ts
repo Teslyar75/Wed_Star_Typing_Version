@@ -15,6 +15,9 @@ export function variantKey(callsign?: string | null): string {
   return c ? `${KEY}:${c}` : KEY;
 }
 
+/** Вид, на который надета оболочка. */
+const baseKey = (callsign?: string | null) => variantKey(callsign).replace(KEY, `${KEY}_base`);
+
 function apply(v: UiVariant) {
   if (typeof document !== "undefined") document.documentElement.dataset.uiVariant = v;
 }
@@ -50,6 +53,8 @@ type S = {
   variant: UiVariant;
   pilot: string | null;
   setVariant: (v: UiVariant) => void;
+  /** F10: надеть или снять оболочку «Опытный пилот»; вид под ней возвращается прежний. */
+  toggleShell: () => void;
   bindPilot: (callsign: string | null) => void;
 };
 
@@ -59,8 +64,14 @@ export const useUiVariant = create<S>((set, getS) => {
   return {
     variant: v,
     pilot: null,
+    toggleShell: () => {
+      const { variant, pilot, setVariant } = getS();
+      setVariant(variant === "experienced" ? readVariant(get(baseKey(pilot))) : "experienced");
+    },
     setVariant: (next) => {
       const p = getS().pilot;
+      const was = getS().variant;
+      if (next === "experienced" && was !== "experienced") put(baseKey(p), was);
       put(variantKey(p), next);
       apply(next);
       set({ variant: next });

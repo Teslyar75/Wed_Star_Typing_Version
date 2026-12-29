@@ -407,20 +407,20 @@ html:is([data-kit-gauge="manometer"], [data-kit-gauge="clock"]) .sg-hub { fill: 
 }
 
 /* ── Чёрточки «Опытного пилота» ── */
-html[data-kit-dash="bubble"] :is(.xp-dash-btn:not(.home) .xp-dash-bar, .xp-side-bar) { width: 10px; height: 10px; border: 2px solid var(--st-cyan); border-radius: 50%; background: var(--st-bg); box-shadow: none; }
-html[data-kit-dash="bubble"] :is(.xp-dash-btn:not(.home), .xp-side-btn):is(.active, .preview, :hover) :is(.xp-dash-bar, .xp-side-bar) { width: 15px; height: 15px; }
-html[data-kit-dash="bubble"] :is(.xp-dash-btn:not(.home), .xp-side-btn).active :is(.xp-dash-bar, .xp-side-bar) { border-color: var(--st-accent); background: var(--st-accent); }
-html[data-kit-dash="pebble"] :is(.xp-dash-btn:not(.home) .xp-dash-bar, .xp-side-bar) { border-radius: 4px; box-shadow: 0 0 0 1.5px var(--st-bg); }
-html[data-kit-dash="pebble"] .xp-dash-btn:not(.home) .xp-dash-bar { height: 7px; }
+html[data-kit-dash="bubble"] :is(.xp-dash-btn .xp-dash-bar, .xp-side-bar) { width: 10px; height: 10px; border: 2px solid var(--st-cyan); border-radius: 50%; background: var(--st-bg); box-shadow: none; }
+html[data-kit-dash="bubble"] :is(.xp-dash-btn, .xp-side-btn):is(.active, .preview, :hover) :is(.xp-dash-bar, .xp-side-bar) { width: 15px; height: 15px; }
+html[data-kit-dash="bubble"] :is(.xp-dash-btn, .xp-side-btn).active :is(.xp-dash-bar, .xp-side-bar) { border-color: var(--st-accent); background: var(--st-accent); }
+html[data-kit-dash="pebble"] :is(.xp-dash-btn .xp-dash-bar, .xp-side-bar) { border-radius: 4px; box-shadow: 0 0 0 1.5px var(--st-bg); }
+html[data-kit-dash="pebble"] .xp-dash-btn .xp-dash-bar { height: 7px; }
 html[data-kit-dash="pebble"] .xp-side-bar { width: 7px; }
-html[data-kit-dash="bar"] :is(.xp-dash-btn:not(.home) .xp-dash-bar, .xp-side-bar) { --to: 90deg; height: 5px; border-radius: 0; -webkit-mask: repeating-linear-gradient(var(--to), #000 0 6px, transparent 6px 8px); mask: repeating-linear-gradient(var(--to), #000 0 6px, transparent 6px 8px); }
+html[data-kit-dash="bar"] :is(.xp-dash-btn .xp-dash-bar, .xp-side-bar) { --to: 90deg; height: 5px; border-radius: 0; -webkit-mask: repeating-linear-gradient(var(--to), #000 0 6px, transparent 6px 8px); mask: repeating-linear-gradient(var(--to), #000 0 6px, transparent 6px 8px); }
 html[data-kit-dash="bar"] .xp-side-bar { --to: 180deg; width: 5px; height: 22px; }
-html[data-kit-dash="rule"] :is(.xp-dash-btn:not(.home) .xp-dash-bar, .xp-side-bar) { border-radius: 0; box-shadow: 0 5px 0 -1px var(--st-accent); }
+html[data-kit-dash="rule"] :is(.xp-dash-btn .xp-dash-bar, .xp-side-bar) { border-radius: 0; box-shadow: 0 5px 0 -1px var(--st-accent); }
 html[data-kit-dash="rule"] .xp-side-bar { box-shadow: 5px 0 0 -1px var(--st-accent); }
-html[data-kit-dash="quill"] .xp-dash-btn:not(.home) .xp-dash-bar { height: 7px; border-radius: 0; clip-path: polygon(0 50%, 100% 0, 100% 100%); }
+html[data-kit-dash="quill"] .xp-dash-btn .xp-dash-bar { height: 7px; border-radius: 0; clip-path: polygon(0 50%, 100% 0, 100% 100%); }
 html[data-kit-dash="quill"] .xp-side-bar { width: 7px; border-radius: 0; clip-path: polygon(0 0, 100% 0, 50% 100%); }
-html[data-kit-dash="rivet"] :is(.xp-dash-btn:not(.home) .xp-dash-bar, .xp-side-bar) { position: relative; border-radius: 0; }
-html[data-kit-dash="rivet"] :is(.xp-dash-btn:not(.home) .xp-dash-bar, .xp-side-bar)::after { content: ""; position: absolute; right: -3px; top: 50%; width: 8px; height: 8px; translate: 0 -50%; border: 1px solid var(--st-bg); border-radius: 50%; background: inherit; }
+html[data-kit-dash="rivet"] :is(.xp-dash-btn .xp-dash-bar, .xp-side-bar) { position: relative; border-radius: 0; }
+html[data-kit-dash="rivet"] :is(.xp-dash-btn .xp-dash-bar, .xp-side-bar)::after { content: ""; position: absolute; right: -3px; top: 50%; width: 8px; height: 8px; translate: 0 -50%; border: 1px solid var(--st-bg); border-radius: 50%; background: inherit; }
 html[data-kit-dash="rivet"] .xp-side-bar::after { top: 0; }
 
 /* ── Как на десктопе: ровный фон, плотные панели, заполненные кнопки ── */

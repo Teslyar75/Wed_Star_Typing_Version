@@ -1,5 +1,6 @@
 /** Радиорубка — раскладка как stamina/radio/screen.RadioScreen. */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { usePlace } from "../shell/place";
 import { createPortal } from "react-dom";
 import { t } from "../i18n";
 import {
@@ -208,6 +209,7 @@ export default function RadioPanel() {
     ]);
   }, [tab, freqMode]);
 
+  usePlace("radio", ([id]) => setTab(id as Tab));
   useEffect(() => {
     registerGoHandler((slugs) => {
       const root = slugs[0] as Tab | undefined;

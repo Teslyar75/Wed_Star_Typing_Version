@@ -1,3 +1,4 @@
+import { openLive, type Live } from "./liveMp3";
 import { create } from "zustand";
 import type { Station } from "./api";
 
@@ -195,6 +196,16 @@ function applyAudioVolume(get: () => RadioState) {
   else a.volume = get().volume;
 }
 
+let live: Live | null = null;
+let turn = 0;
+
+/** Закрыть прежний поток и отменить подключение, которое ещё идёт. */
+function closeLive(): number {
+  live?.stop();
+  live = null;
+  return ++turn;
+}
+
 export const useRadio = create<RadioState>((set, get) => ({
   station: hasLS ? loadLast(GUEST) : null,
   playing: false,
@@ -241,9 +252,18 @@ export const useRadio = create<RadioState>((set, get) => ({
   play: (s) => {
     const a = get().audio;
     if (!a) return;
-    a.src = s.url_resolved;
-    applyAudioVolume(get);
-    void a.play().then(() => {
+    const mine = closeLive();
+    void openLive(s.url_resolved).then((next) => {
+      if (mine !== turn) {
+        next.stop();
+        return undefined;               // пока подключались, выбрали другое или нажали стоп
+      }
+      live = next;
+      a.src = next.uri;
+      applyAudioVolume(get);
+      return a.play().then(() => true);
+    }).then((ok) => {
+      if (!ok || mine !== turn) return;
       localStorage.setItem(radioLsKeys(get().pilotId).last, JSON.stringify(s));
       set({ station: s, playing: true, nowPlaying: null });
       applyMediaSession(s, null, {
@@ -259,7 +279,10 @@ export const useRadio = create<RadioState>((set, get) => ({
   },
 
   pause: () => {
-    get().audio?.pause();
+    const a = get().audio;
+    a?.pause();
+    if (live?.piped) a?.removeAttribute("src");   // «пуск» подключится к эфиру заново
+    if (!live || live.piped || !get().playing) closeLive();
     set({ playing: false });
     stopIcyPoll();
     if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "paused";
@@ -267,6 +290,7 @@ export const useRadio = create<RadioState>((set, get) => ({
 
   stop: () => {
     const a = get().audio;
+    closeLive();
     if (a) {
       a.pause();
       a.removeAttribute("src");

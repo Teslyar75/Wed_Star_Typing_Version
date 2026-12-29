@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "../i18n";
 import { useRadio } from "../radio/radioStore";
 import { useReadingPos } from "../reading/positionStore";
+import { openPlace, usePlace } from "../shell/place";
 import { registerGoHandler, setDeepRoute, setZoneScreens } from "../shell/routeStore";
 import { isAbortError } from "../shell/requestEpoch";
 import type { DrillLaunch } from "../languages/DrillsPage";
@@ -368,6 +369,11 @@ export default function EnglishPanel({ lead }: { lead?: ReactNode } = {}) {
     setPage(name);
     void reloadMeta();
   };
+
+  usePlace("english", ([name, ...rest]) => {
+    go(name as EnPage);
+    if (rest.length) openPlace(name!, rest);
+  });
 
   useEffect(() => {
     registerGoHandler((slugs) => {

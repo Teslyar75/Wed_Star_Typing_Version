@@ -4,6 +4,7 @@
  * уровень C1/C2 — по 10 уроков, без процентной блокировки.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePlace } from "../shell/place";
 import { t } from "../i18n";
 import { createEpoch, isAbortError } from "../shell/requestEpoch";
 import SpeakButton from "./SpeakButton";
@@ -184,6 +185,8 @@ export default function GrammarPage() {
     })();
     return () => ac.abort();
   }, [source]);
+
+  usePlace("grammar", ([lv]) => setLevel(levels.find((x) => x.toUpperCase() === lv) ?? level), levels.length > 0);
 
   const visibleRows = useMemo(
     () => rows.filter((row) => !level || row.level.toUpperCase() === level.toUpperCase()),

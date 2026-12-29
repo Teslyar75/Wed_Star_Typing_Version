@@ -2,6 +2,7 @@
  * Уроки приходят из общей базы (`/api/lounge/trainers/vim/lessons`).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePlace } from "../../shell/place";
 import { t } from "../../i18n";
 import GameShell from "../GameShell";
 import { useFieldSize } from "../useFieldSize";
@@ -84,6 +85,9 @@ const SPECIAL: Record<string, string> = {
 export default function VimTrainer({ lessons, topics = [], completed, onComplete, onLobby }: Props) {
   // Продолжаем с первого непройденного урока, а не с начала курса
   const [index, setIndex] = useState(() => Math.max(0, lessons.findIndex((_, i) => !completed.includes(i))));
+  usePlace("lesson:vim", ([n]) => {
+    if (lessons[Number(n)]) setIndex(Number(n));
+  });
   const [reference, setReference] = useState(false);
   const [sandbox, setSandbox] = useState(false);
   const [paused, setPaused] = useState(false);

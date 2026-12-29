@@ -1,5 +1,6 @@
 /** Интерактивный терминальный тренажёр (Linux, Docker, PowerShell) с миссиями, песочницей и учебником F2. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePlace } from "../shell/place";
 import { t } from "../i18n";
 import { ct } from "./courses/courseI18n";
 import { tt, type TerminalKind } from "./terminalI18n";
@@ -131,6 +132,8 @@ export default function TerminalTrainer({ kind, onLobby, onScore, record = 0 }: 
     void prepareRef.current(mission.id);
     inputRef.current?.focus();
   };
+
+  usePlace(`lesson:${kind}`, ([n]) => openMission(Number(n)), !!state);
 
   const loadState = useCallback(async () => {
     try {
