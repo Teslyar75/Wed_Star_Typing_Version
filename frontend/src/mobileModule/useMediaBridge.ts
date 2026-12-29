@@ -1,9 +1,11 @@
 /**
- * Связь с модулями «Радио» и «Проигрыватель» (протокол v1, docs/web/INTEGRATION.md).
+ * Связь с модулями «Радио», «Проигрыватель» и «Читалка» (протокол v1, docs/web/INTEGRATION.md).
  * Программа даёт тему, язык, позывной и «Мои волны»; звук играет только в одном месте.
+ * Читалке она ищет лишнее в книге бортовым ИИ: ключи к нему есть только у программы.
  */
 import { useEffect, useRef, type RefObject } from "react";
 import { getLang, onLangChange } from "../i18n";
+import { findExtras } from "../library/bookTrim";
 import type { Station } from "../radio/api";
 import { useRadio } from "../radio/radioStore";
 import { useSkin } from "../theme/skinStore";
@@ -54,6 +56,13 @@ export function useMediaBridge(frameRef: RefObject<HTMLIFrameElement | null>, { 
       });
     };
     push.current = context;
+    const searches = new Map<number, AbortController>();
+    const trim = async (id: number, text: string, title: string) => {
+      const ac = new AbortController();
+      searches.set(id, ac);
+      const answer = await findExtras({ text, title }, true, ac.signal).catch(() => null); // не вышло — модуль найдёт сам
+      if (searches.delete(id)) sendToModule(frame(), "trim-plan", { ...answer, id });
+    };
     const onMessage = (ev: MessageEvent) => {
       const m = parseModuleMessage(ev, frame(), `star-${module}-module`);
       if (!m) return;
@@ -63,6 +72,11 @@ export function useMediaBridge(frameRef: RefObject<HTMLIFrameElement | null>, { 
       } else if (m.type === "playing") {
         useRadio.getState().pause();
         announce(module);
+      } else if (m.type === "trim" && module === "reader" && typeof m.id === "number" && typeof m.text === "string") {
+        void trim(m.id, m.text, String(m.title ?? ""));
+      } else if (m.type === "trim-skip" && typeof m.id === "number") {
+        searches.get(m.id)?.abort();
+        searches.delete(m.id);
       } else if (m.type === "favs" && module === "radio" && Array.isArray(m.favs)) {
         useRadio.getState().setFavs(m.favs.map(fromModule).filter((s): s is Station => s !== null));
       }
@@ -80,6 +94,8 @@ export function useMediaBridge(frameRef: RefObject<HTMLIFrameElement | null>, { 
     });
     return () => {
       push.current = () => undefined;
+      searches.forEach((ac) => ac.abort());
+      searches.clear();
       window.removeEventListener("message", onMessage);
       window.removeEventListener(SOUND_EVENT, onSound);
       offLang();

@@ -683,6 +683,7 @@ export default function App() {
       />
       <MobileModuleWidget module="radio" callsign={pilotName ?? null} />
       <MobileModuleWidget module="player" callsign={pilotName ?? null} />
+      <MobileModuleWidget module="reader" callsign={pilotName ?? null} />
       <PhoneDialog />
 
 

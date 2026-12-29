@@ -98,6 +98,43 @@ describe("модули «Радиорубки»", () => {
   });
 });
 
+describe("читалка", () => {
+  it("просит программу найти лишнее и может не ждать", async () => {
+    vi.stubGlobal("MessageEvent", class extends Event {
+      data: unknown; origin: string; source: unknown;
+      constructor(type: string, init: { data: unknown; origin: string; source: unknown }) {
+        super(type);
+        this.data = init.data; this.origin = init.origin; this.source = init.source;
+      }
+    });
+    const asked: Record<string, unknown>[] = [];
+    const signals: AbortSignal[] = [];
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
+      if (!url.includes("trim-plan")) return Promise.resolve(new Response("{}", { status: 404 }));
+      asked.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      signals.push(init!.signal!);
+      if (asked.length > 1) return new Promise(() => undefined);
+      return Promise.resolve(new Response(JSON.stringify({ items: [], by: "ai", agent: "Кит" })));
+    }));
+    const fake = makeFrame();
+    root = createRoot(document.createElement("div"));
+    act(() => root?.render(<Host module="reader" fake={fake} callsign="Ada" />));
+    say(fake, "reader", { type: "trim", id: 7, text: "Книга", title: "Дорога" });
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(asked[0]).toMatchObject({ text: "Книга", title: "Дорога", ai: true });
+    expect(fake.sent.at(-1)).toMatchObject({ type: "trim-plan", id: 7, by: "ai", agent: "Кит" });
+    say(fake, "reader", { type: "trim", id: 8, text: "Книга" });
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    say(fake, "reader", { type: "trim-skip", id: 8 });
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(signals[1]!.aborted).toBe(true);
+    expect(fake.sent.filter((m) => m.type === "trim-plan")).toHaveLength(1);
+    act(() => root?.unmount());
+    root = null;
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("«На телефон»", () => {
   it("показывает код каждого приложения и закрывается по Esc", () => {
     root = createRoot(document.createElement("div"));
@@ -106,7 +143,7 @@ describe("«На телефон»", () => {
     act(() => usePhone.getState().show("player"));
     const box = document.querySelector<HTMLElement>("[data-testid=phone-dialog]")!;
     expect(box.querySelector("svg")!.getAttribute("aria-label")).toContain("app=player");
-    act(() => box.querySelectorAll<HTMLButtonElement>(".phone-apps button")[2]!.click());
+    act(() => box.querySelectorAll<HTMLButtonElement>(".phone-apps button")[3]!.click());
     expect(box.querySelector<HTMLAnchorElement>("a")!.href).toBe(`${APPS.languages.url}&lang=ru`);
     act(() => box.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
     expect(usePhone.getState().app).toBeNull();

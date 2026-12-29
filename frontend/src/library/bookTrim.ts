@@ -4,7 +4,7 @@ import { loadAgentKey, loadByo, orionApi, spareKeys, sparesOf } from "../orion/o
 export type TrimItem = { kind: string; ranges: [number, number][]; words: number; preview: string; sure: boolean };
 export type TrimPlan = { items: TrimItem[]; by: "ai" | "rules"; blocks: number; words: number; agent: string; reason: string };
 /** Книга с полки или текст из поля. */
-export type TrimSource = { textId: number; title: string } | { text: string };
+export type TrimSource = { textId: number; title: string } | { text: string; title?: string };
 
 const JSONH = { "Content-Type": "application/json" };
 
@@ -30,7 +30,7 @@ async function aiAccess(): Promise<{ headers: Record<string, string>; byo: objec
   }
 }
 
-const target = (s: TrimSource) => ("textId" in s ? { text_id: s.textId, title: s.title } : { text: s.text });
+const target = (s: TrimSource) => ("textId" in s ? { text_id: s.textId, title: s.title } : { text: s.text, title: s.title ?? "" });
 
 export async function findExtras(source: TrimSource, ai: boolean, signal?: AbortSignal): Promise<TrimPlan> {
   const access = ai ? await aiAccess() : { headers: {}, byo: null };

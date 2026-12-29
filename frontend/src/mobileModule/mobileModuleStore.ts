@@ -4,7 +4,7 @@
  */
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 
-export type ModuleId = "languages" | "radio" | "player";
+export type ModuleId = "languages" | "radio" | "player" | "reader";
 
 export const GEOM_KEY = "st_mobile_module_geom";
 export const MIN_W = 320;
@@ -86,11 +86,14 @@ export const useMobileModule = moduleStore(GEOM_KEY);
 export const useRadioModule = moduleStore(`${GEOM_KEY}_radio`, 0, 150);
 export const usePlayerModule = moduleStore(`${GEOM_KEY}_player`, 410, 150);
 
+export const useReaderModule = moduleStore(`${GEOM_KEY}_reader`, 0, 150);
+
 export type ModuleStore = UseBoundStore<StoreApi<State>>;
 export const MODULES: Record<ModuleId, { src: string; icon: string; label: string; store: ModuleStore }> = {
   languages: { src: "/mobile-module/", icon: "📱", label: "lang_mobile_module", store: useMobileModule },
   radio: { src: "/radio-module/", icon: "📻", label: "radio_mobile", store: useRadioModule },
   player: { src: "/player-module/", icon: "🎵", label: "radio_player_module", store: usePlayerModule },
+  reader: { src: "/reader-module/", icon: "📖", label: "reader_mobile", store: useReaderModule },
 };
 
 /** Окно «На телефон»: для какого приложения открыто. */

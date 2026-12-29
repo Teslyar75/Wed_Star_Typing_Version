@@ -139,3 +139,20 @@ Cookie `st_token` общая, поэтому второго входа нет. �
 
 «На телефон» (`PhoneDialog.tsx`) показывает QR-код страницы установки; коды — `phoneApps.json`,
 тот же файл в десктопе — `stamina/mobile_module/phone_apps.json`.
+
+## Читалка и очистка книги
+
+`/reader-module/` — сборка `reader/` из My_Lab_Star_GO. Книги берёт из `/api/library`, `/api/texts`, `/api/catalog/gutenberg`.
+
+| Направление | Сообщение | Что происходит |
+|---|---|---|
+| читалка → веб | `trim {id, text, title}` | сайт спрашивает ИИ пилота: ключи к нему есть только у сайта |
+| веб → читалка | `trim-plan {id, items, by, agent}` | находки; без `items` читалка ищет сама |
+| читалка → веб | `trim-skip {id}` | не ждать ИИ |
+
+| Метод | Назначение |
+|---|---|
+| `POST /api/texts/trim-plan` | `{text или text_id, title, ai}` → `{items, by, agent, reason}`; `ai: false` — только признаки |
+| `POST /api/texts/trim` | `{text_id, ranges, title}` → новая книга на полке; `{text, ranges}` → текст |
+
+Правила — `backend/app/book_trim.py` и `.json`, копия десктопа (`backend/tools/sync_lounge.py --check`).
