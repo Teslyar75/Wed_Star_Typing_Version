@@ -665,6 +665,37 @@ def _ask_agent(a: OrionAgent, prompt: str, key: str, history: list[dict], images
     raise first or ProviderError("empty")
 
 
+def one_shot(db: Session, pilot: Pilot, prompt: str, key: str, spare_keys: str | None,
+             byo: ByoCfg | None = None) -> tuple[str, str]:
+    """Служебный вопрос ИИ пилота (очистка книги): без истории и записи в чат. → (ответ, кто ответил).
+
+    Порядок тот же, что в беседе: заселённый агент или выбранный режим, затем запасные."""
+    if not rate_ok(f"chat:p{pilot.id}", settings.orion_chat_rate_per_min, 60):
+        raise ProviderError("rate_limited")
+    _ensure_default_agent(db, pilot)
+    mode = current_mode(db, pilot)
+    main, first = None, ProviderError("no_agent")
+    try:
+        if mode == "hosted" and hosted_configured():
+            return call_provider(settings.orion_llm_provider, settings.orion_llm_base_url, settings.orion_llm_model,
+                                 settings.orion_llm_api_key, [], prompt, [], False, check_url=False), "Орион"
+        if mode == "byo" and byo and byo.base_url and byo.model and key:
+            return call_provider(byo.provider, byo.base_url, byo.model, key, [], prompt, [], False,
+                                 check_url=True), "Орион"
+        main = db.query(OrionAgent).filter_by(pilot_id=pilot.id, agent_id=_pref(db, pilot).active_agent).first()
+        if main is not None and main.enabled:
+            return _ask_agent(main, prompt, key, [], []), main.name or main.agent_id
+    except ProviderError as exc:
+        first = exc
+    keys = _spare_keys(spare_keys)
+    for other in _spares(db, pilot, main, keys):
+        try:
+            return _ask_agent(other, prompt, keys.get(other.agent_id, ""), [], []), other.name or other.agent_id
+        except ProviderError:
+            continue
+    raise first
+
+
 @router.post("/chat")
 def chat(body: ChatIn, db: Session = Depends(get_db), pilot: Pilot | None = Depends(get_optional_pilot),
          x_orion_key: str | None = Header(default=None),

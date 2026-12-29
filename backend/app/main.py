@@ -52,6 +52,7 @@ from app.api_reader import router as reader_router
 from app.api_sessions import router as sessions_router
 from app.api_speedread import router as speedread_router
 from app.api_texts import router as texts_router
+from app.api_trim import router as trim_router
 from app.api_tts import router as tts_router
 from app.config import check_secret, settings
 from app.db import init_db
@@ -111,6 +112,7 @@ from app.github_rights import router as github_router
 app.middleware("http")(localize.middleware)  # переводы карточек — на языке интерфейса
 
 app.add_middleware(SecureCookies)
+app.include_router(trim_router)      # до /api/texts/{text_id}
 app.include_router(texts_router)
 app.include_router(library_router)
 app.include_router(catalog_router)

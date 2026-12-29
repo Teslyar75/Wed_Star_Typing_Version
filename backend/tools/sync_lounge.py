@@ -25,6 +25,9 @@ PLAIN = b"def _t(text: str) -> str:\n    return text\n"
 def pairs(desktop: Path):
     lounge = desktop / "stamina" / "lounge"
     yield desktop / "stamina" / "speedread" / "drill_core.py", APP / "drill_core.py"
+    for name in ("book_trim.py", "book_trim.json"):
+        yield desktop / "stamina" / name, APP / name
+    yield desktop / "tests" / "data_book_trim.json", APP.parent / "tests" / "data_book_trim.json"
     for name in SIM:
         yield lounge / name, APP / "lounge_sim" / name
     for name in COURSE:
@@ -44,7 +47,7 @@ def main() -> int:
         if dst.exists() and dst.read_bytes().replace(b"\r\n", b"\n") == text:
             continue
         stale += 1
-        print(("отличается: " if "--check" in sys.argv else "обновлён: ") + str(dst.relative_to(APP)))
+        print(("отличается: " if "--check" in sys.argv else "обновлён: ") + str(dst.relative_to(APP.parent)))
         if "--check" not in sys.argv:
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.write_bytes(text)
