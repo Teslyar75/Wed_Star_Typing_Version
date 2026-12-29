@@ -107,6 +107,8 @@ type RadioState = {
   setDuckOnType: (v: boolean) => void;
   setAutoLast: (v: boolean) => void;
   toggleFav: (s: Station) => void;
+  /** Заменить «Мои волны» целиком (мобильный модуль) и сохранить пилоту. */
+  setFavs: (favs: Station[]) => void;
   isFav: (s: Station) => boolean;
   nextFav: () => void;
   prevFav: () => void;
@@ -359,6 +361,10 @@ export const useRadio = create<RadioState>((set, get) => ({
     const next = cur.some((x) => stationId(x) === id)
       ? cur.filter((x) => stationId(x) !== id)
       : [...cur, s];
+    get().setFavs(next);
+  },
+
+  setFavs: (next) => {
     localStorage.setItem(radioLsKeys(get().pilotId).favs, JSON.stringify(next));
     set({ favs: next });
     void fetch("/api/radio/favs", {

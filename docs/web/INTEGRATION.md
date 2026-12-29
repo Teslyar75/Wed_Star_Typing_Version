@@ -119,3 +119,23 @@ Cookie `st_token` общая, поэтому второго входа нет. �
 ## Проверка
 
 `backend/tests/test_integration.py`, `backend/tests/test_path.py`, `backend/tests/test_drills.py`, `frontend/src/languages/PathPage.test.tsx`, `frontend/src/mobileModule/moduleBridge.test.tsx`.
+
+## Модули «Радиорубки»
+
+`/radio-module/` и `/player-module/` — сборки `radio/` и `mobile/` репозитория My_Lab_Star_GO
+(`build-modules.sh <frontend/public>`). Окно — тот же `MobileModuleWidget`, связь — `useMediaBridge.ts`.
+Узел карты десктопа: `media-radio`.
+
+| Направление | Сообщение | Что происходит |
+|---|---|---|
+| модуль → веб | `ready` | веб отвечает `context` |
+| модуль → веб | `playing` | радиорубка и второй модуль замолкают |
+| радио → веб | `favs {favs}` | «Мои волны» сохраняются пилоту |
+| веб → модуль | `context {skin, uiLang, callsign, favs}` | при открытии и при каждом изменении |
+| веб → модуль | `pause` | заиграло другое |
+
+Источник сообщений — `star-radio-module` и `star-player-module`, станция — как в `radio.json` десктопа.
+Название трека модуль спрашивает у `/api/radio/nowplaying`. На https-странице доступны только https-волны.
+
+«На телефон» (`PhoneDialog.tsx`) показывает QR-код страницы установки; коды — `phoneApps.json`,
+тот же файл в десктопе — `stamina/mobile_module/phone_apps.json`.

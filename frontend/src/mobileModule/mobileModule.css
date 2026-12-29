@@ -123,3 +123,36 @@
   .mm-btn-label { display: none; }
 }
 .mm-window { container-type: inline-size; }
+
+/* «На телефон» */
+.phone-back {
+  position: fixed;
+  inset: 0;
+  z-index: 9500; /* выше подсказок Ориона */
+  display: grid;
+  place-items: center;
+  padding: 0.75rem;
+  background: rgb(0 0 0 / 55%);
+}
+.phone-box {
+  box-sizing: border-box;
+  width: min(26rem, 100%);
+  max-height: 100%;
+  overflow: auto;
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.9rem 1rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--st-cyan) 45%, var(--st-line));
+  border-radius: 12px;
+  background: var(--st-panel, #081221);
+  color: var(--st-text, #d6f4ff);
+}
+.phone-box:focus { outline: none; }
+.phone-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.phone-head h3 { margin: 0; font-size: 1.05rem; }
+.phone-apps { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.phone-qr { width: min(13rem, 60vw, 34vh); justify-self: center; border-radius: 8px; }
+.phone-box ol { margin: 0; padding-left: 1.3rem; display: grid; gap: 0.25rem; font-size: 0.9rem; }
+.phone-box a.hud-btn { justify-self: center; text-decoration: none; }
+/* Кнопки модулей в «Радиорубке» видны в любом скине и виде: отдельно от .radio-tabs */
+.radio-mobile { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-left: auto; }

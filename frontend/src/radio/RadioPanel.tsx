@@ -12,6 +12,7 @@ import {
   type Station,
 } from "./api";
 import TrackHistory from "./TrackHistory";
+import { MODULES, usePhone } from "../mobileModule/mobileModuleStore";
 import { useRadio } from "./radioStore";
 import { cacheStations, loadCachedStations } from "./stationCache";
 import { registerGoHandler, setDeepRoute, setZoneScreens } from "../shell/routeStore";
@@ -378,6 +379,17 @@ export default function RadioPanel() {
           </button>
           <button type="button" className={`hud-btn ${tab === "rx" ? "amber" : ""}`} onClick={() => setTab("rx")}>
             {t("radio_rx")}
+          </button>
+        </div>
+        <div className="radio-mobile">
+          <button type="button" className="hud-btn amber" data-radio-module="radio" onClick={() => MODULES.radio.store.getState().openModule()}>
+            {MODULES.radio.icon} {t("radio_mobile")}
+          </button>
+          <button type="button" className="hud-btn amber" data-radio-module="player" onClick={() => MODULES.player.store.getState().openModule()}>
+            {MODULES.player.icon} {t("radio_player_module")}
+          </button>
+          <button type="button" className="hud-btn" data-radio-module="phone" onClick={() => usePhone.getState().show("radio")}>
+            📲 {t("phone_get")}
           </button>
         </div>
       </header>

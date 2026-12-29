@@ -14,10 +14,11 @@ export type ModuleMessage = { type: string } & Record<string, unknown>;
 export function parseModuleMessage(
   ev: Pick<MessageEvent, "data" | "origin" | "source">,
   frame: Window | null | undefined,
+  source = "mylingo-module",
 ): ModuleMessage | null {
   if (!frame || ev.source !== frame || ev.origin !== window.location.origin) return null;
   const m = ev.data as Record<string, unknown> | null;
-  if (!m || typeof m !== "object" || m.source !== "mylingo-module" || m.v !== PROTOCOL_VERSION) return null;
+  if (!m || typeof m !== "object" || m.source !== source || m.v !== PROTOCOL_VERSION) return null;
   return typeof m.type === "string" ? (m as ModuleMessage) : null;
 }
 

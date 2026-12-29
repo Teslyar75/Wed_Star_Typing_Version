@@ -1,8 +1,10 @@
 /**
- * «Мобильный модуль» — состояние плавающего окна MyLingoStar Mobile внутри Star Typing Web.
+ * «Мобильные модули» — состояние плавающих окон: языки (MyLingoStar), радио и проигрыватель.
  * Окно немодальное: основное приложение под ним продолжает жить (слайдшоу простоя, радио, звук).
  */
-import { create } from "zustand";
+import { create, type StoreApi, type UseBoundStore } from "zustand";
+
+export type ModuleId = "languages" | "radio" | "player";
 
 export const GEOM_KEY = "st_mobile_module_geom";
 export const MIN_W = 320;
@@ -24,15 +26,15 @@ export function clampGeom(g: Geom, vw: number, vh: number, collapsed = false): G
   return { x, y, w, h };
 }
 
-export function defaultGeom(vw: number, vh: number): Geom {
+export function defaultGeom(vw: number, vh: number, shift = 0, top = 64): Geom {
   const w = Math.min(390, Math.floor(vw * 0.95));
-  const h = Math.min(740, Math.floor(vh * 0.92));
-  return clampGeom({ x: vw - w - 24, y: 64, w, h }, vw, vh);
+  const h = Math.min(740, Math.floor(vh * 0.92), Math.max(MIN_H, vh - top - 32));
+  return clampGeom({ x: vw - w - 24 - shift, y: top, w, h }, vw, vh);
 }
 
-export function loadGeom(): Geom | null {
+export function loadGeom(key = GEOM_KEY): Geom | null {
   try {
-    const v = JSON.parse(localStorage.getItem(GEOM_KEY) || "null");
+    const v = JSON.parse(localStorage.getItem(key) || "null");
     if (v && ["x", "y", "w", "h"].every((k) => typeof v[k] === "number" && Number.isFinite(v[k]))) {
       return { x: v.x, y: v.y, w: v.w, h: v.h };
     }
@@ -42,9 +44,9 @@ export function loadGeom(): Geom | null {
   return null;
 }
 
-export function saveGeom(g: Geom): void {
+export function saveGeom(g: Geom, key = GEOM_KEY): void {
   try {
-    localStorage.setItem(GEOM_KEY, JSON.stringify(g));
+    localStorage.setItem(key, JSON.stringify(g));
   } catch {
     /* приватный режим */
   }
@@ -60,21 +62,39 @@ type State = {
   setGeom: (g: Geom, persist?: boolean) => void;
 };
 
-export const useMobileModule = create<State>((set, get) => ({
+const moduleStore = (key: string, shift?: number, top?: number) => create<State>((set, get) => ({
   open: false,
   collapsed: false,
   geom: null,
   openModule: () => {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const g = get().geom ?? loadGeom() ?? defaultGeom(vw, vh);
+    const g = get().geom ?? loadGeom(key) ?? defaultGeom(vw, vh, shift, top);
     set({ open: true, collapsed: false, geom: clampGeom(g, vw, vh) });
   },
   closeModule: () => set({ open: false }),
   toggleCollapsed: () => set((s) => ({ collapsed: !s.collapsed })),
   setGeom: (g, persist = false) => {
     const c = clampGeom(g, window.innerWidth, window.innerHeight, get().collapsed);
-    if (persist) saveGeom(c);
+    if (persist) saveGeom(c, key);
     set({ geom: c });
   },
+}));
+
+export const useMobileModule = moduleStore(GEOM_KEY);
+/** Радио и проигрыватель при первом открытии встают рядом и ниже шапки отсека: её кнопки видны. */
+export const useRadioModule = moduleStore(`${GEOM_KEY}_radio`, 0, 150);
+export const usePlayerModule = moduleStore(`${GEOM_KEY}_player`, 410, 150);
+
+export type ModuleStore = UseBoundStore<StoreApi<State>>;
+export const MODULES: Record<ModuleId, { src: string; icon: string; label: string; store: ModuleStore }> = {
+  languages: { src: "/mobile-module/", icon: "📱", label: "lang_mobile_module", store: useMobileModule },
+  radio: { src: "/radio-module/", icon: "📻", label: "radio_mobile", store: useRadioModule },
+  player: { src: "/player-module/", icon: "🎵", label: "radio_player_module", store: usePlayerModule },
+};
+
+/** Окно «На телефон»: для какого приложения открыто. */
+export const usePhone = create<{ app: ModuleId | null; show: (app: ModuleId | null) => void }>((set) => ({
+  app: null,
+  show: (app) => set({ app }),
 }));
