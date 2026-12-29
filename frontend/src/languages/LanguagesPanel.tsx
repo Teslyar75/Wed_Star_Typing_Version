@@ -2,6 +2,7 @@
 import { useEffect, useState, lazy, Suspense } from "react";
 import { t } from "../i18n";
 import { useRadio } from "../radio/radioStore";
+import { openPlace, usePlace } from "../shell/place";
 import { setDeepRoute, setZoneScreens } from "../shell/routeStore";
 import { isAbortError } from "../shell/requestEpoch";
 import { LANGUAGES_PAGES } from "../shell/routes";
@@ -277,6 +278,16 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
     }
     setPage(name);
   };
+
+  /* лента «Опытного пилота»: язык → страница → место на ней; английский — своя панель */
+  usePlace("languages", ([code, name, ...rest]) => {
+    setCurrentLang(code as LangCode);
+    if (code === "en") openPlace("english", [name ?? "overview", ...rest]);
+    else {
+      go((name ?? "overview") as LangPage);
+      if (rest.length) openPlace(name!, rest);
+    }
+  });
 
   /** Переход из вкладки «Уроки» в раздел «Стандартного варианта» (как в мобильном модуле). */
   const openLesson = (target: LessonTarget) => {

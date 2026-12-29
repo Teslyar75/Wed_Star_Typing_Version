@@ -1,4 +1,5 @@
 import IdleSettings from "../idle/IdleSettings";
+import { usePlace } from "../shell/place";
 import { ti } from "../idle/idleI18n";
 import GuideSettings from "../guide/GuideSettings";
 import UpdateSettingsBlock from "../update/UpdateSettingsBlock";
@@ -108,6 +109,7 @@ export default function SettingsHub({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sub]);
 
+  usePlace("settings", ([id]) => setSub(id as Sub));
   useEffect(() => {
     registerGoHandler((slugs) => {
       const id = slugs[0] as Sub | undefined;

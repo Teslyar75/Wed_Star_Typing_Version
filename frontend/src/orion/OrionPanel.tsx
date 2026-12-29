@@ -1,5 +1,6 @@
 /** Отсек «Орион»: Чат · Агенты · Архив — паритет десктопа stamina/orion_screen.py. */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePlace } from "../shell/place";
 import { registerGoHandler, setDeepRoute, setZoneScreens } from "../shell/routeStore";
 import {
   type Byo,
@@ -626,6 +627,7 @@ export default function OrionPanel() {
     setZoneScreens("orion", TABS.map((s) => ({ slug: s, label: ot("tab_" + s) })));
     setDeepRoute([{ slug: tab, label: ot("tab_" + tab) }]);
   }, [tab]);
+  usePlace("orion", ([id]) => setTab(id as Tab));
   useEffect(() => {
     registerGoHandler((slugs) => {
       const s = slugs[0] as Tab | "tasks" | "settings" | undefined;

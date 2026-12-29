@@ -1,5 +1,6 @@
 /** Комната отдыха — лобби как stamina/lounge/screen.LoungeScreen (игры + Vim + терминалы). */
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { openPlace, usePlace } from "../shell/place";
 import { t } from "../i18n";
 import { registerGoHandler, setDeepRoute } from "../shell/routeStore";
 import SnakeGame from "./SnakeGame";
@@ -107,7 +108,7 @@ const GAMES: GameMeta[] = [
   })),
 ];
 
-const ALL_IDS: GameId[] = GAMES.map((g) => g.id);
+export const ALL_IDS: GameId[] = GAMES.map((g) => g.id);
 const NO_RECORDS = Object.fromEntries(ALL_IDS.map((id) => [id, 0])) as Record<GameId, number>;
 const isCourse = (id: GameId): id is CourseId => (COURSE_IDS as readonly string[]).includes(id);
 /** Под каким именем рекорд лежит на сервере: у курсов — как на десктопе. */
@@ -254,6 +255,11 @@ export default function LoungePanel() {
     });
     return () => registerGoHandler(null);
   }, []);
+
+  usePlace("lounge", ([id, lesson]) => {
+    setActive(id as GameId);
+    if (lesson) openPlace(`lesson:${id}`, [lesson]);
+  });
 
   const refreshRecords = useCallback(async () => {
     const next: Record<GameId, number> = { ...NO_RECORDS };

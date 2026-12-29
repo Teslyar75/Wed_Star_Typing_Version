@@ -1,6 +1,7 @@
 /** Отсек «Терраформер»: ангар с одним роботом крупно. На экране всегда одна картинка
  *  (10–19 КБ); кадры поворота приезжают, только когда робота начали крутить. */
 import { useEffect, useRef, useState, type PointerEvent as RPointer } from "react";
+import { usePlace } from "../shell/place";
 import { ROBOTS, robotLock, robotsOf, type RobotLine } from "./robots";
 import { chooseRobot, loadTerra, localChoice, type TerraState } from "./store";
 import { tt, useTerraTexts } from "./terraI18n";
@@ -12,6 +13,7 @@ export function TerraformerBay({ onLaunch }: { onLaunch: () => void }) {
   const texts = useTerraTexts();
   const [st, setSt] = useState<TerraState | null>(null);
   const [line, setLine] = useState<RobotLine>("cefr");
+  usePlace("robots", ([id]) => setLine(id as RobotLine));
   const [at, setAt] = useState({ cefr: 0, freq: 0 });
   const [turn, setTurn] = useState(0);
   const [zoom, setZoom] = useState(1);

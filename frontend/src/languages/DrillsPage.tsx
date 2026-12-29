@@ -3,6 +3,7 @@
  * Задания даёт и ответы проверяет сервер: backend/app/api_drills.py.
  */
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { usePlace } from "../shell/place";
 import { t } from "../i18n";
 import Tr from "../i18n/lazyTr";
 import MicTransmit from "../english/MicTransmit";
@@ -74,6 +75,8 @@ export default function DrillsPage({ code, launch, onDuck }: Props) {
       setError(errorText(e));
     }
   }, [code]);
+
+  usePlace("drills", ([name]) => void start(name as DrillName, "full", place.level, place.lesson));
 
   // Из урока «Пути» — сразу к заданиям.
   useEffect(() => {

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { usePlace } from "../shell/place";
 import { t } from "../i18n";
 import { makeQuiz, type QuizItem } from "./quiz";
 import { useReadingPos } from "../reading/positionStore";
@@ -324,6 +325,16 @@ export default function SpeedReadPanel({ onOpenBridge }: SpeedProps) {
       setMode("drill");
     }
   };
+
+  usePlace("speedread", ([id, code]) => {
+    if (id === "reader") void openHyperdrive();
+    else if (id === "book") void openBook();
+    else if (code) openTrainer(code);
+    else {
+      setPage(id as Page);
+      if (id === "trainers") setMode("rsvp");
+    }
+  });
 
   const trainersLobby = page === "trainers" && mode !== "schulte" && mode !== "gorbov" && mode !== "drill";
 

@@ -3,6 +3,7 @@
  * Те же уроки и тот же прогресс, что в «Мобильном модуле» (десктоп — stamina/languages/path_page.py).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePlace } from "../shell/place";
 import { t } from "../i18n";
 import Tr from "../i18n/lazyTr";
 import MicTransmit from "../english/MicTransmit";
@@ -116,6 +117,10 @@ export default function PathPage({ code, onDrill, onDuck }: Props) {
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [focus]);
+
+  usePlace("path", ([lv]) => {
+    if (lv && lv !== place.level) go(0, lv);
+  });
 
   const go = (n: number, lv = place.level) => {
     setCardKey(null);

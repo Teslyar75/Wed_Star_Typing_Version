@@ -9,7 +9,7 @@ import SkinBackground, { bgEngineOf } from "./fx/SkinBackground";
 import IdleSlideshow from "./idle/IdleSlideshow";
 import HelpDrawer from "./shell/HelpDrawer";
 import CommandPalette from "./shell/CommandPalette";
-import { bootSkin, useSkin } from "./theme/skinStore";
+import { bootSkin, useSkin, ALL_SKINS, chooseSkin } from "./theme/skinStore";
 import { useKit, zoneGlyph } from "./theme/kit";
 import ClassicHeader, { StatusBar } from "./shell/ClassicHeader";
 import { skinRank } from "./theme/voice";
@@ -30,6 +30,10 @@ import PathCrumbs from "./shell/PathCrumbs";
 import CompartmentHeader from "./shell/CompartmentHeader";
 import { useUiVariant } from "./shell/uiVariant";
 import ExperiencedChrome from "./shell/ExperiencedChrome";
+import XpRadio from "./shell/XpRadio";
+import type { NavNode } from "./shell/navTree";
+import { clearPlace, openPlace } from "./shell/place";
+import { xt } from "./shell/xpI18n";
 import { isZenithHotkey, useZenith } from "./shell/zenith";
 import { ot } from "./orion/orionI18n";
 import { WALLPAPER_DIM, wallpaperUrl } from "./shell/altWallpaper";
@@ -123,8 +127,6 @@ export default function App() {
   const zenith = useZenith((s) => s.zenith);
   const xpWorkOpen = useZenith((s) => s.xpWorkOpen);
   const escHint = useZenith((s) => s.escHint);
-  const toggleZenith = useZenith((s) => s.toggleZenith);
-  const openXpWork = useZenith((s) => s.openXpWork);
   const closeXpWork = useZenith((s) => s.closeXpWork);
   const skinGen = useSkin((s) => s.gen);
   const starsOn = useCabin((s) => s.stars);
@@ -177,6 +179,23 @@ export default function App() {
     };
     window.addEventListener(OPEN_LOG, open);
     return () => window.removeEventListener(OPEN_LOG, open);
+  }, [setTab]);
+
+  /** Пункт ленты «Опытного пилота»: раздел и сразу нужное место внутри него. */
+  const openNode = useCallback((node: NavNode) => {
+    if (node.act === "skin") {
+      const at = ALL_SKINS.findIndex((s) => s.id === useSkin.getState().skin.id);
+      chooseSkin(ALL_SKINS[(at + 1) % ALL_SKINS.length]!.id);
+      return;
+    }
+    if (node.act === "shell") {
+      useUiVariant.getState().toggleShell();
+      return;
+    }
+    if (node.path && node.tab !== "log") openPlace(node.tab!, node.path);
+    else clearPlace();
+    if (node.path && node.tab === "log") setLogPage((old) => ({ page: node.path![0] as LogPage, n: (old?.n ?? 0) + 1 }));
+    setTab(node.tab!);
   }, [setTab]);
 
   const setZone = useCallback(
@@ -451,7 +470,13 @@ export default function App() {
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "F8" || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.key === "F10") {
+        e.preventDefault();             // надеть или снять оболочку «Опытный пилот», как на десктопе
+        useUiVariant.getState().toggleShell();
+        return;
+      }
+      if (e.key !== "F8") return;
       e.preventDefault();
       toggleNav();
     };
@@ -554,18 +579,22 @@ export default function App() {
           skinId={skin.id}
           activeTab={tab}
           workOpen={xpWorkOpen}
-          onOpenTab={(next) => {
-            setTab(next);
-            openXpWork();
+          onOpen={openNode}
+          onOpenZone={(zone) => {
+            clearPlace();
+            setZone(zone);
           }}
           onCloseWork={closeXpWork}
-          onOpenHelp={() => setHelpOpen((v) => !v)}
-          onOpenCrew={() => setCrewOpen(true)}
-          onToggleZenith={() => {
-            if (!xpWorkOpen) openXpWork();
-            toggleZenith();
-          }}
         />
+      ) : null}
+      {experienced && !zenith ? <XpRadio skinId={skin.id} small={xpWorkOpen} onOpen={() => setTab("radio")} /> : null}
+      {experienced && !xpWorkOpen ? (
+        <button type="button" className="hud-btn xp-screen-btn" onClick={() => {
+          if (document.fullscreenElement) void document.exitFullscreen();
+          else void document.documentElement.requestFullscreen?.().catch(() => undefined);
+        }}>
+          {xt("screen")}
+        </button>
       ) : null}
 
       {classic ? (

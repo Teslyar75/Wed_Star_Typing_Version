@@ -1,5 +1,6 @@
 /** «Эфир»: общий чат, комнаты по языкам, личные диалоги. Пишут люди, не ИИ. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePlace } from "../shell/place";
 import { onLangChange, t } from "../i18n";
 import { registerGoHandler, setDeepRoute, setZoneScreens } from "../shell/routeStore";
 import { MediaViewer } from "../chat/crewChatUi";
@@ -59,6 +60,7 @@ export default function CommPanel() {
     setZoneScreens("comm", tabs.map((x) => ({ slug: x.id, label: x.label })));
     setDeepRoute([{ slug: tab, label: tabs.find((x) => x.id === tab)?.label ?? "" }]);
   }, [tabs, tab]);
+  usePlace("comm", ([id]) => setTab(id as Tab));
   useEffect(() => {
     registerGoHandler((s) => {
       if (["general", "rooms", "dm", "moderation"].includes(s[0])) setTab(s[0] as Tab);

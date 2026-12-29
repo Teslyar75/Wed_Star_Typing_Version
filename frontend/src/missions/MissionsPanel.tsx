@@ -1,5 +1,6 @@
 /** Звёздная карта миссий — паритет stamina/screens.MissionsScreen. */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { usePlace } from "../shell/place";
 import { type Drill, missionAccent, missionKeycaps } from "../bridge/MissionRail";
 import { t, getLang } from "../i18n";
 import { missionTitle } from "../theme/voice";
@@ -24,9 +25,13 @@ export default function MissionsPanel({ onOpenBridge, onOpenCargo }: Props) {
   const [hint, setHint] = useState<string | null>(null);
   const [unlockAll, setUnlockAll] = useState(() => localStorage.getItem(FREE_KEY) === "1");
 
+  /** Ответ на прошлую раскладку мог прийти позже новой — такой не показываем. */
+  const asked = useRef(0);
   const refresh = useCallback(async () => {
+    const n = ++asked.current;
     const q = unlockAll ? `&unlock_all=1` : "";
     const list = await (await fetch(`/api/missions/drills?lang=${lang}${q}`, { credentials: "include" })).json();
+    if (n !== asked.current) return;
     setDrills(Array.isArray(list) ? list : []);
     const r = await fetch("/api/missions/key-errors?limit=6", { credentials: "include" });
     if (r.ok) {
@@ -77,6 +82,19 @@ export default function MissionsPanel({ onOpenBridge, onOpenCargo }: Props) {
     );
     onOpenBridge?.();
   };
+
+  const [wanted, setWanted] = useState("");
+  usePlace("missions", ([lng, id]) => {
+    setLang(lng as "en" | "ru");
+    setWanted(id ?? "");
+  });
+  useEffect(() => {
+    const d = drills.find((x) => x.id === wanted);
+    if (!d) return;
+    setWanted("");
+    void launchDrill(d);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- запуск один раз, когда карта загрузилась
+  }, [drills, wanted]);
 
   const launchRepair = async () => {
     const r = await fetch("/api/missions/repair/start", {

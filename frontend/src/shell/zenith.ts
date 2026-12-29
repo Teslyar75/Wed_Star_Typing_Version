@@ -3,6 +3,7 @@
  * Порт stamina/zen_mode.py с адаптацией под веб.
  */
 import { create } from "zustand";
+import { xt } from "./xpI18n";
 
 export const ESC_WINDOW_MS = 600;
 
@@ -113,7 +114,7 @@ export const useZenith = create<ZenithState>((set, get) => ({
       set({ xpWorkOpen: false, escHint: "" });
       return "closed_work";
     }
-    set({ escHint: zenith ? "Esc ×2 — выйти из зенита" : "Esc ×2 — свернуть в космос" });
+    set({ escHint: xt(zenith ? "esc_zenith" : "esc_work") });
     scheduleHintClear(() => get().clearEscHint());
     return "armed";
   },

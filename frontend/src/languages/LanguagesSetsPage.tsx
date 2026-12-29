@@ -1,6 +1,7 @@
 /** Наборы слов (частотные + CEFR) и сканер на одном экране — тот же макет, что у английского SetsScannerSplit.
  *  Десктоп — эталон: список карточек строится порциями по CHUNK=30, уровень CEFR делится на блоки по 50 слов. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePlace } from "../shell/place";
 import { t } from "../i18n";
 import { CHUNK, nearBottom } from "../english/lazyChunk";
 import { speakText } from "../english/speak";
@@ -77,6 +78,7 @@ export default function LanguagesSetsPage({
   onBack,
 }: Props) {
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
+  usePlace("sets", ([id]) => setActiveTab(id as Tab));
   const [freqData, setFreqData] = useState<LanguageSetSummary[]>([]);
   const [cefrData, setCefrData] = useState<LanguageCefrLevelsResponse | null>(null);
   const [selectedSet, setSelectedSet] = useState<LanguageSetSummary | null>(null);

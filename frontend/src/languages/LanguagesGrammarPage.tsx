@@ -1,5 +1,6 @@
 /** Страница грамматики для иностранных языков (DE/FR/ES/IT) — разметка как у английской грамматики. */
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePlace } from "../shell/place";
 import { t } from "../i18n";
 import type {
   LangCode,
@@ -140,6 +141,10 @@ export default function LanguagesGrammarPage({
       .catch(console.error);
     return () => { cancelled = true; };
   }, [lang, progress.cards, selectedLevel]);
+
+  usePlace("grammar", ([lv]) => {
+    if (levels.some((x) => x.id === lv)) setSelectedLevel(lv!);
+  }, levels.length > 0);
 
   // Load lesson detail
   const loadLesson = useCallback(async (lessonId: string) => {

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { usePlace } from "../shell/place";
 import { t } from "../i18n";
 import FromBookPage from "./FromBookPage";
 import SetsScannerSplit from "./SetsScannerSplit";
@@ -43,6 +44,7 @@ export default function SetsHubPage({
   rootClass = "",
 }: Props) {
   const [tab, setTab] = useState<HubTab>(initialTab);
+  usePlace("sets", ([id]) => setTab(id as HubTab));
   return (
     <section className={rootClass ? `en-setshub ${rootClass}` : "en-setshub"}>
       <div className="en-setshub-tabs">

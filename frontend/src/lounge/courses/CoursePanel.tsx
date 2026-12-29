@@ -1,5 +1,6 @@
 /** Экран курса — веб-аналог `stamina/lounge/course_game.py`: уроки, теория, задания, запуск кода. */
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKey } from "react";
+import { usePlace } from "../../shell/place";
 import useFullscreenControl from "../useFullscreenControl";
 import { call, runCode, type Brief, type Course, type Item, type RunResult } from "./api";
 import { ct } from "./courseI18n";
@@ -81,6 +82,10 @@ export default function CoursePanel({ id, onLobby, onScore }: Props) {
     setLessonIdx(nextLesson);
     setStep(nextStep);
   };
+
+  usePlace(`lesson:${id}`, ([n]) => {
+    if (course?.lessons[Number(n)]) go(Number(n), 0);
+  }, !!course);
 
   const review = (ids: string[]) => {
     if (!course) return;
