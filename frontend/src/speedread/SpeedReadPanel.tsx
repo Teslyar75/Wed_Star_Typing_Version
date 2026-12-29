@@ -27,6 +27,7 @@ import {
   saveSpeedPrefs,
   type SpeedPrefs,
 } from "./speedPrefs";
+import { MODULES, usePhone } from "../mobileModule/mobileModuleStore";
 
 const LibraryPanel = lazy(() => import("../library/LibraryPanel"));
 
@@ -397,6 +398,14 @@ export default function SpeedReadPanel({ onOpenBridge }: SpeedProps) {
             </button>
           ))}
         </nav>
+        <div className="radio-mobile">
+          <button type="button" className="hud-btn amber" data-speed-module="reader" onClick={() => MODULES.reader.store.getState().openModule()}>
+            {MODULES.reader.icon} {t("reader_mobile")}
+          </button>
+          <button type="button" className="hud-btn" data-speed-module="phone" onClick={() => usePhone.getState().show("reader")}>
+            📲 {t("phone_get")}
+          </button>
+        </div>
       </header>
       {msg && <p className="muted">{msg}</p>}
 

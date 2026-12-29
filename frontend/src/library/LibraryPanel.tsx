@@ -11,6 +11,8 @@ import { typingPlaceOfBook } from "../cargo/processText";
 import { useReadingPos } from "../reading/positionStore";
 import { setModalStack } from "../shell/routeStore";
 import GutenbergModal from "./GutenbergModal";
+import TrimModal from "./TrimModal";
+import { trimBook } from "./bookTrim";
 import PdfImportModal from "./PdfImportModal";
 
 type ShelfItem = {
@@ -80,6 +82,7 @@ export default function LibraryPanel({
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameTitle, setRenameTitle] = useState("");
   const [renameAuthor, setRenameAuthor] = useState("");
+  const [trimOf, setTrimOf] = useState<ShelfItem | null>(null);
   const [pdfOpen, setPdfOpen] = useState(false);
   const [pdfFile, setPdfFile] = useState<File | null>(null);
 
@@ -524,6 +527,11 @@ export default function LibraryPanel({
                   {t("lib_type")}
                 </button>
               )}
+              {!selected.bilingual && (
+                <button type="button" className="hud-btn amber" data-testid="lib-trim" disabled={busy} onClick={() => setTrimOf(selected)}>
+                  ✦ {t("trim_title")}
+                </button>
+              )}
               <button type="button" className="hud-btn" disabled={busy} onClick={() => openRename(selected)}>
                 {t("lib_rename")}
               </button>
@@ -555,6 +563,21 @@ export default function LibraryPanel({
           setSel(info.text_id);
         }}
       />
+
+      {trimOf && (
+        <TrimModal
+          source={{ textId: trimOf.text_id, title: trimOf.title }}
+          onClose={() => setTrimOf(null)}
+          onApply={async (ranges) => {
+            const title = t("trim_book_title").replace("{0}", () => trimOf.title);
+            const made = await trimBook(trimOf.text_id, trimOf.author ? `${title} · ${trimOf.author}` : title, ranges);
+            setTrimOf(null);
+            setMsg(`${t("library_ok")}: ${title}`);
+            await reload();
+            setSel(made.text_id);
+          }}
+        />
+      )}
 
       {pasteOpen && (
         <Overlay className="gut-overlay" aria-label={t("lib_paste_title")}>

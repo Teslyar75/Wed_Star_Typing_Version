@@ -52,6 +52,7 @@ from app.api_reader import router as reader_router
 from app.api_sessions import router as sessions_router
 from app.api_speedread import router as speedread_router
 from app.api_texts import router as texts_router
+from app.api_trim import router as trim_router
 from app.api_tts import router as tts_router
 from app.config import check_secret, settings
 from app.db import init_db
@@ -111,6 +112,7 @@ from app.github_rights import router as github_router
 app.middleware("http")(localize.middleware)  # переводы карточек — на языке интерфейса
 
 app.add_middleware(SecureCookies)
+app.include_router(trim_router)      # до /api/texts/{text_id}
 app.include_router(texts_router)
 app.include_router(library_router)
 app.include_router(catalog_router)
@@ -171,6 +173,13 @@ def mobile_module_redirect() -> RedirectResponse:
 
 if MOBILE_MODULE_DIR.is_dir():
     app.mount("/mobile-module", StaticFiles(directory=MOBILE_MODULE_DIR, html=True), name="mobile_module")
+
+
+# Модули «Радиорубки» и «Скорочтения»: сборка — build-modules.sh репозитория My_Lab_Star_GO.
+for _name in ("radio-module", "player-module", "reader-module"):
+    _dir = Path(__file__).resolve().parents[2] / "frontend" / "public" / _name
+    if _dir.is_dir():
+        app.mount(f"/{_name}", StaticFiles(directory=_dir, html=True), name=_name)
 
 
 @app.get("/api/health")

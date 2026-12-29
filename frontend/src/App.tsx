@@ -44,6 +44,7 @@ import MiniChat, { MiniChatButton } from "./comm/MiniChat";
 import RadioMinibar from "./radio/RadioMinibar";
 import RadioAudioHost from "./radio/RadioAudioHost";
 import MobileModuleWidget from "./mobileModule/MobileModuleWidget";
+import PhoneDialog from "./mobileModule/PhoneDialog";
 import AchievementToast from "./achievements/AchievementToast";
 import TaskNews from "./teacher/TaskNews";
 import { OPEN_LOG } from "./teacher/api";
@@ -680,6 +681,10 @@ export default function App() {
           void refreshPilot().then(() => window.dispatchEvent(new Event(PROGRESS_EVENT)));
         }}
       />
+      <MobileModuleWidget module="radio" callsign={pilotName ?? null} />
+      <MobileModuleWidget module="player" callsign={pilotName ?? null} />
+      <MobileModuleWidget module="reader" callsign={pilotName ?? null} />
+      <PhoneDialog />
 
 
       <main

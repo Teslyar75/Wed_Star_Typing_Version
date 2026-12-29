@@ -22,7 +22,7 @@ import LessonsPage, { PLUGIN_SECTIONS, type LessonTarget } from "../english/Less
 const EnglishPanel = lazy(() => import("../english/EnglishPanel"));
 import type { LangCode, LangPage, LanguagePlugin, LanguageProfile, LanguageProgress } from "./types";
 import { fetchLanguages, fetchLanguageProfile, fetchLanguageProgress, withEnglishCard } from "./api";
-import { useMobileModule } from "../mobileModule/mobileModuleStore";
+import { useMobileModule, usePhone } from "../mobileModule/mobileModuleStore";
 import { PROGRESS_EVENT } from "../mobileModule/moduleBridge";
 import type { DrillLaunch } from "./DrillsPage";
 import PageGroups, { SettingsGear } from "./PageGroups";
@@ -378,12 +378,18 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
       📱 {t("lang_mobile_module")}
     </button>
   );
+  const phone = (
+    <button type="button" className="hud-btn" data-lang-mode="phone" onClick={() => usePhone.getState().show("languages")}>
+      📲 {t("phone_get")}
+    </button>
+  );
   const lead = (
     <div className="lang-lead">
       <button type="button" className="hud-btn" data-lang-nav="grid" onClick={backToGrid}>
         ← {t("languages")}
       </button>
       {mobile}
+      {phone}
       <TasksLink />
     </div>
   );
@@ -415,6 +421,7 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
           <>
             <span className="muted">{t("choose_language")}</span>
             {mobile}
+            {phone}
             <TasksLink />
           </>
         )}

@@ -1,5 +1,5 @@
 /**
- * Плавающее окно «📱 Мобильный модуль» (MyLingoStar Mobile в iframe /mobile-module/).
+ * Плавающее окно мобильного модуля: языки (MyLingoStar), радио или проигрыватель в iframe.
  * Как плашка радио: position:fixed через портал в body, перетаскивание за шапку,
  * позиция и размер хранятся в localStorage. Дополнительно — растягивание по ширине
  * и высоте за края и углы. Окно немодальное: никакой подложки, клики вне окна
@@ -7,11 +7,11 @@
  */
 import { useCallback, useEffect, useRef, useState, type PointerEvent as RPE } from "react";
 import { createPortal } from "react-dom";
+import { t } from "../i18n";
+import { useMediaBridge } from "./useMediaBridge";
 import { useModuleBridge } from "./useModuleBridge";
-import { HEADER_H, MIN_H, MIN_W, useMobileModule, type Geom } from "./mobileModuleStore";
+import { HEADER_H, MIN_H, MIN_W, MODULES, usePhone, type Geom, type ModuleId } from "./mobileModuleStore";
 import "./mobileModule.css";
-
-export const MOBILE_MODULE_SRC = "/mobile-module/";
 
 type Dir = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
 const DIRS: Dir[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
@@ -41,6 +41,7 @@ const PRESETS: { id: string; label: string; title: string; w: number; h: number 
 ];
 
 type WidgetProps = {
+  module?: ModuleId;
   /** Позывной вошедшего пилота: модуль работает под ним же. */
   callsign?: string | null;
   onPilotChanged?: () => void;
@@ -48,25 +49,28 @@ type WidgetProps = {
 
 const NOOP = () => undefined;
 
-export default function MobileModuleWidget({ callsign = null, onPilotChanged = NOOP }: WidgetProps) {
-  const { open, collapsed, geom, closeModule, toggleCollapsed, setGeom } = useMobileModule();
+export default function MobileModuleWidget({ module = "languages", callsign = null, onPilotChanged = NOOP }: WidgetProps) {
+  const { src, icon, label, store } = MODULES[module];
+  const { open, collapsed, geom, closeModule, toggleCollapsed, setGeom } = store();
+  const name = t(label);
   const [busy, setBusy] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [, setTick] = useState(0);
   const drag = useRef<DragState | null>(null);
   const frameRef = useRef<HTMLIFrameElement | null>(null);
-  useModuleBridge(frameRef, { open, callsign, onPilotChanged });
+  useModuleBridge(frameRef, { open: open && module === "languages", callsign, onPilotChanged });
+  useMediaBridge(frameRef, { open: open && module !== "languages", module, callsign });
 
   useEffect(() => {
     if (!open) return;
     const on = () => {
-      const g = useMobileModule.getState().geom;
+      const g = store.getState().geom;
       if (g) setGeom(g);
       setTick((n) => n + 1);
     };
     window.addEventListener("resize", on);
     return () => window.removeEventListener("resize", on);
-  }, [open, setGeom]);
+  }, [open, setGeom, store]);
 
   const start = useCallback((e: RPE<HTMLElement>, st: DragState) => {
     if (e.button !== 0) return;
@@ -91,7 +95,7 @@ export default function MobileModuleWidget({ callsign = null, onPilotChanged = N
       if (!drag.current) return;
       drag.current = null;
       setBusy(false);
-      const g = useMobileModule.getState().geom;
+      const g = store.getState().geom;
       if (g) setGeom(g, true);
     };
     window.addEventListener("pointermove", move, true);
@@ -104,7 +108,7 @@ export default function MobileModuleWidget({ callsign = null, onPilotChanged = N
       window.removeEventListener("pointercancel", up, true);
       window.removeEventListener("blur", up);
     };
-  }, [busy, setGeom]);
+  }, [busy, setGeom, store]);
 
   const preset = (w: number, h: number) => {
     if (!geom) return;
@@ -121,8 +125,8 @@ export default function MobileModuleWidget({ callsign = null, onPilotChanged = N
       style={{ left: geom.x, top: geom.y, width: geom.w, height }}
       role="dialog"
       aria-modal="false"
-      aria-label="Мобильный модуль"
-      data-testid="mobile-module-window"
+      aria-label={name}
+      data-testid={module === "languages" ? "mobile-module-window" : `${module}-module-window`}
     >
       <div
         className="mm-header"
@@ -135,9 +139,12 @@ export default function MobileModuleWidget({ callsign = null, onPilotChanged = N
         <span className="mm-grip" aria-hidden>
           ⠿
         </span>
-        <span className="mm-title">📱 Мобильный модуль</span>
+        <span className="mm-title">{icon} {name}</span>
         <span className="mm-spacer" />
-        {!collapsed &&
+        <button type="button" className="mm-btn" title={t("phone_get")} aria-label={t("phone_get")} onClick={() => usePhone.getState().show(module)}>
+          📲 <span className="mm-btn-label">{t("phone_get")}</span>
+        </button>
+        {!collapsed && module === "languages" &&
           PRESETS.map((p) => (
             <button key={p.id} type="button" className="mm-btn" title={p.title} onClick={() => preset(p.w, p.h)}>
               {p.label} <span className="mm-btn-label">{p.id === "phone" ? "Телефон" : "Планшет"}</span>
@@ -146,8 +153,8 @@ export default function MobileModuleWidget({ callsign = null, onPilotChanged = N
         <button
           type="button"
           className="mm-btn"
-          title="Перезагрузить мобильный модуль"
-          aria-label="Перезагрузить мобильный модуль"
+          title="Перезагрузить модуль"
+          aria-label="Перезагрузить модуль"
           onClick={() => setReloadKey((k) => k + 1)}
         >
           ⟳
@@ -161,7 +168,7 @@ export default function MobileModuleWidget({ callsign = null, onPilotChanged = N
         >
           {collapsed ? "▢" : "—"}
         </button>
-        <button type="button" className="mm-btn mm-btn--close" title="Закрыть" aria-label="Закрыть мобильный модуль" onClick={closeModule}>
+        <button type="button" className="mm-btn mm-btn--close" title="Закрыть" aria-label="Закрыть модуль" onClick={closeModule}>
           ✕
         </button>
       </div>
@@ -170,8 +177,8 @@ export default function MobileModuleWidget({ callsign = null, onPilotChanged = N
           key={reloadKey}
           ref={frameRef}
           className="mm-frame"
-          src={MOBILE_MODULE_SRC}
-          title="MyLingoStar Mobile"
+          src={src}
+          title={name}
           allow="microphone; autoplay; clipboard-read; clipboard-write"
         />
         {busy && <div className="mm-shield" aria-hidden />}

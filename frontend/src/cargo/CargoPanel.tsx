@@ -16,6 +16,8 @@ import {
   type GlueResult,
   type CargoOpts,
 } from "./processText";
+import TrimModal from "../library/TrimModal";
+import { trimText } from "../library/bookTrim";
 import CardSentencesModal from "./CardSentencesModal";
 import { isCardsText, isForeignCards } from "./cardSentences";
 
@@ -36,6 +38,7 @@ export default function CargoPanel({ onOpenBridge }: Props) {
   const [raw, setRaw] = useState("");
   const [original, setOriginal] = useState<string | null>(null);
   const [picked, setOpts] = useState<CargoOpts>(loadCargoOpts);
+  const [trimOpen, setTrimOpen] = useState(false);
   const [cardsOpen, setCardsOpen] = useState(false);
   /* Немецкие, французские… предложения из карточек не режем как склейки — ни до, ни после «Применить к тексту». */
   const opts = useMemo<CargoOpts>(() => {
@@ -299,6 +302,9 @@ export default function CargoPanel({ onOpenBridge }: Props) {
               );
             })}
           </ul>
+          <button type="button" className="hud-btn cargo-apply" data-testid="cargo-trim" disabled={readonly || !/\n/.test(raw.trim())} onClick={() => setTrimOpen(true)}>
+            ✦ {t("trim_title")}
+          </button>
           <button type="button" className="hud-btn amber cargo-apply" onClick={() => void applyToField()}>
             ✦ {t("apply_to_field")}
           </button>
@@ -339,6 +345,18 @@ export default function CargoPanel({ onOpenBridge }: Props) {
           </button>
         </div>
       </footer>
+      {trimOpen ? (
+        <TrimModal
+          source={{ text: raw }}
+          onClose={() => setTrimOpen(false)}
+          onApply={async (ranges) => {
+            const text = await trimText(raw, ranges);
+            setOriginal(text);
+            setRaw(text);
+            setTrimOpen(false);
+          }}
+        />
+      ) : null}
       {cardsOpen ? <CardSentencesModal onClose={() => setCardsOpen(false)} onText={onCards} /> : null}
     </section>
   );

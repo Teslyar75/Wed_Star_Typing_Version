@@ -119,3 +119,40 @@ Cookie `st_token` общая, поэтому второго входа нет. �
 ## Проверка
 
 `backend/tests/test_integration.py`, `backend/tests/test_path.py`, `backend/tests/test_drills.py`, `frontend/src/languages/PathPage.test.tsx`, `frontend/src/mobileModule/moduleBridge.test.tsx`.
+
+## Модули «Радиорубки»
+
+`/radio-module/` и `/player-module/` — сборки `radio/` и `mobile/` репозитория My_Lab_Star_GO
+(`build-modules.sh <frontend/public>`). Окно — тот же `MobileModuleWidget`, связь — `useMediaBridge.ts`.
+Узел карты десктопа: `media-radio`.
+
+| Направление | Сообщение | Что происходит |
+|---|---|---|
+| модуль → веб | `ready` | веб отвечает `context` |
+| модуль → веб | `playing` | радиорубка и второй модуль замолкают |
+| радио → веб | `favs {favs}` | «Мои волны» сохраняются пилоту |
+| веб → модуль | `context {skin, uiLang, callsign, favs}` | при открытии и при каждом изменении |
+| веб → модуль | `pause` | заиграло другое |
+
+Источник сообщений — `star-radio-module` и `star-player-module`, станция — как в `radio.json` десктопа.
+Название трека модуль спрашивает у `/api/radio/nowplaying`. На https-странице доступны только https-волны.
+
+«На телефон» (`PhoneDialog.tsx`) показывает QR-код страницы установки; коды — `phoneApps.json`,
+тот же файл в десктопе — `stamina/mobile_module/phone_apps.json`.
+
+## Читалка и очистка книги
+
+`/reader-module/` — сборка `reader/` из My_Lab_Star_GO. Книги берёт из `/api/library`, `/api/texts`, `/api/catalog/gutenberg`.
+
+| Направление | Сообщение | Что происходит |
+|---|---|---|
+| читалка → веб | `trim {id, text, title}` | сайт спрашивает ИИ пилота: ключи к нему есть только у сайта |
+| веб → читалка | `trim-plan {id, items, by, agent}` | находки; без `items` читалка ищет сама |
+| читалка → веб | `trim-skip {id}` | не ждать ИИ |
+
+| Метод | Назначение |
+|---|---|
+| `POST /api/texts/trim-plan` | `{text или text_id, title, ai}` → `{items, by, agent, reason}`; `ai: false` — только признаки |
+| `POST /api/texts/trim` | `{text_id, ranges, title}` → новая книга на полке; `{text, ranges}` → текст |
+
+Правила — `backend/app/book_trim.py` и `.json`, копия десктопа (`backend/tools/sync_lounge.py --check`).
