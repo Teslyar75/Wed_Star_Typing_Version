@@ -99,6 +99,7 @@ app.add_middleware(
         "http://127.0.0.1:5174",
         "http://localhost",
         "http://127.0.0.1",
+        *(o.strip().rstrip("/") for o in settings.app_origins.split(",") if o.strip()),
     ],
     allow_credentials=True,
     allow_methods=["*"],
