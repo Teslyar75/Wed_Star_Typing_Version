@@ -32,6 +32,7 @@ services:
       # Настоящее доменное имя включает правила для интернета (app/config.py is_public).
       PUBLIC_DOMAIN: ${DOMAIN:-}
       PUBLIC_SERVER: ${PUBLIC_SERVER:-}
+      APP_ORIGINS: ${APP_ORIGINS:-https://teslyar75.github.io}
       # Почта для восстановления пароля. Пусто — писем нет, остальное работает.
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}

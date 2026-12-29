@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     # Сервер открыт в интернет? Пусто — решаем по PUBLIC_DOMAIN; 1/0 — сказать прямо.
     public_server: str = ""
     public_domain: str = ""
+    # Страницы наших приложений для телефона: из браузера они входят на этот сервер. Через запятую, пусто — нельзя.
+    app_origins: str = "https://teslyar75.github.io"
     # Почта: восстановление пароля, позже — сводки учителю. Пусто = писем нет.
     smtp_host: str = ""
     smtp_port: int = 587
