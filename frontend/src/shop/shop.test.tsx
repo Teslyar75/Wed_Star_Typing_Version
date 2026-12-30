@@ -41,7 +41,7 @@ describe("«Магазин»", () => {
 
   it("карточка открывает страницу с QR-кодом, Esc возвращает на витрину", () => {
     show();
-    expect(host.querySelectorAll("[data-shop-app]")).toHaveLength(4);
+    expect(host.querySelectorAll("[data-shop-app]")).toHaveLength(5);
     const card = host.querySelector('[data-shop-app="reader"]')!;
     act(() => card.querySelectorAll("button")[1]!.click());
     expect(usePhone.getState().app).toBe("reader");
@@ -51,7 +51,7 @@ describe("«Магазин»", () => {
     act(() => host.querySelector<HTMLButtonElement>(".shop-get button")!.click());
     expect(MODULES.reader.store.getState().open).toBe(true);
     act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true })); });
-    expect(host.querySelectorAll("[data-shop-app]")).toHaveLength(4);
+    expect(host.querySelectorAll("[data-shop-app]")).toHaveLength(5);
   });
 
   it("лента «Опытного пилота» ведёт к приложению", () => {

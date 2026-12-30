@@ -1,10 +1,10 @@
 /**
- * «Мобильные модули» — состояние плавающих окон: языки (MyLingoStar), радио и проигрыватель.
+ * «Мобильные модули» — состояние плавающих окон: языки (MyLingoStar), радио, проигрыватель, читалка и справочник по курсам.
  * Окно немодальное: основное приложение под ним продолжает жить (слайдшоу простоя, радио, звук).
  */
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 
-export type ModuleId = "languages" | "radio" | "player" | "reader";
+export type ModuleId = "languages" | "radio" | "player" | "reader" | "courses";
 
 export const GEOM_KEY = "st_mobile_module_geom";
 export const MIN_W = 320;
@@ -87,6 +87,7 @@ export const useRadioModule = moduleStore(`${GEOM_KEY}_radio`, 0, 150);
 export const usePlayerModule = moduleStore(`${GEOM_KEY}_player`, 410, 150);
 
 export const useReaderModule = moduleStore(`${GEOM_KEY}_reader`, 0, 150);
+export const useCoursesModule = moduleStore(`${GEOM_KEY}_courses`, 0, 172);
 
 export type ModuleStore = UseBoundStore<StoreApi<State>>;
 export const MODULES: Record<ModuleId, { src: string; icon: string; label: string; store: ModuleStore }> = {
@@ -94,6 +95,7 @@ export const MODULES: Record<ModuleId, { src: string; icon: string; label: strin
   radio: { src: "/radio-module/", icon: "📻", label: "radio_mobile", store: useRadioModule },
   player: { src: "/player-module/", icon: "🎵", label: "radio_player_module", store: usePlayerModule },
   reader: { src: "/reader-module/", icon: "📖", label: "reader_mobile", store: useReaderModule },
+  courses: { src: "/courses-module/", icon: "📘", label: "courses_mobile", store: useCoursesModule },
 };
 
 /** Окно «На телефон»: для какого приложения открыто. */

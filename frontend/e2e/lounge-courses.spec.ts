@@ -123,3 +123,31 @@ test("Список уроков и урок прокручиваются кол�
     }
   }
 });
+
+test("Сети: потерянный ответ виден на схеме, починка засчитывается", async ({ page }) => {
+  await openCourse(page, "networks");
+  await page.locator(".course-lesson", { hasText: "Маршруты и шлюз" }).click();
+  const out = await solve(page, "3", "pc1$ ping 10.0.0.10");
+  await expect(out).toContainText("100% packet loss", SLOW);
+  await expect(out).toContainText("✗");
+  const scheme = page.frameLocator("[data-testid=course-live]").locator("svg");
+  await expect(scheme).toContainText("srv — ответ не вернулся: нет маршрута");
+  await solve(page, "3", "srv$ ip route add default via 10.0.0.1\npc1$ ping 10.0.0.10");
+  await expect(out.locator(".ok")).toBeVisible();
+  await expect(scheme).toContainText("дошёл, ответ вернулся");
+  await page.screenshot({ path: "test-results/course-networks.png" });
+});
+
+test("Справочник по курсам открывается окном из «Курсов»", async ({ page }) => {
+  await skipCrewAsk(page);
+  await page.goto("/");
+  await page.locator('.nav-tab[data-zone="lounge"]').click();
+  await page.locator('[data-part="courses"]').click();
+  await page.locator('[data-lounge-module="courses"]').click();
+  const book = page.frameLocator('iframe[src^="/courses-module/"]');
+  await book.getByRole("button", { name: "СЕТИ" }).last().click(SLOW);
+  await book.getByRole("button", { name: "Шпаргалка" }).click();
+  await expect(book.getByText("Что показывает")).toBeVisible();
+  await expect(book.getByRole("button", { name: /Все приложения/ })).toHaveCount(0);
+  await page.screenshot({ path: "test-results/course-handbook.png" });
+});

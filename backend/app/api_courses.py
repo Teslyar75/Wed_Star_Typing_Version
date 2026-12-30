@@ -1,9 +1,9 @@
-"""Курсы отсека «Отдых»: SQL, MongoDB, Python, Go, Data Science, ML, PyTorch, нейросети.
+"""Курсы отсека «Отдых»: SQL, MongoDB, Python, Go, Data Science, ML, PyTorch, нейросети, сети и другие.
 
 Содержание и проверка — копия десктопного ``stamina/lounge/courses`` (tools/sync_lounge.py).
 SQL, mongosh и Go исполняют учебные стенды на сервере: SQLite в памяти и собственные
 интерпретаторы с лимитами. **Python сервер не исполняет никогда** — его запускает Pyodide
-в браузере ученика, а сервер отдаёт задание и записывает результат. Так же с HTML, CSS и JavaScript:
+в браузере ученика, а сервер отдаёт задание и записывает результат. Так же с HTML, CSS, JavaScript и учебной сетью:
 их выполняет изолированная рамка на странице курса.
 """
 from __future__ import annotations
@@ -158,8 +158,8 @@ def harness() -> dict:
 
 @router.get("/harness.js")
 def web_harness() -> dict:
-    """Обвязка запуска HTML, CSS и JavaScript — та же, что на десктопе."""
-    return {"source": (loader.DIR.parent / "web_harness.js").read_text(encoding="utf-8")}
+    """Обвязка HTML, CSS, JavaScript и учебной сети — та же, что на десктопе."""
+    return {"source": checker.web_harness()}
 
 
 @router.get("/{course}")

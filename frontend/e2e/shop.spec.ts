@@ -14,12 +14,12 @@ async function start(page: Page, skin: string, size: { width: number; height: nu
 test("магазин: витрина, страница приложения с QR-кодом и возврат", async ({ page }) => {
   await start(page, "spaceship", { width: 1366, height: 768 });
   await page.locator('.nav-tab[data-zone="shop"]').click();
-  await expect(page.locator("[data-shop-app]")).toHaveCount(4);
+  await expect(page.locator("[data-shop-app]")).toHaveCount(5);
   await page.locator('[data-shop-app="radio"] .shop-keys button').first().click();
   await expect(page.locator(".shop-get .phone-qr")).toBeVisible();
   expect(await page.locator(".shop-shots img").first().evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(468);
   await page.keyboard.press("Escape");
-  await expect(page.locator("[data-shop-app]")).toHaveCount(4);
+  await expect(page.locator("[data-shop-app]")).toHaveCount(5);
 });
 
 /* spaceship — меню сверху, neon_city — снизу, bathyscaphe — столбцом слева */

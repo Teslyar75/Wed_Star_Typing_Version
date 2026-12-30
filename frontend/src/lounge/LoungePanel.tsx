@@ -13,6 +13,7 @@ import { ct } from "./courses/courseI18n";
 import playerShot from "./courses/shots/player.webp";
 import { COURSE_GROUPS, isPart, LOUNGE_PARTS, partOf, type PartId } from "./parts";
 import { tt, type TerminalKind } from "./terminalI18n";
+import { MODULES, usePhone } from "../mobileModule/mobileModuleStore";
 
 // Тренажёр грузится отдельным файлом — только когда его открыли.
 const TerraformerStrategy = lazy(() => import("../terraformer/TerraformerStrategy").then((m) => ({ default: m.TerraformerStrategy })));
@@ -31,7 +32,7 @@ type GameMeta = {
 
 const COURSE_TONES: Record<CourseId, GameMeta["tone"]> = {
   sql: "cyan", mongo: "ok", python: "amber", golang: "cyan", datascience: "ok", ml: "purple", neural: "purple", pytorch: "amber",
-  algorithms: "cyan", patterns: "purple", architecture: "ok", html: "amber", css: "cyan", javascript: "amber", player: "purple",
+  networks: "ok", algorithms: "cyan", patterns: "purple", architecture: "ok", html: "amber", css: "cyan", javascript: "amber", player: "purple",
 };
 
 /** Что показать на превью: пара строк «живого» кода курса. */
@@ -44,6 +45,7 @@ const COURSE_PREVIEW: Record<CourseId, string[]> = {
   ml: ["err = X @ w + b - y", "w -= lr * X.T @ err / n", "loss 4.81", "loss 0.01"],
   neural: ["h = relu(X @ W1 + b1)", "p = softmax(h @ W2 + b2)", "dW2 = h.T @ dz2", "XOR: 0.01 0.99"],
   pytorch: ["opt.zero_grad()", "loss.backward()", "opt.step()", "acc 0.981"],
+  networks: ["pc1$ ping 10.0.0.10", "64 bytes: ttl=63", "HTTP/1.1 200 OK", "pc1 ─ sw1 ─ r1 ─ srv"],
   algorithms: ["while lo < hi:", "    mid = (lo + hi) // 2", "    lo = mid + 1", "O(log n)"],
   patterns: ["class Logistics(ABC):", "    def create_transport(self): ...", "class SeaLogistics(Logistics):", "S · O · L · I · D"],
   architecture: ["HTTP → порт → ПРАВИЛА", "ПРАВИЛА → порт → база", "R + W > N", "SLO 99,9%"],
@@ -380,6 +382,16 @@ export default function LoungePanel() {
           <button key={p.id} type="button" className={`hud-btn${p.id === part ? " amber" : ""}`} data-part={p.id}
             aria-pressed={p.id === part} onClick={() => showPart(p.id)}>{ct(`part_${p.id}`)}</button>
         ))}
+        {part === "courses" && (
+          <span className="lounge-modules">
+            <button type="button" className="hud-btn amber" data-lounge-module="courses" onClick={() => MODULES.courses.store.getState().openModule()}>
+              {MODULES.courses.icon} {t("courses_mobile")}
+            </button>
+            <button type="button" className="hud-btn" data-lounge-module="phone" onClick={() => usePhone.getState().show("courses")}>
+              📲 {t("phone_get")}
+            </button>
+          </span>
+        )}
       </nav>
 
       <div className="lounge-grid-scroll">
