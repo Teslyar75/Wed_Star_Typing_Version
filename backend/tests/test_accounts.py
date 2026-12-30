@@ -241,3 +241,15 @@ def test_head_count_is_public_and_has_no_names(client):
         assert count() == (total, online)
     finally:
         db.close()
+
+
+@pytest.mark.parametrize("public,least", [(False, 4), (True, 8)])
+def test_password_length_depends_on_the_server(client, monkeypatch, public, least):
+    from app.config import settings
+    monkeypatch.setattr(type(settings), "is_public", lambda _s: public)
+    assert client.get("/api/v1/auth/info").json()["password_min"] == least
+    for size, status in ((least - 1, 400), (least, 200)):
+        r = client.post("/api/v1/auth/register", json={
+            "nickname": f"len-{least}", "password": "x" * size, "consent": "self"})
+        assert r.status_code == status, r.text
+        assert status == 200 or r.json()["detail"]["code"] == "password_short"

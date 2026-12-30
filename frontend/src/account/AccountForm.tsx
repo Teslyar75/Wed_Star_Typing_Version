@@ -1,7 +1,7 @@
 /** Вход, регистрация, вход по коду и новый пароль. Живёт в «Входе в кабину» и в «Аккаунте». */
 import { useState } from "react";
 import { generatePinCode } from "../auth/pinCode";
-import { api, ApiError, AUTH, errorText, fetchMe, type Info, type Me } from "./api";
+import { api, ApiError, AUTH, errorText, fetchMe, PASSWORD_MIN, type Info, type Me } from "./api";
 import GoogleButton from "./GoogleButton";
 import PasswordField from "./PasswordField";
 import { ta } from "./texts";
@@ -74,7 +74,7 @@ export default function AccountForm({ info, mode: first = "login", only = false,
         if (!only) setNick(r.nickname);
       } else onDone(await fetchMe());
     } catch (e) {
-      setNote({ text: errorText(e), bad: true });
+      setNote({ text: errorText(e, info?.password_min), bad: true });
     } finally {
       setBusy(false);
     }
@@ -96,7 +96,7 @@ export default function AccountForm({ info, mode: first = "login", only = false,
       onDone(await fetchMe());
     } catch (e) {
       if (e instanceof ApiError && e.code === "pin_needed") setPin("");
-      else setNote({ text: errorText(e), bad: true });
+      else setNote({ text: errorText(e, info?.password_min), bad: true });
     } finally {
       setBusy(false);
     }
@@ -141,7 +141,7 @@ export default function AccountForm({ info, mode: first = "login", only = false,
         <PasswordField
           key={mode}
           name="password"
-          label={ta(mode === "login" ? "pass_login" : "pass_new")}
+          label={mode === "login" ? ta("pass_login") : ta("pass_new", info?.password_min ?? PASSWORD_MIN)}
           fresh={mode !== "login"}
           value={pass}
           onChange={setPass}

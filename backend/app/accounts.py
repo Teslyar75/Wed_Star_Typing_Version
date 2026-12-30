@@ -42,9 +42,14 @@ from app.pilots import SESSION_TTL_DAYS, Pilot, hash_pin, rank_for, verify_pin
 
 NICK_RE = re.compile(r"^[0-9A-Za-z._-][0-9A-Za-z._\- ]{1,31}$")
 
-# Пароль: не короче 8, без пробелов по краям. Сложность не требуем намеренно:
-# длинный пароль надёжнее, чем «заглавная+цифра+символ», которую забывают.
-PASSWORD_MIN = 8
+# Сложность пароля не требуем намеренно: длинный надёжнее, чем «заглавная+цифра+символ», которую забывают.
+# Длина — как у кода доступа: на своём компьютере от 4 знаков, на открытом сервере, где пароли подбирают, от 8.
+PASSWORD_MIN = 4
+PASSWORD_MIN_PUBLIC = 8
+
+
+def password_min() -> int:
+    return PASSWORD_MIN_PUBLIC if settings.is_public() else PASSWORD_MIN
 
 
 class AuthError(Exception):
@@ -73,7 +78,7 @@ def validate_nick(nick: str) -> str:
 
 
 def validate_password(pw: str) -> str:
-    if len(pw or "") < PASSWORD_MIN:
+    if len(pw or "") < password_min():
         return "password_short"
     if len(pw) > 128:
         return "password_long"

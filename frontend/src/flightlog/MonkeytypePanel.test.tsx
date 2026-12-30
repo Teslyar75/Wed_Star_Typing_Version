@@ -59,6 +59,8 @@ it("ник и ↻ в журнале наполняют таблицу актив
   await click(box.querySelector('[title="↻"]')!);
   expect(box.querySelector('[data-day="2026-10-23"]')).toBeTruthy();
   expect(done()).toBe("103");
+  const colors = box.querySelector(".zen-activity")!.closest<HTMLElement>(".zen-embed")!.style;
+  for (const name of ["--bg", "--sub", "--subalt", "--text", "--main"]) expect(colors.getPropertyValue(name), name).toMatch(/^#[0-9a-f]{6}$/);
 
   await click(box.querySelectorAll(".mt-tabs button")[1]!);
   expect(done()).toBe("3");
