@@ -13,10 +13,10 @@ const [out = "shop-shots", lingo] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const SITE = process.env.SITE ?? "https://teslyar75.github.io/My_Lab_Star_GO/";
 const L = {
-  ru: { skins: "Скины", search: "Поиск", speed: "Скорочтение", paste: "Вставить текст", title: "Название", text: "Текст", save: "Сохранить", sets: "Наборы", path: "Путь", today: "Сегодня", reg: "Зарегистрироваться", create: "Создать аккаунт",
+  ru: { skins: "Скины", search: "Поиск", view: "Вид страницы", sepia: "Сепия", close: "Закрыть", paste: "Вставить текст", title: "Название", text: "Текст", save: "Сохранить", sets: "Наборы", path: "Путь", today: "Сегодня", reg: "Зарегистрироваться", create: "Создать аккаунт",
     book: "Алиса в Стране чудес",
     page: "Алисе наскучило сидеть с сестрой без дела на берегу реки. Разок-другой она заглянула в книжку, которую читала сестра, но там не было ни картинок, ни разговоров.\n\n«Что толку в книжке, — подумала Алиса, — если в ней нет ни картинок, ни разговоров?»\n\nОна сидела и размышляла, не встать ли ей и не нарвать ли цветов для венка. Вдруг мимо пробежал белый кролик с красными глазами.\n\nКонечно, ничего удивительного в этом не было. Но когда кролик вынул из жилетного кармана часы, взглянул на них и помчался дальше, Алиса вскочила на ноги." },
-  en: { skins: "Skins", search: "Search", speed: "Speed reading", paste: "Paste text", title: "Title", text: "Text", save: "Save", sets: "Sets", path: "Path", today: "Today", reg: "Register", create: "Create an account",
+  en: { skins: "Skins", search: "Search", view: "Page look", sepia: "Sepia", close: "Close", paste: "Paste text", title: "Title", text: "Text", save: "Save", sets: "Sets", path: "Path", today: "Today", reg: "Register", create: "Create an account",
     book: "Alice's Adventures in Wonderland",
     page: "Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it.\n\n“And what is the use of a book,” thought Alice, “without pictures or conversations?”\n\nSo she was considering in her own mind whether the pleasure of making a daisy-chain would be worth the trouble of getting up and picking the daisies, when suddenly a White Rabbit with pink eyes ran close by her." },
 };
@@ -56,11 +56,13 @@ const steps = {
     await tab(p, t.save);
     await p.waitForTimeout(2500);
     await shot(1);
-    if (!(await p.getByText(t.speed, { exact: true }).count())) await p.reload();
-    await p.waitForTimeout(1500);
-    await tab(p, t.speed);
-    await p.waitForTimeout(1500);
+    await p.getByLabel(t.view).click();
+    await p.getByRole("button", { name: t.sepia }).click();
+    await p.waitForTimeout(700);
     await shot(2);
+    await p.getByLabel(t.close, { exact: true }).last().click();
+    await p.getByLabel(t.close, { exact: true }).first().click();
+    await p.waitForTimeout(700);
     await tab(p, t.skins);
     await p.waitForTimeout(2000);
     await shot(3);
