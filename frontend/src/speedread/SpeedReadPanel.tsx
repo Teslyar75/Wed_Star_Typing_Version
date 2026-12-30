@@ -539,6 +539,7 @@ export default function SpeedReadPanel({ onOpenBridge }: SpeedProps) {
               text={text}
               title={book.title || t("sr_book")}
               textId={textId}
+              lang={book.lang}
               fontPt={prefs.bookFontPt}
               mode={prefs.bookMode}
               theme={prefs.bookTheme}

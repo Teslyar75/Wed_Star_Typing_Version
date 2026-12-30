@@ -211,7 +211,7 @@
 
 .xp-radio header,
 .xp-radio-keys { display: flex; gap: 4px; align-items: center; justify-content: space-between; }
-.xp-radio header { font-size: 0.72rem; font-weight: 700; color: var(--st-cyan); }
+.xp-radio header { font-size: 0.72rem; font-weight: 700; color: var(--st-cyan); cursor: move; user-select: none; touch-action: none; }
 .xp-radio p { margin: 4px 0; font-size: 0.74rem; color: var(--st-muted); }
 .xp-radio input { width: 100%; accent-color: var(--st-cyan); }
 .xp-radio-name { width: 100%; padding: 6px 0; border: 0; font: inherit; font-size: 0.84rem; text-align: left; color: var(--st-muted); background: transparent; cursor: pointer; }

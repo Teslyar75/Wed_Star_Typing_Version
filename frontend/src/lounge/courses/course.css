@@ -59,3 +59,8 @@
 }
 .lounge-prev text { white-space: pre; fill: var(--st-text); font: 7.4px ui-monospace, Consolas, monospace; }
 .lounge-prev text.head { fill: var(--st-cyan); }
+.course-sample { max-height: 46vh; overflow: auto; margin: 0.5rem 0; padding: 0.7rem 0.9rem; background: var(--st-bg2, var(--st-bg)); border: 1px solid var(--st-line); font: 0.86rem/1.45 ui-monospace, Consolas, monospace; tab-size: 2; }
+.course-path { text-transform: none; letter-spacing: 0; }
+.course-shot { display: block; width: 100%; max-width: 760px; margin: 0.4rem 0 1rem; }
+.lounge-shot { display: block; width: 100%; max-height: 260px; margin: 0.5rem 0; object-fit: contain; }
+.lounge-card[data-game-id="player"] { grid-column: 1 / -1; }

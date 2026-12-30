@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { partOf } from "../src/lounge/parts";
 import { skipCrewAsk } from "./helpers";
 
 test.describe.configure({ timeout: 90_000 });
@@ -9,6 +10,7 @@ async function openCourse(page: Page, id: string) {
   await skipCrewAsk(page);
   await page.goto("/");
   await page.locator('.nav-tab[data-zone="lounge"]').click();
+  await page.locator(`[data-part="${partOf(id)}"]`).click();
   await page.locator(`[data-game-id="${id}"] .lounge-play-btn`).click();
 }
 

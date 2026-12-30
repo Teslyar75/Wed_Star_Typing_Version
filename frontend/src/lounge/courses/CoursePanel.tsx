@@ -5,15 +5,18 @@ import useFullscreenControl from "../useFullscreenControl";
 import { call, runCode, type Brief, type Course, type Item, type RunResult } from "./api";
 import { ct } from "./courseI18n";
 import Markdown from "./Markdown";
+import ProjectStep from "./ProjectStep";
+import playerShot from "./shots/player.webp";
+import { COURSE_GROUPS, PROJECT_IDS } from "../parts";
 import { SANDBOX } from "./webRunner";
 import "./course.css";
 
-export const COURSE_IDS = ["sql", "mongo", "python", "golang", "datascience", "ml", "neural", "pytorch",
-  "algorithms", "patterns", "architecture", "html", "css", "javascript"] as const;
+export const COURSE_IDS = [...COURSE_GROUPS.flatMap((g) => [...g.ids]), ...PROJECT_IDS];
 export type CourseId = (typeof COURSE_IDS)[number];
+const STEPS: Item["kind"][] = ["file", "take", "do"];
 
-const LANG_NAMES = { sql: "SQL · SQLite", mongo: "mongosh", go: "Go", python: "Python", html: "HTML", css: "CSS", js: "JavaScript" };
-const INDENT = { sql: "  ", mongo: "  ", go: "\t", python: "    ", html: "  ", css: "  ", js: "  " };
+const LANG_NAMES = { sql: "SQL · SQLite", mongo: "mongosh", go: "Go", python: "Python", html: "HTML", css: "CSS", js: "JavaScript", project: "TypeScript · React Native" };
+const INDENT = { sql: "  ", mongo: "  ", go: "\t", python: "    ", html: "  ", css: "  ", js: "  ", project: "  " };
 
 type Verdict = { ok: boolean; text: string; explain?: string };
 type Props = { id: CourseId; onLobby: () => void; onScore?: (score: number) => void };
@@ -250,17 +253,20 @@ export default function CoursePanel({ id, onLobby, onScore }: Props) {
             <button type="button" className="hud-btn course-next" onClick={next} data-testid="course-next">{ct("next")}</button>
           </div>
 
-          {help && <section className="course-help"><h3>{ct("help_title")}</h3><Markdown text={ct("help")} /></section>}
+          {help && <section className="course-help"><h3>{ct("help_title")}</h3><Markdown text={ct(course.lang === "project" ? "project_help" : "help")} /></section>}
 
           {!item && (
             <article className="course-page" key={lesson.id}>
               {verdict && <p className="course-verdict ok">{verdict.text}</p>}
               <h3>{lesson.title}</h3>
+              {course.lang === "project" && lessonIdx === 0 && <img className="course-shot" src={playerShot} alt={title} />}
               <Markdown text={lesson.theory} />
             </article>
           )}
 
-          {item && item.kind !== "code" && (
+          {item && STEPS.includes(item.kind) && <ProjectStep course={course.id} item={item} done={done.has(item.id)} onDone={absorb} />}
+
+          {item && (item.kind === "quiz" || item.kind === "answer") && (
             <article className="course-page">
               <Markdown text={item.prompt} />
               {item.kind === "quiz" ? (
@@ -314,7 +320,7 @@ export default function CoursePanel({ id, onLobby, onScore }: Props) {
           )}
         </main>
       </div>
-      <p className="muted course-foot">{ct("keys")}</p>
+      {course.lang !== "project" && <p className="muted course-foot">{ct("keys")}</p>}
     </div>
   );
 }
