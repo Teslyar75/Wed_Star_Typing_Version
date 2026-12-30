@@ -8,12 +8,14 @@ SQL, mongosh и Go исполняют учебные стенды на серв�
 """
 from __future__ import annotations
 
+import io
 import json
 import threading
+import zipfile
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import DateTime, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, Session, mapped_column
@@ -22,7 +24,7 @@ from app import limits
 from app.api_lounge import LoungeScore
 from app.auth_deps import client_ip, get_optional_pilot
 from app.db import Base, get_db
-from app.lounge_courses import checker, loader, progress
+from app.lounge_courses import checker, loader, progress, project
 from app.pilots import Pilot
 
 router = APIRouter(prefix="/api/lounge/courses", tags=["lounge-courses"])
@@ -61,6 +63,10 @@ class CodeIn(BaseModel):
 
 class ResultIn(ItemIn):
     ok: bool
+
+
+class StepIn(ItemIn):
+    code: str = Field(default="", max_length=200_000)     # текст файла, который ученик написал сам
 
 
 class HintIn(ItemIn):
@@ -126,7 +132,15 @@ def _public(it: dict) -> dict:
     if it["kind"] == "code":
         out |= {"title": it["title"], "start": it["start"], "need": it["need"].split(),
                 "page": it["page"], "hints": len(it["hint"])}
+    if it["kind"] in loader.STEPS:
+        out |= {"title": it["title"], "paths": it["paths"], "run": it["run"], "own": bool(it["own"])}
     return out
+
+
+def _files(course: str, it: dict) -> list[tuple[str, Any]]:
+    if it["kind"] not in ("file", "take"):
+        raise HTTPException(422, "no files in this step")
+    return [row for ref in it["paths"] for row in project.sources(course, ref)]
 
 
 @router.get("")
@@ -158,8 +172,44 @@ def course_detail(course: str, db: Session = Depends(get_db),
             "drafts": st.data.get("drafts", {}), **st.brief()}
 
 
+@router.get("/{course}/files/{item_id}")
+def step_files(course: str, item_id: str) -> list[dict]:
+    """Образцы файлов шага «Мастерской»; у картинок текста нет."""
+    return [{"path": path, "text": "" if src.suffix in project.BINARY else src.read_text(encoding="utf-8"),
+             "image": src.suffix in project.BINARY} for path, src in _files(course, _item(course, item_id))]
+
+
+@router.get("/{course}/files/{item_id}/zip")
+def step_zip(course: str, item_id: str) -> Response:
+    """Готовые файлы шага архивом: распаковать в папку проекта."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for path, src in _files(course, _item(course, item_id)):
+            z.write(src, path)
+    return Response(buf.getvalue(), media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="{course}-{item_id}.zip"'})
+
+
+@router.post("/{course}/step")
+def step(course: str, body: StepIn, db: Session = Depends(get_db),
+         pilot: Pilot | None = Depends(get_optional_pilot)) -> dict:
+    """Шаг проекта. Папка ученика серверу не видна: написанный файл сверяем с образцом по вставленному
+    тексту, а «взять готовое» и «сделать руками» ученик подтверждает сам."""
+    it = _item(course, body.item)
+    if it["kind"] not in loader.STEPS:
+        raise HTTPException(422, "not a project step")
+    ok, why = True, ""
+    if it["kind"] == "file" and not it["own"]:
+        if not body.code.strip():
+            raise HTTPException(422, "empty file")
+        ok, why = project.compare(body.code, _files(course, it)[0][1].read_text(encoding="utf-8"))
+    return {"ok": ok, "message": why, "after": it["after"] if ok else "", **_record(_State(db, pilot, course), it, ok)}
+
+
 def _record(st: _State, it: dict, ok: bool) -> dict:
     gained = progress.record(st.data, it["id"], ok, it["xp"])
+    if ok and it["kind"] in loader.STEPS:            # файл уже написан: повторять нечего
+        progress.entry(st.data, it["id"])["due"] += 3650 * progress.DAY
     st.save(gained)
     return {"xp_gained": gained, **st.brief()}
 
@@ -168,7 +218,7 @@ def _record(st: _State, it: dict, ok: bool) -> dict:
 def answer(course: str, body: AnswerIn, db: Session = Depends(get_db),
            pilot: Pilot | None = Depends(get_optional_pilot)) -> dict:
     it = _item(course, body.item)
-    if it["kind"] == "code":
+    if it["kind"] not in ("quiz", "answer"):
         raise HTTPException(422, "code task")
     ok = checker.check_answer(it, body.value)
     return {"ok": ok, "explain": it["explain"] if ok else "", **_record(_State(db, pilot, course), it, ok)}

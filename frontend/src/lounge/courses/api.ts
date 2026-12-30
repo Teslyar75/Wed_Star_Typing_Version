@@ -4,7 +4,7 @@ import { runWeb, webPage, type WebJob } from "./webRunner";
 
 export type Item = {
   id: string;
-  kind: "quiz" | "answer" | "code";
+  kind: "quiz" | "answer" | "code" | "file" | "take" | "do";
   prompt: string;
   xp: number;
   options?: string[];
@@ -13,12 +13,16 @@ export type Item = {
   need?: string[];
   page?: string;
   hints?: number;
+  /** шаги «Мастерской» */
+  paths?: string[];
+  run?: string;
+  own?: boolean;
 };
 export type Lesson = { id: string; title: string; module: string; theory: string; items: Item[] };
 export type Brief = { done: string[]; due: string[]; score: number; saved: boolean };
 export type Course = Brief & {
   id: string;
-  lang: "sql" | "mongo" | "go" | "python" | "html" | "css" | "js";
+  lang: "sql" | "mongo" | "go" | "python" | "html" | "css" | "js" | "project";
   lessons: Lesson[];
   lesson: string;
   drafts: Record<string, string>;

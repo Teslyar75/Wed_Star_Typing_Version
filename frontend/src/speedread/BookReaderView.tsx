@@ -1,5 +1,5 @@
 /** Читалка «Книга»: 1 стр / разворот / 2 языка / прокрутка + темы (порт book_reader UI). */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { t } from "../i18n";
 import {
   countWords,
@@ -8,12 +8,19 @@ import {
   type BookMode,
   type BookTheme,
 } from "./bookPaginate";
+import { bt } from "./bookI18n";
+import { findAll, loadMarks, pageStarts, saveMarks, segAt, segments, wordAt, type Mark } from "./bookText";
+import { BookPlayer, charAtPoint, FindPanel, MarksPanel, PageText, WordCard, type Tint } from "./BookTools";
+import { useBookVoice } from "./useBookVoice";
+import { detectLang } from "../english/voices";
 import { fixedBilingualRight, parasFromSegments, rightFromSegments, splitParas, type BiSeg } from "./biPageTr";
 
 type Props = {
   text: string;
   title: string;
   textId?: number | null;
+  /** язык книги: по нему выбирается голос и перевод */
+  lang?: string;
   fontPt: number;
   mode: BookMode;
   theme: BookTheme;
@@ -64,10 +71,23 @@ function fitScrollPage(port: HTMLElement): { lineHeight: number; lines: number; 
   return { lineHeight: lh, lines, step: Math.max(lh, (lines - 1) * lh) };
 }
 
+type Look = { margin: "narrow" | "normal" | "wide"; font: string };
+const LOOK_KEY = "st_book_look";
+const FONTS = [["", "bookish"], ["Georgia, serif", "Georgia"], ["'Times New Roman', serif", "Times"], ["'Segoe UI', sans-serif", "Segoe"], ["Verdana, sans-serif", "Verdana"]] as const;
+const MARGINS = { narrow: "0.5rem", normal: "", wide: "clamp(2rem, 8vw, 7rem)" };
+function loadLook(): Look {
+  try {
+    return { margin: "normal", font: "", ...(JSON.parse(localStorage.getItem(LOOK_KEY) || "{}") as Partial<Look>) };
+  } catch {
+    return { margin: "normal", font: "" };
+  }
+}
+
 export default function BookReaderView({
   text,
   title,
   textId = null,
+  lang,
   fontPt,
   mode,
   theme,
@@ -81,7 +101,23 @@ export default function BookReaderView({
 }: Props) {
   const rootRef = useRef<HTMLElement | null>(null);
   const scrollRef = useRef<HTMLElement | null>(null);
-  const pages = useMemo(() => paginateBookText(text, mode), [text, mode]);
+  /** Абзацы через пустую строку: страницы — точные куски этого текста, места считаем по нему. */
+  const book = useMemo(() => splitParas(text).join("\n\n"), [text]);
+  const pages = useMemo(() => paginateBookText(book, mode), [book, mode]);
+  const starts = useMemo(() => pageStarts(book, pages), [book, pages]);
+  // Алфавит важнее пометки на полке: русскую книгу с пометкой «en» английский голос прочесть не сможет.
+  const seen = detectLang(book.slice(0, 4000));
+  const said = (lang || "").slice(0, 2);
+  const bookLang = seen === "ru" || seen === "uk" || !said || said === "ru" || said === "uk" ? seen : said;
+  const voice = useBookVoice(book, bookLang);
+  const [loud, setLoud] = useState(false);
+  const [side, setSide] = useState<"find" | "marks" | null>(null);
+  const [query, setQuery] = useState("");
+  const [hit, setHit] = useState(0);
+  const [marks, setMarks] = useState<Mark[]>(() => loadMarks(textId));
+  const [word, setWord] = useState<{ a: number; b: number; x: number; y: number } | null>(null);
+  const [look, setLook] = useState(loadLook);
+  const keepAt = useRef(0);                 // место в книге: переживает смену режима
   const [idx, setIdx] = useState(0);
   /** прогресс вертикальной прокрутки 0…1 (режим scroll) */
   const [scrollFrac, setScrollFrac] = useState(0);
@@ -91,8 +127,19 @@ export default function BookReaderView({
   const [fullscreen, setFullscreen] = useState(false);
 
   useEffect(() => {
-    setIdx(0);
-  }, [text, mode]);
+    keepAt.current = 0;
+    setMarks(loadMarks(textId));
+    setQuery("");
+    setWord(null);
+  }, [book, textId]);
+  const pageOf = useCallback((at: number) => {
+    let i = starts.findIndex((s) => s > at);
+    i = i < 0 ? starts.length - 1 : Math.max(0, i - 1);
+    return mode === "spread" ? i - (i % 2) : i;
+  }, [starts, mode]);
+  useEffect(() => {
+    setIdx(pageOf(keepAt.current));
+  }, [pageOf]);
 
   useEffect(() => {
     if (mode !== "bilingual" || textId == null) {
@@ -198,6 +245,14 @@ export default function BookReaderView({
   const safeIdx = Math.max(0, Math.min(idx, Math.max(0, pages.length - 1)));
   const left = pages[safeIdx] || "";
   /* 2ЯЗ: справа перевод только текущей левой страницы (не вся книга) */
+  const scrollParas = useMemo(() => {
+    let at = 0;
+    return (mode === "scroll" ? book.split("\n\n") : []).map((p): [string, number] => {
+      const from = at;
+      at += p.length + 2;
+      return [p, from];
+    });
+  }, [mode, book]);
   const biRight = useMemo(() => {
     if (mode !== "bilingual") return "";
     if (biSegs.length) {
@@ -368,6 +423,117 @@ export default function BookReaderView({
     return () => window.removeEventListener("keydown", onKey, true);
   }, [fullscreen, toggleFullscreen, exitFullscreen, canPrev, canNext, go, mode]);
 
+  useEffect(() => {
+    if (mode !== "scroll") keepAt.current = starts[safeIdx] ?? 0;
+  }, [safeIdx, starts, mode]);
+
+  /** Показать место книги: страницу или абзац прокрутки. */
+  const show = useCallback((at: number) => {
+    keepAt.current = at;
+    if (mode !== "scroll") {
+      setIdx(pageOf(at));
+      return;
+    }
+    requestAnimationFrame(() => {
+      const rows = [...(scrollRef.current?.querySelectorAll<HTMLElement>("[data-at]") ?? [])];
+      rows.filter((el) => Number(el.dataset.at) <= at).pop()?.scrollIntoView?.({ block: "center" });
+    });
+  }, [mode, pageOf]);
+
+  /** Первый символ того, что сейчас на экране. */
+  const here = (): number => {
+    if (mode !== "scroll") return starts[safeIdx] ?? 0;
+    const port = scrollRef.current;
+    const top = port?.getBoundingClientRect().top ?? 0;
+    const first = [...(port?.querySelectorAll<HTMLElement>("[data-at]") ?? [])].find((el) => el.getBoundingClientRect().bottom > top);
+    return Number(first?.dataset.at ?? 0);
+  };
+  const shownEnd = mode === "scroll" ? book.length
+    : (starts[safeIdx + (mode === "spread" ? 1 : 0)] ?? starts[safeIdx] ?? 0) + (pages[safeIdx + (mode === "spread" ? 1 : 0)] ?? left).length;
+
+  const seg = voice.seg;
+  useEffect(() => {
+    if (!seg || voice.state !== "playing") return;
+    if (mode === "scroll" || seg.a < (starts[safeIdx] ?? 0) || seg.a >= shownEnd) show(seg.a);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- листаем за голосом, а не за рукой читателя
+  }, [seg]);
+
+  const found = useMemo(() => (side === "find" ? findAll(book, query) : []), [side, book, query]);
+  useEffect(() => {
+    if (!found.length) return;
+    const i = Math.max(0, found.findIndex((f) => f.a >= keepAt.current));
+    setHit(i);
+    show(found[i]!.a);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- только на новый запрос
+  }, [found]);
+
+  const putMarks = (rows: Mark[]) => {
+    rows.sort((x, y) => x.a - y.a);
+    saveMarks(textId, rows);
+    setMarks(rows);
+  };
+  const markHere = () => {
+    const at = here();
+    const old = marks.find((m) => m.a === m.b && m.a >= at && m.a < Math.max(shownEnd, at + 1) && (mode !== "scroll" || m.a === at));
+    putMarks(old ? marks.filter((m) => m !== old) : [...marks, { a: at, b: at, text: book.slice(at, at + 60), note: "", ts: Date.now() }]);
+  };
+  const quote = (at: number, withNote: boolean) => {
+    const segs = segments(book);
+    const s = segs[segAt(segs, at)];
+    if (!s) return;
+    putMarks([...marks, { a: s.a, b: s.b, text: s.text, note: "", ts: Date.now() }]);
+    if (withNote) setSide("marks");
+  };
+  const setLookTo = (patch: Partial<Look>) => {
+    const next = { ...look, ...patch };
+    localStorage.setItem(LOOK_KEY, JSON.stringify(next));
+    setLook(next);
+  };
+  const tints: Tint[] = [
+    ...marks.filter((m) => m.b > m.a).map((m) => ({ a: m.a, b: m.b, cls: "sr-quote" })),
+    ...(seg ? [{ a: seg.a, b: seg.b, cls: "sr-voice" }] : []),
+    ...(found[hit] ? [{ ...found[hit]!, cls: "sr-found" }] : []),
+  ];
+  // Лист длиннее экрана: читаемая или найденная фраза должна быть видна, а панель поиска — не поверх неё.
+  const [aside, setAside] = useState(false);
+  const spot = found[hit]?.a ?? seg?.a ?? -1;
+  useEffect(() => {
+    if (spot < 0) return;
+    const el = rootRef.current?.querySelector<HTMLElement>(found[hit] ? ".sr-found" : ".sr-voice");
+    const sheet = el?.closest<HTMLElement>(".sr-book-sheet");
+    if (!el || !sheet) return;
+    if (mode !== "scroll") el.scrollIntoView?.({ block: "nearest" });
+    setAside(Boolean(found[hit]) && sheet !== rootRef.current?.querySelector(".sr-book-sheet"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- по смене места и страницы
+  }, [spot, safeIdx, mode]);
+  const marked = mode !== "scroll" && marks.some((m) => m.a === m.b && m.a >= (starts[safeIdx] ?? 0) && m.a < shownEnd);
+  const onWord = (e: MouseEvent<HTMLElement>) => {
+    const at = charAtPoint(e.clientX, e.clientY);
+    const span = at === null ? null : wordAt(book, at);
+    setWord(span ? { ...span, x: e.clientX, y: e.clientY } : null);
+    if (span) e.preventDefault();
+  };
+  const toolKeys = useRef<(e: KeyboardEvent) => void>(() => undefined);
+  toolKeys.current = (e) => {
+    const typing = e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+    let act: (() => void) | null = null;
+    if ((e.ctrlKey || e.metaKey) && e.code === "KeyF") act = () => setSide((v) => (v === "find" ? null : "find"));
+    else if ((e.ctrlKey || e.metaKey) && e.code === "KeyD") act = markHere;
+    else if (e.key === "Escape" && (word || side)) act = () => (word ? setWord(null) : setSide(null));
+    else if (e.key === " " && !typing && !(e.target instanceof HTMLButtonElement) && loud) {
+      act = () => (voice.state === "playing" ? voice.pause() : voice.state === "paused" ? voice.resume() : voice.playFrom(here()));
+    }
+    if (!act) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    act();
+  };
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => toolKeys.current(e);
+    document.addEventListener("keydown", on, true);
+    return () => document.removeEventListener("keydown", on, true);
+  }, []);
+
   const goLibrary = () => {
     if (fullscreen) void exitFullscreen();
     onLibrary();
@@ -436,6 +602,17 @@ export default function BookReaderView({
           </button>
         ))}
 
+        <select value={look.font} aria-label={bt("letters")} title={bt("letters")} onChange={(e) => setLookTo({ font: e.target.value })}>
+          {FONTS.map(([value, name]) => <option key={value} value={value}>{name === "bookish" ? bt(name) : name}</option>)}
+        </select>
+        <select value={look.margin} aria-label={bt("margins")} title={bt("margins")} onChange={(e) => setLookTo({ margin: e.target.value as Look["margin"] })}>
+          {(["narrow", "normal", "wide"] as const).map((m) => <option key={m} value={m}>{bt("margins")}: {bt(m)}</option>)}
+        </select>
+        <button type="button" className={`hud-btn ${side === "find" ? "amber" : ""}`} title={bt("search_tip")}
+          onClick={() => setSide(side === "find" ? null : "find")}>{bt("search")}</button>
+        <button type="button" className={`hud-btn ${side === "marks" ? "amber" : ""}`} title={bt("marks")} aria-label={bt("marks")}
+          onClick={() => setSide(side === "marks" ? null : "marks")}>★</button>
+
         <button type="button" className="hud-btn amber" onClick={onHyperdrive}>
           ⚡ RSVP
         </button>
@@ -460,7 +637,8 @@ export default function BookReaderView({
         ) : null}
       </header>
 
-      <div className={`sr-book-stage mode-${mode}`}>
+      <div className={`sr-book-stage mode-${mode}${marked ? " marked" : ""}`} data-own-rmb onContextMenu={onWord} onClick={() => word && setWord(null)}
+        style={{ "--book-font": look.font || undefined, "--book-pad": MARGINS[look.margin] || undefined } as CSSProperties}>
         <button
           type="button"
           className="sr-book-side-nav prev"
@@ -476,9 +654,9 @@ export default function BookReaderView({
               <article className="sr-book-sheet scroll" style={{ fontSize: `${fontPt + 1}px` }}>
                 <h3 className="sr-book-sheet-title">{title}</h3>
                 <div className="sr-book-sheet-text sr-book-scroll-body">
-                  {splitParas(text).map((para, i) => (
-                    <p key={i} className="sr-book-scroll-para">
-                      {para}
+                  {scrollParas.map(([para, at]) => (
+                    <p key={at} className="sr-book-scroll-para">
+                      <PageText text={para} base={at} tints={tints} />
                     </p>
                   ))}
                 </div>
@@ -487,18 +665,18 @@ export default function BookReaderView({
           </div>
         ) : mode === "page" ? (
           <article className="sr-book-sheet single" style={{ fontSize: `${fontPt}px` }}>
-            <div className="sr-book-sheet-text">{left}</div>
+            <div className="sr-book-sheet-text"><PageText text={left} base={starts[safeIdx] ?? 0} tints={tints} /></div>
           </article>
         ) : (
           <div className="sr-book-spread">
             <article className="sr-book-sheet" style={{ fontSize: `${fontPt}px` }}>
               {mode === "bilingual" ? <div className="sr-book-col-lab">{t("sr_original")}</div> : null}
-              <div className="sr-book-sheet-text">{left}</div>
+              <div className="sr-book-sheet-text"><PageText text={left} base={starts[safeIdx] ?? 0} tints={tints} /></div>
             </article>
             <div className="sr-book-gutter" aria-hidden />
             <article className="sr-book-sheet" style={{ fontSize: `${fontPt}px` }}>
               {mode === "bilingual" ? <div className="sr-book-col-lab">{t("hd_translation")}</div> : null}
-              <div className="sr-book-sheet-text">{right}</div>
+              <div className="sr-book-sheet-text">{mode === "spread" && right ? <PageText text={right} base={starts[safeIdx + 1] ?? 0} tints={tints} /> : right}</div>
             </article>
           </div>
         )}
@@ -513,7 +691,27 @@ export default function BookReaderView({
         </button>
       </div>
 
+      {side === "find" && (
+        <FindPanel aside={aside} book={book} found={found} now={hit} query={query} onQuery={setQuery} onClose={() => setSide(null)}
+          onGo={(i) => { setHit(i); show(found[i]!.a); }} />
+      )}
+      {side === "marks" && (
+        <MarksPanel book={book} marks={marks} onHere={markHere} onGo={show} onClose={() => setSide(null)}
+          onDrop={(ts) => putMarks(marks.filter((m) => m.ts !== ts))}
+          onNote={(ts, note) => putMarks(marks.map((m) => (m.ts === ts ? { ...m, note: note.trim() } : m)))} />
+      )}
+      {word && (
+        <WordCard word={book.slice(word.a, word.b)} lang={bookLang} x={word.x} y={word.y} onClose={() => setWord(null)}
+          onRead={() => { setLoud(true); voice.playFrom(word.a); }} onQuote={(note) => quote(word.a, note)} />
+      )}
+      {loud && <BookPlayer voice={voice} at={here()} />}
+
       <footer className="sr-book-foot">
+        <button type="button" className={`hud-btn ${loud ? "ok" : ""}`} aria-pressed={loud} onClick={() => {
+          if (loud) voice.stop();
+          else voice.playFrom(here());
+          setLoud(!loud);
+        }}>{bt("loud")}</button>
         <button
           type="button"
           className="hud-btn amber sr-book-nav"

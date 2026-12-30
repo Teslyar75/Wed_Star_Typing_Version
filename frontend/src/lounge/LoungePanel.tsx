@@ -10,6 +10,8 @@ import VimGame from "./vim/VimGame";
 import TerminalTrainer from "./TerminalTrainer";
 import CoursePanel, { COURSE_IDS, type CourseId } from "./courses/CoursePanel";
 import { ct } from "./courses/courseI18n";
+import playerShot from "./courses/shots/player.webp";
+import { COURSE_GROUPS, isPart, LOUNGE_PARTS, partOf, type PartId } from "./parts";
 import { tt, type TerminalKind } from "./terminalI18n";
 
 // Тренажёр грузится отдельным файлом — только когда его открыли.
@@ -29,7 +31,7 @@ type GameMeta = {
 
 const COURSE_TONES: Record<CourseId, GameMeta["tone"]> = {
   sql: "cyan", mongo: "ok", python: "amber", golang: "cyan", datascience: "ok", ml: "purple", neural: "purple", pytorch: "amber",
-  algorithms: "cyan", patterns: "purple", architecture: "ok", html: "amber", css: "cyan", javascript: "amber",
+  algorithms: "cyan", patterns: "purple", architecture: "ok", html: "amber", css: "cyan", javascript: "amber", player: "purple",
 };
 
 /** Что показать на превью: пара строк «живого» кода курса. */
@@ -48,6 +50,7 @@ const COURSE_PREVIEW: Record<CourseId, string[]> = {
   html: ["<main>", "  <h1>Станция Орион</h1>", "  <button>Старт</button>", "</main>"],
   css: [".cards {", "  display: grid;", "  gap: 16px;", "▢ ▢ ▢"],
   javascript: ["const res = await fetch(url);", "list.addEventListener(", "  \"click\", toggle);", "Promise {}"],
+  player: ["createAudioPlayer(", "  { uri: track.file_url });", "player.play();", "▶ 1:24 ━━━●── 3:51"],
 };
 
 const GAMES: GameMeta[] = [
@@ -112,7 +115,7 @@ export const ALL_IDS: GameId[] = GAMES.map((g) => g.id);
 const NO_RECORDS = Object.fromEntries(ALL_IDS.map((id) => [id, 0])) as Record<GameId, number>;
 const isCourse = (id: GameId): id is CourseId => (COURSE_IDS as readonly string[]).includes(id);
 /** Под каким именем рекорд лежит на сервере: у курсов — как на десктопе. */
-const scoreName = (id: GameId): string => (isCourse(id) ? `course_${id}` : id);
+const scoreName = (id: GameId): string => (id === "player" ? "project_player" : isCourse(id) ? `course_${id}` : id);
 const isTerminalKind = (id: GameId): id is TerminalKind =>
   id === "linux" || id === "docker" || id === "powershell";
 
@@ -128,6 +131,7 @@ const EMBLEMS = Object.fromEntries(
 
 /** Мини-превью как canvas на десктопе — без обводки, только тонированный фон. */
 function Preview({ id, tone }: { id: GameId; tone: GameMeta["tone"] }) {
+  if (id === "player") return <img className="lounge-shot" src={playerShot} alt={ct("player_title")} data-emblem={id} />;
   return (
     <div className={`lounge-prev tone-${tone}`} aria-hidden>
       <svg viewBox="0 0 200 90" preserveAspectRatio="xMidYMid meet">
@@ -227,10 +231,24 @@ function Preview({ id, tone }: { id: GameId; tone: GameMeta["tone"] }) {
   );
 }
 
+const PART_KEY = "st_lounge_part";
+
 export default function LoungePanel() {
   const [active, setActive] = useState<GameId | null>(null);
   const [records, setRecords] = useState(NO_RECORDS);
   const [msg, setMsg] = useState("");
+  const [part, setPart] = useState<PartId>(() => {
+    const saved = localStorage.getItem(PART_KEY) ?? "";
+    return isPart(saved) ? saved : "games";
+  });
+  const showPart = useCallback((id: PartId) => {
+    localStorage.setItem(PART_KEY, id);
+    setPart(id);
+  }, []);
+  const open = useCallback((id: GameId) => {
+    showPart(partOf(id));                 // вернёмся из игры в ту же часть
+    setActive(id);
+  }, [showPart]);
 
   useEffect(() => {
     if (active) {
@@ -251,13 +269,18 @@ export default function LoungePanel() {
         setActive(null);
         return;
       }
-      if ((ALL_IDS as string[]).includes(leaf)) setActive(leaf as GameId);
+      if ((ALL_IDS as string[]).includes(leaf)) open(leaf as GameId);
     });
     return () => registerGoHandler(null);
-  }, []);
+  }, [open]);
 
   usePlace("lounge", ([id, lesson]) => {
-    setActive(id as GameId);
+    if (isPart(id!)) {
+      setActive(null);
+      showPart(id);
+      return;
+    }
+    open(id as GameId);
     if (lesson) openPlace(`lesson:${id}`, [lesson]);
   });
 
@@ -343,16 +366,28 @@ export default function LoungePanel() {
     );
   }
 
+  const groups: readonly { key: string; ids: readonly string[] }[] = part === "courses"
+    ? COURSE_GROUPS : [{ key: "", ids: LOUNGE_PARTS.find((p) => p.id === part)!.ids }];
   return (
     <section className="lounge lounge-lobby">
       <header className="lounge-head">
         <h2 className="route-title lounge-title">{t("lounge_room")}</h2>
-        <p className="muted lounge-sub">{t("lounge_blurb_full")}</p>
+        <p className="muted lounge-sub">{ct(`about_${part}`)}</p>
       </header>
 
+      <nav className="lounge-parts" aria-label={t("lounge_room")}>
+        {LOUNGE_PARTS.map((p) => (
+          <button key={p.id} type="button" className={`hud-btn${p.id === part ? " amber" : ""}`} data-part={p.id}
+            aria-pressed={p.id === part} onClick={() => showPart(p.id)}>{ct(`part_${p.id}`)}</button>
+        ))}
+      </nav>
+
       <div className="lounge-grid-scroll">
+        {groups.map((group) => (
+        <div key={group.key}>
+        {group.key && <h3 className="lounge-group">{ct(group.key)}</h3>}
         <div className="lounge-grid" data-nav-group="lounge-games">
-          {GAMES.map((g) => (
+          {group.ids.map((id) => GAMES.find((g) => g.id === id)!).map((g) => (
             <article key={g.id} className={`inst-panel lounge-card tone-${g.tone}`} data-game-id={g.id}>
               <div className="lab">{labelOf(g, "subKey")}</div>
               <h3 className={`lounge-game-title tone-${g.tone}`}>{labelOf(g, "titleKey")}</h3>
@@ -364,13 +399,15 @@ export default function LoungePanel() {
               <button
                 type="button"
                 className={`hud-btn lounge-play-btn tone-${g.tone}`}
-                onClick={() => setActive(g.id)}
+                onClick={() => open(g.id)}
               >
-                ▶ {t("lounge_play")}
+                {part === "games" ? `▶ ${t("lounge_play")}` : ct("open")}
               </button>
             </article>
           ))}
         </div>
+        </div>
+        ))}
       </div>
 
       <p className="muted lounge-foot">{t("lounge_controls")}</p>

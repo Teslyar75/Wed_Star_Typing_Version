@@ -17,9 +17,9 @@ export function fromFrac(p: Pos, w: number, h: number, vw: number, vh: number): 
   return { x: Math.round(c01(p.fx) * Math.max(0, vw - w)), y: Math.round(c01(p.fy) * Math.max(0, vh - h)) };
 }
 
-export function loadPos(): Pos | null {
+export function loadPos(key = POS_KEY): Pos | null {
   try {
-    const v = JSON.parse(localStorage.getItem(POS_KEY) || "null");
+    const v = JSON.parse(localStorage.getItem(key) || "null");
     if (v && typeof v.fx === "number" && typeof v.fy === "number") return { fx: c01(v.fx), fy: c01(v.fy) };
   } catch {
     /* битое значение — по умолчанию */
@@ -27,10 +27,10 @@ export function loadPos(): Pos | null {
   return null;
 }
 
-export function savePos(p: Pos | null): void {
+export function savePos(p: Pos | null, key = POS_KEY): void {
   try {
-    if (p) localStorage.setItem(POS_KEY, JSON.stringify(p));
-    else localStorage.removeItem(POS_KEY);
+    if (p) localStorage.setItem(key, JSON.stringify(p));
+    else localStorage.removeItem(key);
   } catch {
     /* приватный режим */
   }

@@ -135,3 +135,31 @@ def test_unknown_names_are_404_and_rate_is_limited(pilot):
     assert pilot.post(f"{BASE}/sql/run", json={"code": "SELECT 1", "item": "nope.1"}).status_code == 404
     codes = [pilot.post(f"{BASE}/sql/run", json={"code": "SELECT 1"}).status_code for _ in range(45)]
     assert codes[0] == 200 and codes[-1] == 429
+
+
+# --- «Мастерская»: большой проект ---------------------------------------------------------------
+
+def test_project_steps_files_and_comparison(pilot):
+    from app.lounge_courses import project
+    items = [it for les in loader.lessons("player") for it in les["items"]]
+    detail = pilot.get(f"{BASE}/player").json()
+    assert detail["lang"] == "project" and len(detail["lessons"]) == 24
+    base = f"{BASE}/player"
+    mine = next(it for it in items if it.get("paths") == ["src/utils/text.ts"])
+    sample = pilot.get(f"{base}/files/{mine['id']}").json()
+    assert sample[0]["path"] == "src/utils/text.ts" and "decodeEntities" in sample[0]["text"]
+    bad = pilot.post(f"{base}/step", json={"item": mine["id"], "code": sample[0]["text"][:200]}).json()
+    assert not bad["ok"] and bad["message"]
+    good = pilot.post(f"{base}/step", json={"item": mine["id"], "code": "// моё\n" + sample[0]["text"]}).json()
+    assert good["ok"] and good["xp_gained"] > 0 and mine["id"] in good["done"] and not good["due"]
+    assert pilot.post(f"{base}/step", json={"item": mine["id"], "code": " "}).status_code == 422
+    take = next(it for it in items if it["kind"] == "take" and "assets/*.png" in it["paths"])
+    r = pilot.get(f"{base}/files/{take['id']}/zip")
+    import io
+    import zipfile
+    names = zipfile.ZipFile(io.BytesIO(r.content)).namelist()
+    assert {"package.json", ".gitignore", "assets/icon.png"} <= set(names)
+    assert len(names) == sum(len(project.sources("player", ref)) for ref in take["paths"])
+    quiz = next(it for it in items if it["kind"] == "quiz")
+    assert pilot.post(f"{base}/step", json={"item": quiz["id"]}).status_code == 422
+    assert pilot.post(f"{base}/answer", json={"item": take["id"], "value": 0}).status_code == 422

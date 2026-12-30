@@ -14,7 +14,7 @@ from pathlib import Path
 APP = Path(__file__).resolve().parents[1] / "app"
 SIM = ("docker_sim.py", "docker_reference.py", "linux_sim.py", "linux_reference.py", "ps_sim.py",
        "powershell_reference.py", "terminal_sim.py", "terminal_missions.py", "safe_regex.py")
-COURSE = ("__init__.py", "loader.py", "checker.py", "progress.py", "py_harness.py", "web_harness.js", "sql_run.py", "mongo_sim.py",
+COURSE = ("__init__.py", "loader.py", "project.py", "checker.py", "progress.py", "py_harness.py", "web_harness.js", "sql_run.py", "mongo_sim.py",
           "go_interp.py", "go_parse.py", "go_run.py")
 
 
@@ -34,6 +34,16 @@ def pairs(desktop: Path):
         yield lounge / "courses" / name, APP / "lounge_courses" / name
     for src in sorted((lounge / "courses" / "content").glob("*.md")):
         yield src, APP / "lounge_courses" / "content" / src.name
+    projects = lounge / "courses" / "projects"          # «Мастерская»: образцы файлов ученика
+    for src in sorted(p for p in projects.rglob("*") if p.is_file()):
+        yield src, APP / "lounge_courses" / "projects" / src.relative_to(projects)
+
+
+def content(src: Path) -> bytes:
+    data = src.read_bytes()
+    if src.suffix in (".png", ".jpg", ".webp"):
+        return data
+    return data.replace(b"\r\n", b"\n").replace(b"\n" + I18N, b"\n\n" + PLAIN)
 
 
 def main() -> int:
@@ -43,8 +53,8 @@ def main() -> int:
         return 2
     stale = 0
     for src, dst in pairs(Path(args[0])):
-        text = src.read_bytes().replace(b"\r\n", b"\n").replace(b"\n" + I18N, b"\n\n" + PLAIN)
-        if dst.exists() and dst.read_bytes().replace(b"\r\n", b"\n") == text:
+        text = content(src)
+        if dst.exists() and content(dst) == text:
             continue
         stale += 1
         print(("отличается: " if "--check" in sys.argv else "обновлён: ") + str(dst.relative_to(APP.parent)))

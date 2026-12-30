@@ -5,6 +5,7 @@
 import { getLang, t } from "../i18n";
 import { ti } from "../idle/idleI18n";
 import { ct } from "../lounge/courses/courseI18n";
+import { LOUNGE_PARTS, partOf } from "../lounge/parts";
 import type { TerminalKind } from "../lounge/terminalI18n";
 import { tt } from "../lounge/terminalI18n";
 import { PAGE_GROUPS } from "../languages/PageGroups";
@@ -82,10 +83,7 @@ function languageKids(code: string): NavNode[] {
 }
 
 /* ── Отдых ── */
-export const LOUNGE_ARCADE = ["tetris", "snake", "breakout", "terraformer", "vim"];
-export const LOUNGE_TERMINALS: TerminalKind[] = ["docker", "linux", "powershell"];
-export const LOUNGE_COURSES = ["sql", "mongo", "python", "golang", "datascience", "ml", "neural", "pytorch", "algorithms",
-  "patterns", "architecture", "html", "css", "javascript"];
+const TERMINALS: TerminalKind[] = ["docker", "linux", "powershell"];
 const VIM_SIZES = [6, 6, 6, 6, 6, 8, 4, 5, 4, 4, 5];
 
 async function vimKids(): Promise<NavNode[]> {
@@ -104,13 +102,19 @@ async function terminalKids(kind: string): Promise<NavNode[]> {
   return missions.map((m, i) => ({ id: `lounge:${kind}/${i}`, label: m.title, tab: "lounge", path: [kind, String(i)] }));
 }
 
+function loungeNode(id: string): NavNode {
+  const node = (label: string, kids?: NavNode["kids"]): NavNode => ({ id: `lounge:${id}`, label, tab: "lounge", path: [id], kids });
+  if (id === "vim") return node(t("lounge_vim_title"), vimKids);
+  if ((TERMINALS as string[]).includes(id)) return node(tt(`${id}_title`), () => terminalKids(id));
+  if (partOf(id) === "games") return node(t(id));
+  return node(ct(`${id}_title`), () => courseKids(id));
+}
+
+/** Четыре части; внутри — игры, тренажёры, курсы и проекты со своими уроками. */
 function lounge(): NavNode[] {
-  const node = (id: string, label: string, kids?: NavNode["kids"]): NavNode => ({ id: `lounge:${id}`, label, tab: "lounge", path: [id], kids });
-  return [
-    ...LOUNGE_ARCADE.map((id) => node(id, t(id === "vim" ? "lounge_vim_title" : id), id === "vim" ? vimKids : undefined)),
-    ...LOUNGE_TERMINALS.map((id) => node(id, tt(`${id}_title`), () => terminalKids(id))),
-    ...LOUNGE_COURSES.map((id) => node(id, ct(`${id}_title`), () => courseKids(id))),
-  ];
+  return LOUNGE_PARTS.map((p) => ({
+    id: `lounge:${p.id}`, label: ct(`part_${p.id}`), tab: "lounge", path: [p.id], kids: () => p.ids.map(loungeNode),
+  }));
 }
 
 /* ── Мостик ── */

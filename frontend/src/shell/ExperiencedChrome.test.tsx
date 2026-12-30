@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { ALL_IDS } from "../lounge/LoungePanel";
 import { initI18n } from "../i18n/setup";
 import ExperiencedChrome, { forgetLists } from "./ExperiencedChrome";
-import { leaves, LOUNGE_ARCADE, LOUNGE_COURSES, LOUNGE_TERMINALS, type NavNode } from "./navTree";
+import { leaves, type NavNode } from "./navTree";
 import type { Tab } from "./tabs";
 import { XP_DICTS } from "./xpI18n";
 import { slidesFor } from "./xpSlides";
@@ -97,10 +97,10 @@ describe("«Опытный пилот»: одно правило стрелок"
 
   it("список с сервера: ждёт загрузки и пускает внутрь", async () => {
     show("lounge");
-    press("D", ...Array<string>(LOUNGE_ARCADE.length + 1).fill("D"));
-    expect(cols()).toEqual(["lounge:linux"]);
+    press("D", "D", "L", "D", "D");                 // «Тренажёры» → Linux
+    expect(row()).toBe("lounge:linux");
     press("L");
-    expect(row(), "ещё грузится").toBeUndefined();
+    expect(row(), "ещё грузится: стоим на той же строке").toBe("lounge:linux");
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     press("L", ...Array<string>(25).fill("D"), "Enter");
     expect((onOpen.mock.calls[0]![0] as NavNode).path).toEqual(["linux", "18"]);
@@ -124,7 +124,8 @@ describe("«Опытный пилот»: одно правило стрелок"
 
 describe("содержимое лент", () => {
   it("у «Отдыха» те же игры и курсы, что в самом разделе", () => {
-    expect([...LOUNGE_ARCADE, ...LOUNGE_TERMINALS, ...LOUNGE_COURSES]).toEqual(ALL_IDS);
+    const inside = leaves("lounge").flatMap((p) => p.kids!() as NavNode[]);
+    expect(inside.map((n) => n.path![0]).sort()).toEqual([...ALL_IDS].sort());
   });
 
   it("у каждого пункта есть подпись, id не повторяются", () => {

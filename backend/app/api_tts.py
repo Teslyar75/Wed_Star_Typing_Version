@@ -23,7 +23,6 @@ VOICES: list[dict[str, str]] = [
     {"id": "en-US-EmmaNeural", "lang": "en", "accent": "US", "gender": "F", "name": "Emma"},
     {"id": "en-US-AvaNeural", "lang": "en", "accent": "US", "gender": "F", "name": "Ava"},
     {"id": "en-US-GuyNeural", "lang": "en", "accent": "US", "gender": "M", "name": "Guy"},
-    {"id": "en-US-AndrewNeural", "lang": "en", "accent": "US", "gender": "M", "name": "Andrew"},
     {"id": "en-US-BrianNeural", "lang": "en", "accent": "US", "gender": "M", "name": "Brian"},
     {"id": "en-US-ChristopherNeural", "lang": "en", "accent": "US", "gender": "M", "name": "Christopher"},
     {"id": "en-GB-SoniaNeural", "lang": "en", "accent": "UK", "gender": "F", "name": "Sonia"},
@@ -61,6 +60,9 @@ DEFAULT_VOICE = {
     "it": "it-IT-ElsaNeural",
 }
 MAX_CHARS = 1000
+#: Голос перестал отвечать у Microsoft: у кого он выбран — слышит похожий.
+GONE = {"en-US-AndrewNeural": "en-US-BrianNeural"}
+TRIES = 2                # сервис иногда не отдаёт звук с первого раза (чаще русская Светлана)
 
 
 def cache_dir() -> Path:
@@ -108,12 +110,16 @@ async def tts(
     text = text.strip()
     if not text:
         raise HTTPException(400, "empty text")
+    voice = GONE.get(voice, voice)
     if voice not in VOICE_IDS:
         raise HTTPException(400, "unknown voice")
     out = cache_dir() / f"{cache_key(text, voice, rate)}.mp3"
     if not out.exists():
-        try:
-            await synth(text, voice, rate, out)
-        except Exception as e:  # сеть / сервис недоступны → фронт уйдёт на браузерный голос
-            raise HTTPException(503, f"tts unavailable: {type(e).__name__}") from e
+        for left in reversed(range(TRIES)):
+            try:
+                await synth(text, voice, rate, out)
+                break
+            except Exception as e:  # сеть / сервис недоступны → фронт уйдёт на браузерный голос
+                if not left or isinstance(e, OSError):
+                    raise HTTPException(503, f"tts unavailable: {type(e).__name__}") from e
     return FileResponse(out, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=31536000"})

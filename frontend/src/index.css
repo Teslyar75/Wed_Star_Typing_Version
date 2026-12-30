@@ -5736,6 +5736,9 @@ html {
   font-size: 0.82rem;
 }
 
+.lounge-parts { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.2rem 0 0.7rem; }
+.lounge-group { margin: 0.9rem 0 0.5rem; color: var(--st-accent); font-size: 0.95rem; }
+
 .lounge-grid-scroll {
   flex: 1 1 auto;
   min-height: 0;
@@ -7174,6 +7177,29 @@ html {
   background: linear-gradient(180deg, #e8d3a8 0%, #d9c08a 100%);
   color: #3b2a14;
 }
+/* инструменты читалки: плеер, поиск, закладки, слово */
+.sr-book-reader { position: relative; }
+.sr-book-stage .sr-book-sheet { font-family: var(--book-font, inherit); }
+.sr-book-stage .sr-book-sheet-text { padding-inline: var(--book-pad, 0); font-family: inherit; }
+.sr-voice { background: color-mix(in srgb, var(--st-accent) 32%, transparent); border-radius: 2px; }
+.sr-quote { text-decoration: underline 2px color-mix(in srgb, var(--st-accent) 80%, transparent); text-underline-offset: 4px; }
+.sr-found { outline: 2px solid #d33; border-radius: 2px; }
+.sr-book-stage.marked::after { content: "★"; position: absolute; top: 4px; right: 14px; color: #d33; font-size: 1.5rem; pointer-events: none; }
+.sr-book-stage { position: relative; }
+.sr-book-player { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; padding: 0.35rem 0.6rem; border-top: 1px solid var(--st-line); }
+.sr-book-player select, .sr-book-toolbar select { max-width: 13rem; padding: 0.3rem 0.4rem; color: var(--st-text); background: var(--st-panel); border: 1px solid var(--st-line); font: inherit; font-size: 0.8rem; }
+.sr-book-side { position: absolute; z-index: 5; top: 4.2rem; right: 0.6rem; width: min(24rem, calc(100% - 1.2rem)); max-height: 60%; overflow: auto; padding: 0.5rem; color: var(--st-text); background: var(--st-panel); border: 1px solid var(--st-accent); }
+.sr-book-side.left { right: auto; left: 0.6rem; }
+.sr-book-side header { position: sticky; top: -0.5rem; display: flex; gap: 0.3rem; align-items: center; padding: 0.3rem 0; background: var(--st-panel); }
+.sr-book-side input { flex: 1; min-width: 0; padding: 0.35rem 0.5rem; color: var(--st-text); background: var(--st-bg); border: 1px solid var(--st-line); font: inherit; }
+.sr-book-hit { display: block; width: 100%; padding: 0.4rem; border: 0; color: inherit; background: none; font: inherit; font-size: 0.86rem; text-align: left; cursor: pointer; }
+.sr-book-hit:hover, .sr-book-hit.on { background: color-mix(in srgb, var(--st-accent) 16%, transparent); }
+.sr-book-hit small { color: var(--st-accent); }
+.sr-book-mark { display: flex; flex-wrap: wrap; gap: 0.3rem; padding-bottom: 0.5rem; }
+.sr-book-word { position: fixed; z-index: 1000; display: grid; gap: 0.3rem; width: 250px; padding: 0.7rem; color: var(--st-text); background: var(--st-panel); border: 1px solid var(--st-accent); }
+.sr-book-word strong { color: var(--st-accent); font-size: 1.1rem; }
+.sr-book-word p { margin: 0 0 0.3rem; }
+
 .sr-book-foot {
   display: flex;
   flex-wrap: wrap;
