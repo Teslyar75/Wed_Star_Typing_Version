@@ -41,8 +41,11 @@ export const AUTH = "/api/v1/auth/";
 export const GITHUB = "/api/v1/github";
 export const fetchMe = () => api<Me>("/api/pilots/me");
 
-export function errorText(e: unknown): string {
+/** Пока сервер не ответил, считаем его открытым: там пароль длиннее. */
+export const PASSWORD_MIN = 8;
+
+export function errorText(e: unknown, passwordMin = PASSWORD_MIN): string {
   const code = e instanceof ApiError ? e.code : "net";
-  const s = ta(`e_${code}`, e instanceof ApiError ? e.wait : 0);
+  const s = ta(`e_${code}`, code === "password_short" ? passwordMin : e instanceof ApiError ? e.wait : 0);
   return s === `e_${code}` ? ta("e_net") : s;
 }

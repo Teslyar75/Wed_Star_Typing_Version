@@ -66,7 +66,7 @@ export default function AccountPanel() {
       await load();
       setNote(ok);
     } catch (e) {
-      setError(errorText(e));
+      setError(errorText(e, info?.password_min));
     }
   };
   // Пароля нет — вместо него подтверждает свежий вход через Google.
@@ -159,7 +159,7 @@ export default function AccountPanel() {
                 {info.has_password ? <PasswordField name="old" label={ta("pass_now")} value={old} onChange={setOld} /> : null}
                 {open === "pass" ? (
                   <>
-                    <PasswordField name="new" fresh label={ta("pass_new")} value={fresh} onChange={setFresh} />
+                    <PasswordField name="new" fresh label={ta("pass_new", info.password_min)} value={fresh} onChange={setFresh} />
                     <p className="muted">{ta("change_about")}</p>
                   </>
                 ) : null}

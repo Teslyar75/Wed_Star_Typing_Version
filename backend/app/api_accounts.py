@@ -145,7 +145,7 @@ def _guess_limits(request: Request, nick: str) -> str:
 @router.get("/auth/info")
 def info(db: Session = Depends(get_db), who: Who = Depends()) -> dict:
     """Что умеет этот сервер. Клиенты спрашивают до входа."""
-    return {"public": settings.is_public(), "mail": mailer.enabled(), "password_min": svc.PASSWORD_MIN,
+    return {"public": settings.is_public(), "mail": mailer.enabled(), "password_min": svc.password_min(),
             "pilot": who.pilot.callsign if who.pilot else "", "account": who.acc.nickname if who.acc else "",
             "google": settings.google_client_id if google_login.enabled() else "",
             "google_as": _google_as(db, who.acc), "has_password": bool(who.acc is None or who.acc.password_hash)}
