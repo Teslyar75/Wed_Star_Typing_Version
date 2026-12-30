@@ -93,7 +93,7 @@ kbd { background: var(--sub); color: var(--bg); border-radius: 4px; padding: .05
 .zen-act-col { display: grid; grid-template-rows: repeat(7, 1fr); gap: 3px; }
 .zen-act-c { display: block; aspect-ratio: 1; border-radius: 2px; background: var(--bg); }
 .zen-act-c.empty { background: transparent; }
-.zen-act-c.l1 { background: #6b5a1a; } .zen-act-c.l2 { background: #8f7816; } .zen-act-c.l3 { background: #b89715; } .zen-act-c.l4 { background: var(--main); }
+.zen-act-c.l1 { background: color-mix(in srgb, var(--main) 32%, var(--bg)); } .zen-act-c.l2 { background: color-mix(in srgb, var(--main) 54%, var(--bg)); } .zen-act-c.l3 { background: color-mix(in srgb, var(--main) 76%, var(--bg)); } .zen-act-c.l4 { background: var(--main); }
 .zen-act-legend { display: flex; justify-content: flex-end; align-items: center; gap: 3px; margin-top: .5rem; color: var(--sub); font-size: .7rem; }
 .zen-act-legend .zen-act-c { width: .7rem; }
 .hud-btn.zen-enter { letter-spacing: .05em; }
@@ -170,3 +170,19 @@ section.flog.flog-scroll > .flog-bottom { flex: 0 0 auto !important; min-height:
 @media (max-width: 640px) { .zen-set-row { grid-template-columns: 1fr; } }
 .zen-test:has(.zen-keys) .zen-config { margin-bottom: 1.2rem; }
 .zen-test:has(.zen-keys) .zen-restart { margin-top: .8rem; }
+
+/* Цвета портала: плитка темы раскрашена своими цветами */
+.zen-colors { margin-bottom: 1.3rem; }
+.zen-colors > small { display: block; margin-top: .9rem; }
+.zen-themes, .zen-swatches { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.zen-themes { margin-top: .7rem; gap: .5rem; }
+.zen-root .zen-themes button { display: inline-flex; align-items: center; gap: .6rem; padding: .4rem .7rem; border-radius: 8px; box-shadow: 0 0 0 1px var(--sub); }
+.zen-themes i { width: .8rem; height: .8rem; border-radius: 50%; }
+.zen-root .zen-themes button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--main); }
+.zen-root .zen-swatches button:not(.zen-reset) { width: 1.6rem; height: 1.6rem; padding: 0; border-radius: 6px; box-shadow: 0 0 0 1px var(--sub); }
+.zen-root .zen-swatches button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
+.zen-root .zen-swatches label, .zen-root .zen-swatches .zen-reset { position: relative; background: var(--subalt); color: var(--text); border-radius: 6px; padding: .2rem .55rem; cursor: pointer; }
+.zen-swatches label.on { background: var(--main); color: var(--bg); }
+.zen-swatches label:hover, .zen-swatches label:focus-within { outline: 2px solid var(--text); outline-offset: 1px; }
+.zen-swatches input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.zen-settings .zen-weak { color: var(--err); margin-top: .7rem; }

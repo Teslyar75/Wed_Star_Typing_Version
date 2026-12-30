@@ -1,6 +1,6 @@
 /** Портал — экран в духе Monkeytype (порт desktop stamina/zen.py). Свой код, без логотипа/кода Monkeytype. */
 import { createPortal } from "react-dom";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import "./zen.css";
 import AccountView from "./AccountView";
 import { markStarted, postResult, type PortalStats } from "./portalApi";
@@ -12,18 +12,20 @@ import { keyForChar } from "../typing/layouts";
 import { playClick, playError } from "../fx/sounds";
 import ZenKeys from "./ZenKeys";
 import ZenSettings from "./ZenSettings";
+import type { Look } from "./ZenThemes";
+import { SERIKA, normalizeColors, paint, skinPalette, themeOf } from "./zenColors";
 import { DEFAULTS, loadBook, normalize, programOf, tr, wrongShift, type Book } from "./zenOptions";
 
-type Cfg = { mode: ZenMode; time: number; words: number; custom: number; punctuation: boolean; numbers: boolean; opts: ZenOpts };
+type Cfg = { mode: ZenMode; time: number; words: number; custom: number; punctuation: boolean; numbers: boolean; opts: ZenOpts } & Look;
 const CFG_KEY = "st_zen_cfg";
 const ASKED_KEY = "st_zen_mt_asked";
-const DEF: Cfg = { mode: "words", time: 30, words: 25, custom: 50, punctuation: false, numbers: false, opts: DEFAULTS };
+const DEF: Cfg = { mode: "words", time: 30, words: 25, custom: 50, punctuation: false, numbers: false, opts: DEFAULTS, palette: "serika", colors: {} };
 
 function loadCfg(): Cfg {
   try {
     const raw = JSON.parse(localStorage.getItem(CFG_KEY) || "{}") as Partial<Cfg> & { caret?: string };
     // каретка раньше лежала отдельно от остальных настроек
-    return { ...DEF, ...raw, opts: normalize({ ...(raw.caret ? { caret: raw.caret } : {}), ...raw.opts }) };
+    return { ...DEF, ...raw, colors: normalizeColors(raw.colors), opts: normalize({ ...(raw.caret ? { caret: raw.caret } : {}), ...raw.opts }) };
   } catch {
     return DEF;
   }
@@ -308,10 +310,15 @@ export default function ZenPortal({ text, index, lang = "en", onAdvance, onExit 
   };
 
   const T = (s: string) => tr(book, s, getLang());
+  const pal = useMemo(() => paint(cfg.palette === "skin" ? skinPalette() : SERIKA, cfg.colors), [cfg.palette, cfg.colors]);
+  const vars = Object.fromEntries(Object.entries(pal).map(([k, v]) => [`--${k}`, v])) as CSSProperties;
+  const own = Object.keys(cfg.colors).length > 0;
+  const lookName = own ? tr(book, (book && themeOf(book.colors, cfg.colors)) || "свои цвета", getLang())
+    : cfg.palette === "skin" ? tr(book, "скин", getLang()) : "serika dark";
   const program = book ? programOf(book, cfg.opts) : "usual";
 
   return createPortal(
-    <div className={`zen-root${typing ? " typing" : ""}`} role="application" aria-label="portal">
+    <div className={`zen-root${typing ? " typing" : ""}`} role="application" aria-label="portal" style={vars}>
       <div className="zen-inner">
         <header className="zen-top">
           <div className="zen-logo" title="Star Typing">
@@ -333,7 +340,8 @@ export default function ZenPortal({ text, index, lang = "en", onAdvance, onExit 
         </header>
 
         {settings && book ? (
-          <ZenSettings book={book} opts={cfg.opts} onChange={(o) => setCfg({ ...cfg, opts: o })} onClose={closeSettings} />
+          <ZenSettings book={book} opts={cfg.opts} onChange={(o) => setCfg({ ...cfg, opts: o })}
+            look={{ palette: cfg.palette, colors: cfg.colors }} now={pal} onLook={(l) => setCfg({ ...cfg, ...l })} onClose={closeSettings} />
         ) : account ? (
           <AccountView onClose={() => setAccount(false)} />
         ) : result ? (
@@ -410,7 +418,7 @@ export default function ZenPortal({ text, index, lang = "en", onAdvance, onExit 
           <div className="zen-links">
             <span>✉ contact</span><span>♥ support</span><span>⌥ github</span>
             <span className="zen-spacer" />
-            <span>◐ serika dark</span><span>⌥ v0.2</span>
+            <button type="button" data-testid="zen-look" onClick={() => setSettings(true)}>◐ {lookName}</button><span>⌥ v0.2</span>
           </div>
         </footer>
       </div>
