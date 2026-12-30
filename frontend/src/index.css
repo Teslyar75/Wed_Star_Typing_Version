@@ -5737,6 +5737,7 @@ html {
 }
 
 .lounge-parts { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.2rem 0 0.7rem; }
+.lounge-modules { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-inline-start: auto; }
 .lounge-group { margin: 0.9rem 0 0.5rem; color: var(--st-accent); font-size: 0.95rem; }
 
 .lounge-grid-scroll {

@@ -15,8 +15,8 @@ export const COURSE_IDS = [...COURSE_GROUPS.flatMap((g) => [...g.ids]), ...PROJE
 export type CourseId = (typeof COURSE_IDS)[number];
 const STEPS: Item["kind"][] = ["file", "take", "do"];
 
-const LANG_NAMES = { sql: "SQL · SQLite", mongo: "mongosh", go: "Go", python: "Python", html: "HTML", css: "CSS", js: "JavaScript", project: "TypeScript · React Native" };
-const INDENT = { sql: "  ", mongo: "  ", go: "\t", python: "    ", html: "  ", css: "  ", js: "  ", project: "  " };
+const LANG_NAMES = { sql: "SQL · SQLite", mongo: "mongosh", go: "Go", python: "Python", html: "HTML", css: "CSS", js: "JavaScript", net: "", project: "TypeScript · React Native" };
+const INDENT = { sql: "  ", mongo: "  ", go: "\t", python: "    ", html: "  ", css: "  ", js: "  ", net: "", project: "  " };
 
 type Verdict = { ok: boolean; text: string; explain?: string };
 type Props = { id: CourseId; onLobby: () => void; onScore?: (score: number) => void };
@@ -208,6 +208,7 @@ export default function CoursePanel({ id, onLobby, onScore }: Props) {
     );
   }
 
+  const live = result?.live && <iframe className="course-live" sandbox={SANDBOX} srcDoc={result.live} title={ct("live")} data-testid="course-live" />;
   const label = (it: Item, n: number) => `${done.has(it.id) ? "✓ " : ""}${n + 1}`;
   return (
     <div className="course" ref={fullscreen.ref} data-testid={`course-${id}`}>
@@ -221,7 +222,7 @@ export default function CoursePanel({ id, onLobby, onScore }: Props) {
           <button type="button" className="hud-btn" onClick={() => void fullscreen.toggle()} aria-label="⛶">⛶</button>
           <button type="button" className="hud-btn" onClick={() => { saveDraft(); onLobby(); }}>{ct("lobby")}</button>
         </div>
-        <span className="muted">{ct("tasks", done.size, total, LANG_NAMES[course.lang])}</span>
+        <span className="muted">{ct("tasks", done.size, total, course.lang === "net" ? ct("net_lab") : LANG_NAMES[course.lang])}</span>
         <strong className="course-score">XP {course.score}</strong>
       </header>
       {!course.saved && <p className="muted course-guest">{ct("guest")}</p>}
@@ -294,7 +295,7 @@ export default function CoursePanel({ id, onLobby, onScore }: Props) {
               {item.need?.includes("torch") && <p className="course-verdict bad">{ct("torch")}</p>}
               <textarea ref={editor} className="course-editor" value={code} spellCheck={false} autoCapitalize="off" autoComplete="off"
                 autoCorrect="off" wrap="off" autoFocus aria-label={item.title} data-testid="course-editor"
-                rows={Math.min(24, Math.max(8, code.split("\n").length + 2))}
+                rows={Math.min(24, Math.max(course.lang === "net" ? 4 : 8, code.split("\n").length + 2))}
                 onChange={(e) => { const value = e.target.value; setDrafts((prev) => ({ ...prev, [item.id]: value })); }}
                 onKeyDown={onEditorKey} onBlur={saveDraft} />
               <div className="course-actions">
@@ -310,10 +311,11 @@ export default function CoursePanel({ id, onLobby, onScore }: Props) {
                 {result?.ok && <p className="ok">{ct("done")}{result.xp_gained ? ` +${result.xp_gained} XP` : ""}</p>}
                 {result?.after && <p className="note">{result.after}</p>}
                 {result?.message && <pre className="note">✗ {result.message}</pre>}
+                {course.lang === "net" && live /* схема важнее текста: она отвечает, где пропал пакет */}
                 {result?.error && <pre className="err">{result.error}</pre>}
                 {result?.output && <pre>{result.output}</pre>}
                 {result?.image && <img src={`data:image/png;base64,${result.image}`} alt={item.title} />}
-                {result?.live && <iframe className="course-live" sandbox={SANDBOX} srcDoc={result.live} title={ct("live")} data-testid="course-live" />}
+                {course.lang !== "net" && live}
                 {result && !result.ok && !result.output && !result.error && !result.message && !result.image && !result.live && <p className="note">{ct("no_output")}</p>}
               </div>
             </section>

@@ -22,7 +22,7 @@ export type Lesson = { id: string; title: string; module: string; theory: string
 export type Brief = { done: string[]; due: string[]; score: number; saved: boolean };
 export type Course = Brief & {
   id: string;
-  lang: "sql" | "mongo" | "go" | "python" | "html" | "css" | "js" | "project";
+  lang: "sql" | "mongo" | "go" | "python" | "html" | "css" | "js" | "net" | "project";
   lessons: Lesson[];
   lesson: string;
   drafts: Record<string, string>;
@@ -59,7 +59,7 @@ export async function call<T>(path: string, body?: unknown, method = body === un
 let worker: Worker | null = null;
 let harness = "";
 let webHarness = "";
-const isWeb = (lang: Course["lang"]) => lang === "html" || lang === "css" || lang === "js";
+const isWeb = (lang: Course["lang"]) => lang === "html" || lang === "css" || lang === "js" || lang === "net";
 
 function stopPython(): void {
   worker?.terminate();
@@ -125,7 +125,7 @@ async function record(course: Course, item: Item, result: RunResult, after: stri
   return { ...result, ...saved, after: result.ok ? after : "" };
 }
 
-/** HTML, CSS, JavaScript: проверка — в скрытой рамке, готовую страницу показываем живой. */
+/** HTML, CSS, JavaScript и учебная сеть: проверка — в скрытой рамке, готовую страницу показываем живой. */
 async function runPage(
   course: Course, item: Item, code: string, check: boolean, onStatus: (text: string) => void,
 ): Promise<RunResult> {

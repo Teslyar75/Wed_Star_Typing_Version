@@ -143,7 +143,7 @@ describe("«На телефон»", () => {
     act(() => usePhone.getState().show("player"));
     const box = document.querySelector<HTMLElement>("[data-testid=phone-dialog]")!;
     expect(box.querySelector("svg")!.getAttribute("aria-label")).toContain("app=player");
-    act(() => box.querySelectorAll<HTMLButtonElement>(".phone-apps button")[3]!.click());
+    act(() => box.querySelectorAll<HTMLButtonElement>(".phone-apps button")[4]!.click());
     expect(box.querySelector<HTMLAnchorElement>("a")!.href).toBe(`${APPS.languages.url}&lang=ru`);
     act(() => box.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
     expect(usePhone.getState().app).toBeNull();

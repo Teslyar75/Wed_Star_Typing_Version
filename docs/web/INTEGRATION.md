@@ -142,6 +142,8 @@ Cookie `st_token` общая, поэтому второго входа нет. �
 
 ## Читалка и очистка книги
 
+`/courses-module/` — «Справочник по курсам», сборка `courses/` из My_Lab_Star_GO: теория курсов и статьи внутри, серверу запросов не шлёт. Данные собирает `tools/build_handbook.py` из My_Stamina.
+
 `/reader-module/` — сборка `reader/` из My_Lab_Star_GO. Книги берёт из `/api/library`, `/api/texts`, `/api/catalog/gutenberg`.
 
 | Направление | Сообщение | Что происходит |

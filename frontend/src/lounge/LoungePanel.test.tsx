@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import LoungePanel from "./LoungePanel";
+import { MODULES, usePhone } from "../mobileModule/mobileModuleStore";
 
 vi.mock("../terraformer/TerraformerStrategy", () => ({
   TerraformerStrategy: ({ backLabel }: { backLabel: string }) => (
@@ -42,10 +43,16 @@ describe("LoungePanel", () => {
     expect(cards()).toEqual(["vim", "docker", "linux", "powershell"]);
     await part("courses");
     expect(cards()).toEqual(["python", "golang", "sql", "mongo", "html", "css", "javascript", "datascience", "ml", "neural", "pytorch",
-      "algorithms", "patterns", "architecture"]);
+      "networks", "algorithms", "patterns", "architecture"]);
     expect(host.querySelectorAll(".lounge-group")).toHaveLength(4);
-    expect(host.querySelectorAll("[data-emblem]")).toHaveLength(14);
+    expect(host.querySelectorAll("[data-emblem]")).toHaveLength(15);
+    expect(host.querySelectorAll("[data-lounge-module]")).toHaveLength(2);
+    await act(async () => host!.querySelector<HTMLElement>('[data-lounge-module="phone"]')!.click());
+    expect(usePhone.getState().app).toBe("courses");
+    await act(async () => host!.querySelector<HTMLElement>('[data-lounge-module="courses"]')!.click());
+    expect(MODULES.courses.store.getState().open).toBe(true);
     await part("workshop");
+    expect(host.querySelector("[data-lounge-module]")).toBeNull();
     expect(cards()).toEqual(["player"]);
     expect(host.querySelector("[data-emblem]")).not.toBeNull();
     await part("games");

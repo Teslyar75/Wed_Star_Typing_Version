@@ -3,7 +3,7 @@ export const COURSE_GROUPS = [
   { key: "group_langs", ids: ["python", "golang", "sql", "mongo"] },
   { key: "group_web", ids: ["html", "css", "javascript"] },
   { key: "group_data", ids: ["datascience", "ml", "neural", "pytorch"] },
-  { key: "group_eng", ids: ["algorithms", "patterns", "architecture"] },
+  { key: "group_eng", ids: ["networks", "algorithms", "patterns", "architecture"] },
 ] as const;
 export const PROJECT_IDS = ["player"] as const;
 

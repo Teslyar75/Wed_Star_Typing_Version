@@ -1,11 +1,11 @@
-/** «На телефон»: QR-код страницы установки. Одно окно на все три мобильных приложения. */
+/** «На телефон»: QR-код страницы установки. Одно окно на все мобильные приложения. */
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { getLang, t } from "../i18n";
 import APPS from "./phoneApps.json";
 import { MODULES, usePhone, type ModuleId } from "./mobileModuleStore";
 
-const IDS: ModuleId[] = ["radio", "player", "reader", "languages"];
+const IDS: ModuleId[] = ["radio", "player", "reader", "courses", "languages"];
 
 /** Строки кода — шестнадцатеричные числа шириной size бит (старший бит слева). */
 export function qrPath(size: number, rows: string[]): string {

@@ -178,8 +178,8 @@ if MOBILE_MODULE_DIR.is_dir():
     app.mount("/mobile-module", StaticFiles(directory=MOBILE_MODULE_DIR, html=True), name="mobile_module")
 
 
-# Модули «Радиорубки» и «Скорочтения»: сборка — build-modules.sh репозитория My_Lab_Star_GO.
-for _name in ("radio-module", "player-module", "reader-module"):
+# Модули «Радиорубки», «Скорочтения» и «Курсов»: сборка — build-modules.sh репозитория My_Lab_Star_GO.
+for _name in ("radio-module", "player-module", "reader-module", "courses-module"):
     _dir = Path(__file__).resolve().parents[2] / "frontend" / "public" / _name
     if _dir.is_dir():
         app.mount(f"/{_name}", StaticFiles(directory=_dir, html=True), name=_name)

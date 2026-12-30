@@ -1,7 +1,8 @@
 /**
  * Снимки приложений для «Магазина»: телефонный экран 390×800, русский и английский.
  *   node scripts/shop-shots.mjs <папка PNG> [адрес MyLingoStar с пустой пробной базой]
- * Радио, проигрыватель и читалка снимаются с той же страницы, куда ведёт QR-код.
+ * Радио, проигрыватель, читалка и справочник снимаются с той же страницы, куда ведёт QR-код.
+ * Другой адрес (сборка с этого компьютера) — SITE=http://127.0.0.1:8098/, часть приложений — ONLY=courses.
  * MyLingoStar нужен свой сервер: mylingo -listen 127.0.0.1:8097 -database <новый файл>.
  */
 import { randomBytes } from "node:crypto";
@@ -10,7 +11,7 @@ import { chromium } from "@playwright/test";
 
 const [out = "shop-shots", lingo] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
-const SITE = "https://teslyar75.github.io/My_Lab_Star_GO/";
+const SITE = process.env.SITE ?? "https://teslyar75.github.io/My_Lab_Star_GO/";
 const L = {
   ru: { skins: "Скины", search: "Поиск", speed: "Скорочтение", paste: "Вставить текст", title: "Название", text: "Текст", save: "Сохранить", sets: "Наборы", path: "Путь", today: "Сегодня", reg: "Зарегистрироваться", create: "Создать аккаунт",
     book: "Алиса в Стране чудес",
@@ -64,6 +65,19 @@ const steps = {
     await p.waitForTimeout(2000);
     await shot(3);
   },
+  async courses(p, _t, shot) {
+    await shot(1);
+    await p.getByRole("button", { name: /^(СЕТИ|NETWORKS)$/ }).click();
+    await p.waitForTimeout(700);
+    await p.getByRole("button", { name: "Маршруты и шлюз" }).click();
+    await p.waitForTimeout(1200);
+    await shot(2);
+    for (let n = 0; n < 2; n += 1) await p.locator('[aria-label="Закрыть"]:visible, [aria-label="Close"]:visible').first().click();
+    await p.getByRole("tab").nth(1).click();
+    await p.locator("input:visible").fill("индекс");
+    await p.waitForTimeout(1200);
+    await shot(3);
+  },
   async languages(p, t, shot) {
     await p.getByText(t.reg).last().click();
     await p.locator("input").nth(0).fill(`Shop${randomBytes(2).toString("hex")}`);
@@ -79,7 +93,7 @@ const steps = {
 };
 
 const browser = await chromium.launch();
-const jobs = (process.env.ONLY?.split(",") ?? ["radio", "player", "reader", ...(lingo ? ["languages"] : [])])
+const jobs = (process.env.ONLY?.split(",") ?? ["radio", "player", "reader", "courses", ...(lingo ? ["languages"] : [])])
   .flatMap((id) => ["ru", "en"].filter((lang) => id !== "player" || lang === "ru").map((lang) => [id, lang]));
 await Promise.all(jobs.map(async ([id, lang]) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, deviceScaleFactor: 2, locale: lang === "ru" ? "ru-RU" : "en-US", isMobile: true, hasTouch: true });
