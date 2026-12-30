@@ -181,7 +181,8 @@ body {
 .cmd-palette,
 .crew-overlay-host {
   overflow: hidden !important;
-  overscroll-behavior: none;
+  /* overscroll-behavior здесь нельзя: Chrome и Edge применяют его и к блокам, которым прокручиваться
+     некуда, — колёсико застревало на панели и не доходило до прокрутки вокруг неё. */
 }
 
 /* ÑÐ¸Ð»ÑÑÑÑ ÑÐ°ÐґÐ¸Ð¾: ÑÐ¿Ð¸ÑÐºÐ¸ ÑÑÑÐ°Ð½/ÑÐ·ÑÐºÐ¾Ð²/Ð¶Ð°Ð½ÑÐ¾Ð² Ð½Ðµ Ð´Ð¾Ð»Ð¶Ð½Ñ ÐºÐ»Ð¸Ð¿Ð°ÑÑÑÑ */
@@ -855,6 +856,13 @@ html[data-ui-scale="XXL"] .bridge-cockpit .tele-list {
   .library.lib-page,
   .lib-page {
     grid-template-columns: 1fr !important;
+    grid-template-rows: max-content max-content !important;
+    overflow: hidden auto !important;
+  }
+  /* полка над паспортом: у списка книг своя высота, прокручивается вся страница */
+  .lib-page .lib-list:not(.lib-empty) {
+    flex: 0 0 auto;
+    height: 15rem;
   }
 }
 .lib-shelf,
@@ -865,7 +873,6 @@ html[data-ui-scale="XXL"] .bridge-cockpit .tele-list {
 .lib-list,
 .lib-pass-body {
   overflow: auto !important;
-  overscroll-behavior: contain;
 }
 
 .debrief-modal {
@@ -1275,6 +1282,13 @@ body.en-sc-focus .languages {
   min-width: 2.2rem;
   font-size: 1rem;
   line-height: 1;
+}
+
+/* Курсы и «Мастерская»: список уроков и урок крутятся каждый в своей панели.
+   Без этого общее правило .stage .inst-panel обрезает их и гасит колесо. */
+.stage .course-body > .inst-panel {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
 }
 
 /* Отдых: превью игр выше, кнопка «Играть» не обрезается.
