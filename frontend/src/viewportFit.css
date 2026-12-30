@@ -1277,6 +1277,13 @@ body.en-sc-focus .languages {
   line-height: 1;
 }
 
+/* Курсы и «Мастерская»: список уроков и урок крутятся каждый в своей панели.
+   Без этого общее правило .stage .inst-panel обрезает их и гасит колесо. */
+.stage .course-body > .inst-panel {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+}
+
 /* Отдых: превью игр выше, кнопка «Играть» не обрезается.
    Лобби крутится колесом и ползунком. Окно самой игры не скроллится. */
 .stage .lounge.lounge-lobby {

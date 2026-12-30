@@ -109,3 +109,17 @@ test("CSS и HTML: проверка вида страницы, рамка не �
   await page.keyboard.press("F5");
   await expect(out).toContainText("SecurityError", SLOW);
 });
+
+test("Список уроков и урок прокручиваются колесом", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 600 });
+  for (const id of ["player", "python"]) {
+    await openCourse(page, id);
+    for (const panel of [".course-menu", ".course-main"]) {
+      const box = page.locator(panel);
+      await expect.poll(() => box.evaluate((el) => el.scrollHeight - el.clientHeight), SLOW).toBeGreaterThan(20);
+      await box.hover();
+      await page.mouse.wheel(0, 5000);
+      await expect.poll(() => box.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(2);
+    }
+  }
+});
