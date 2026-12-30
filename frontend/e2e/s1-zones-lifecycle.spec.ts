@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { skipCrewAsk } from "./helpers";
 
-const ZONES = ["bridge", "languages", "speedread", "lounge", "radio", "comm", "docs", "orion", "lab", "terraformer", "settings"] as const;
+const ZONES = ["bridge", "languages", "speedread", "lounge", "radio", "comm", "docs", "orion", "lab", "terraformer", "shop", "settings"] as const;
 
-test("зоны: 11 вкладок, terraformer перед settings, Ctrl+0 lab / Ctrl+9 настройки", async ({ page }) => {
+test("зоны: 12 вкладок, магазин перед settings, Ctrl+0 lab / Ctrl+9 настройки", async ({ page }) => {
   await skipCrewAsk(page);
   await page.goto("/");
   const tabs = page.locator(".top-nav .nav-tab");
-  await expect(tabs).toHaveCount(11);
+  await expect(tabs).toHaveCount(12);
   for (const z of ZONES) {
     await expect(page.locator(`.nav-tab[data-zone="${z}"]`)).toBeVisible();
   }
@@ -15,7 +15,7 @@ test("зоны: 11 вкладок, terraformer перед settings, Ctrl+0 lab /
   expect(order.indexOf("comm")).toBeGreaterThan(order.indexOf("radio"));
   expect(order.indexOf("comm")).toBeLessThan(order.indexOf("docs"));
   expect(order.indexOf("docs")).toBeLessThan(order.indexOf("orion"));
-  expect(order.indexOf("terraformer")).toBe(order.indexOf("settings") - 1);
+  expect(order.indexOf("shop")).toBe(order.indexOf("settings") - 1);
   expect(order.indexOf("lab")).toBeLessThan(order.indexOf("terraformer"));
 
   await page.locator(".brand-title").click();

@@ -30,6 +30,7 @@ const ITEMS: Item[] = [
   { kind: "tab", id: "orion", labelKey: "orion_zone", search: "orion" },
   { kind: "tab", id: "lab", labelKey: "lab", search: "lab laboratory лаборатория" },
   { kind: "tab", id: "terraformer", labelKey: "terraformer", search: "terraformer" },
+  { kind: "tab", id: "shop", labelKey: "shop", search: "shop store магазин приложения apps qr" },
   { kind: "tab", id: "settings", labelKey: "settings", search: "settings" },
 ];
 
