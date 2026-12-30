@@ -85,7 +85,7 @@
   padding: 0.5rem 0.75rem !important;
 }
 
-/* панели растут/сжимаются с окном — без прокрутки */
+/* панели растут с окном; в низком окне боковая колонка прокручивается, а не срезает кнопки */
 .ex-shell {
   overflow: hidden !important;
 }
@@ -112,7 +112,11 @@
   width: min(17rem, 100%) !important;
   min-width: min(14rem, 100%) !important;
   max-width: 18rem !important;
-  overflow: hidden !important;
+  overflow: hidden auto !important;
+}
+
+.ex-shell .ex-col > * {
+  flex-shrink: 0 !important;
 }
 
 .ex-shell .ex-body {
@@ -124,6 +128,7 @@
 @media (max-width: 900px) {
   .ex-shell .ex-body {
     grid-template-columns: 1fr !important;
+    overflow: hidden auto !important;
   }
   .ex-shell .ex-col {
     width: 100% !important;
