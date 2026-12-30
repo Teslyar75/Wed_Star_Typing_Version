@@ -10,6 +10,7 @@ import type { TerminalKind } from "../lounge/terminalI18n";
 import { tt } from "../lounge/terminalI18n";
 import { PAGE_GROUPS } from "../languages/PageGroups";
 import { ot } from "../orion/orionI18n";
+import { CATALOG, say, st } from "../shop/catalog";
 import { tt as taskText } from "../teacher/texts";
 import { missionTitle } from "../theme/voice";
 import { screensForTab } from "./compartments";
@@ -174,6 +175,8 @@ export function leaves(zone: ZoneId): NavNode[] {
         { id: "terraformer/cefr", label: "CEFR", tab: "terraformer", path: ["cefr"] },
         { id: "terraformer/freq", label: xt("freq_course"), tab: "terraformer", path: ["freq"] },
       ] }];
+    case "shop":
+      return tabs("shop", [["all", st("showcase")], ...CATALOG.apps.map((a): [string, string] => [a.id, say(a.title)])]);
     case "settings":
       return tabs("settings", [["cabin", t("set_systems")], ["cabinMore", t("set_more")], ["guide", ti("guide")], ["skins", t("skins")],
         ["crew", t("crew")], ["slides", ti("tab")]]);

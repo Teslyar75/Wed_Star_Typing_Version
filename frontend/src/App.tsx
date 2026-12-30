@@ -55,6 +55,7 @@ import { OPEN_LOG } from "./teacher/api";
 import type { LogPage } from "./flightlog/FlightLogPanel";
 import { PROGRESS_EVENT } from "./mobileModule/moduleBridge";
 import { useCabin } from "./settings/cabinStore";
+import { watchNavStrips } from "./shell/navStrip";
 import { installStageFit } from "./shell/stageFit";
 import TabErrorBoundary from "./shell/TabErrorBoundary";
 import UpdateBanner from "./update/UpdateBanner";
@@ -76,6 +77,7 @@ const FlightLogPanel = lazy(() => import("./flightlog/FlightLogPanel"));
 const BridgeSettingsPage = lazy(() => import("./bridge/BridgeSettingsPage"));
 const LoungePanel = lazy(() => import("./lounge/LoungePanel"));
 const RadioPanel = lazy(() => import("./radio/RadioPanel"));
+const ShopPanel = lazy(() => import("./shop/ShopPanel"));
 const DocsPanel = lazy(() => import("./docs/DocsPanel"));
 const CommPanel = lazy(() => import("./comm/CommPanel"));
 const OrionPanel = lazy(() => import("./orion/OrionPanel"));
@@ -219,6 +221,9 @@ export default function App() {
   useEffect(() => {
     return installStageFit(() => stageRef.current);
   }, []);
+
+  /* Меню отсеков длиннее экрана: открытый отсек на виду, у краёв видно, что есть ещё. */
+  useEffect(() => watchNavStrips());
 
   /* Колёсико над полосой справа от brand → сдвиг всей полосы (вкладки + XP + радио + кнопки). */
   useEffect(() => {
@@ -773,6 +778,9 @@ export default function App() {
         </LazyTab>
         <LazyTab when={tab === "terraformer"}>
           <TerraformerPanel />
+        </LazyTab>
+        <LazyTab when={tab === "shop"}>
+          <ShopPanel />
         </LazyTab>
         <LazyTab when={tab === "settings"}>
           <SettingsHub

@@ -13,5 +13,6 @@ export type Tab =
   | "orion"
   | "lab"
   | "terraformer"
+  | "shop"
   | "settings"
   | "languages";

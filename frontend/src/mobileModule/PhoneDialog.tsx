@@ -15,6 +15,15 @@ export function qrPath(size: number, rows: string[]): string {
   }).join("");
 }
 
+export function QrCode({ url, size, rows }: { url: string; size: number; rows: string[] }) {
+  return (
+    <svg className="phone-qr" viewBox={`-3 -3 ${size + 6} ${size + 6}`} role="img" aria-label={`QR: ${url}`} shapeRendering="crispEdges">
+      <rect x="-3" y="-3" width={size + 6} height={size + 6} fill="#fff" />
+      <path d={qrPath(size, rows)} fill="#000" />
+    </svg>
+  );
+}
+
 export default function PhoneDialog() {
   const { app, show } = usePhone();
   const box = useRef<HTMLDivElement>(null);
@@ -54,10 +63,7 @@ export default function PhoneDialog() {
             </button>
           ))}
         </div>
-        <svg className="phone-qr" viewBox={`-3 -3 ${size + 6} ${size + 6}`} role="img" aria-label={`QR: ${url}`} shapeRendering="crispEdges">
-          <rect x="-3" y="-3" width={size + 6} height={size + 6} fill="#fff" />
-          <path d={qrPath(size, rows)} fill="#000" />
-        </svg>
+        <QrCode url={url} size={size} rows={rows} />
         <ol>
           <li>{t("phone_step1")}</li>
           <li>{t("phone_step2")}</li>

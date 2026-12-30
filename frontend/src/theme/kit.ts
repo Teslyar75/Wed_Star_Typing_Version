@@ -29,7 +29,7 @@ export function useKit<K extends keyof SkinKit>(name: K): SkinKit[K] {
 
 const BASE = {
   bridge: "◈", languages: "🌐", speedread: "»", lounge: "◐", radio: "≋", comm: "✉", docs: "✎",
-  orion: "✦", lab: "✧", terraformer: "⌬", settings: "⚙",
+  orion: "✦", lab: "✧", terraformer: "⌬", shop: "⊞", settings: "⚙",
 };
 /** Значки отсеков: stamina/alt_ui.py PROFILES. */
 const GLYPHS: Record<string, Partial<typeof BASE>> = {

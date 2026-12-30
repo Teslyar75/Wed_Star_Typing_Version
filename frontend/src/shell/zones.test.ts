@@ -15,13 +15,15 @@ describe("S1 zone contract", () => {
       "orion",
       "lab",
       "terraformer",
+      "shop",
       "settings",
     ]);
-    expect(ZONE_ORDER).toHaveLength(11);
+    expect(ZONE_ORDER).toHaveLength(12);
     expect(ZONE_ORDER.indexOf("comm")).toBeGreaterThan(ZONE_ORDER.indexOf("radio"));
     expect(ZONE_ORDER.indexOf("docs")).toBeLessThan(ZONE_ORDER.indexOf("orion"));
     expect(ZONE_ORDER.indexOf("lab")).toBe(ZONE_ORDER.indexOf("terraformer") - 1);
-    expect(ZONE_ORDER.indexOf("terraformer")).toBe(ZONE_ORDER.indexOf("settings") - 1);
+    expect(ZONE_ORDER.indexOf("terraformer")).toBe(ZONE_ORDER.indexOf("shop") - 1);
+    expect(ZONE_ORDER.indexOf("shop")).toBe(ZONE_ORDER.indexOf("settings") - 1);
     for (const z of DEFERRED_ZONES) {
       expect(ZONE_ORDER).not.toContain(z);
     }

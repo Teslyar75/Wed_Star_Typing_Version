@@ -1,4 +1,5 @@
 /** Контекстная справка F1 — порт stamina/page_help.py PageHelpDialog. */
+import { st } from "../shop/catalog";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { t, getLang } from "../i18n";
@@ -110,6 +111,10 @@ const PAGES: Record<string, { title: string; body: string }> = {
       "• «ВСЛУХ» — плеер: живой голос по языку книги, скорость, таймер сна. Пробел — пауза.\n" +
       "• Правая кнопка по слову — перевод, чтение с этого места, выделение и заметка.\n" +
       "• Ctrl+F — поиск, Ctrl+D — закладка, ★ — все закладки и заметки. Они хранятся в этом браузере.",
+  },
+  shop: {
+    get title() { return st("title"); },
+    get body() { return st("help"); },
   },
   terraformer: {
     title: "ТЕРРАФОРМЕР",

@@ -11,6 +11,7 @@ export type ZoneId =
   | "orion"
   | "lab"
   | "terraformer"
+  | "shop"
   | "settings"
   | "languages";
 
@@ -18,7 +19,7 @@ export type ZoneId =
 export const DEFERRED_ZONES = [] as const;
 
 /**
- * Порядок зон в шапке. Desktop: bridge → languages → speedread → lounge → radio → comm → docs → orion → lab → terraformer → settings.
+ * Порядок зон в шапке. Desktop: bridge → languages → speedread → lounge → radio → comm → docs → orion → lab → terraformer → shop → settings.
  * Ctrl+1…9 нумеруют зоны без FIXED_HOTKEYS; lab = Ctrl+0, settings = Ctrl+9; terraformer/languages закреплены без хоткея.
  */
 export const ZONE_ORDER: ZoneId[] = [
@@ -32,11 +33,12 @@ export const ZONE_ORDER: ZoneId[] = [
   "orion",
   "lab",
   "terraformer",
+  "shop",
   "settings",
 ];
 
 /** Постоянные хоткеи вне счёта 1…9 — как stamina/nav.FIXED_HOTKEYS. */
-export const FIXED_HOTKEYS: Partial<Record<ZoneId, string>> = { lab: "0", terraformer: undefined, languages: undefined, settings: "9" };
+export const FIXED_HOTKEYS: Partial<Record<ZoneId, string>> = { lab: "0", terraformer: undefined, shop: undefined, languages: undefined, settings: "9" };
 
 /** Ctrl/Cmd + цифра → зона; «0» = lab; 1…9: сначала FIXED_HOTKEYS, потом нумерованные. */
 export function zoneFromDigit(digit: string): ZoneId | undefined {

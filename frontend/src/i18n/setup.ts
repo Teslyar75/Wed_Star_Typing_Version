@@ -4,6 +4,7 @@ import { initReactI18next } from "react-i18next";
 /** UI-ключи + stamina JSON (ключ = русская фраза). */
 const UI: Record<string, Record<string, string>> = {
   ru: {
+    shop: "Магазин",
     wrong_key: "▲ НАЖАТО «{0}» — НУЖНО «{1}»",
     type_start: "НАЧНИТЕ ПЕЧАТАТЬ — ТАЙМЕР СТАРТУЕТ С ПЕРВОЙ КЛАВИШИ",
     uplink_ok: "✓ ПРИНЯТО",
@@ -1675,6 +1676,7 @@ const UI: Record<string, Record<string, string>> = {
     en_lesson_frequency_plugin_hint: "Частотные наборы выбранного языка. Слова приходят из плагина.",
 },
   en: {
+    shop: "Store",
     wrong_key: "▲ PRESSED “{0}” — EXPECTED “{1}”",
     type_start: "START TYPING, THE TIMER STARTS WITH THE FIRST KEY",
     uplink_ok: "✓ RECEIVED",
@@ -3354,6 +3356,7 @@ const UI: Record<string, Record<string, string>> = {
     en_lesson_frequency_plugin_hint: "Frequency sets of the selected language. Words come from the plugin.",
   },
   uk: {
+    shop: "Магазин",
     wrong_key: "▲ НАТИСНУТО «{0}» — ПОТРІБНО «{1}»",
     type_start: "ПОЧНІТЬ ДРУКУВАТИ — ТАЙМЕР СТАРТУЄ З ПЕРШОЇ КЛАВІШІ",
     uplink_ok: "✓ ПРИЙНЯТО",
@@ -5024,6 +5027,7 @@ const UI: Record<string, Record<string, string>> = {
     en_lesson_frequency_plugin_hint: "Частотні набори обраної мови. Слова надходять із плагіна.",
   },
   de: {
+    shop: "Shop",
     wrong_key: "▲ GEDRÜCKT „{0}“ — RICHTIG „{1}“",
     type_start: "TIPPEN SIE EIN, DER TIMER BEGINNT MIT DER ERSTEN TASTE",
     uplink_ok: "✓ EMPFANGEN",
@@ -6694,6 +6698,7 @@ const UI: Record<string, Record<string, string>> = {
     en_lesson_frequency_plugin_hint: "Häufigkeitssets der gewählten Sprache. Die Wörter kommen aus dem Plugin.",
   },
   es: {
+    shop: "Tienda",
     wrong_key: "▲ PULSADO «{0}» — CORRECTO «{1}»",
     type_start: "EMPIEZA A ESCRIBIR — EL TIEMPO CORRE DESDE LA PRIMERA TECLA",
     uplink_ok: "✓ ACEPTADO",
@@ -7388,6 +7393,7 @@ const UI: Record<string, Record<string, string>> = {
     en_lesson_frequency_plugin_hint: "Conjuntos de frecuencia del idioma seleccionado. Las palabras vienen del plugin.",
   },
   fr: {
+    shop: "Boutique",
     wrong_key: "▲ TAPÉ « {0} » — ATTENDU « {1} »",
     type_start: "COMMENCEZ À TAPER — LE CHRONO DÉMARRE À LA PREMIÈRE TOUCHE",
     uplink_ok: "✓ ACCEPTÉ",
@@ -8082,6 +8088,7 @@ const UI: Record<string, Record<string, string>> = {
     en_lesson_frequency_plugin_hint: "Ensembles de fréquence de la langue choisie. Les mots viennent du plugin.",
   },
   it: {
+    shop: "Negozio",
     wrong_key: "▲ PREMUTO «{0}» — GIUSTO «{1}»",
     type_start: "INIZIA A SCRIVERE — IL TEMPO PARTE DAL PRIMO TASTO",
     uplink_ok: "✓ ACCETTATO",

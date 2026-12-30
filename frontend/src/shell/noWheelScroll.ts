@@ -3,6 +3,8 @@
  * Исключения: выпадающие списки, полоса вкладок, окна с собственной прокруткой.
  */
 
+import { slideNavStrip } from "./navStrip";
+
 const OPT: AddEventListenerOptions = { capture: true, passive: false };
 
 /** Селекторы зон, где колёсико/тач должны работать. */
@@ -95,6 +97,11 @@ function scrollableAncestor(target: EventTarget | null, deltaY: number): Element
 
 function blockWheel(e: WheelEvent) {
   const t = e.target;
+  if (t instanceof Element && slideNavStrip(t, e)) {
+    e.preventDefault();
+    e.stopPropagation();
+    return;
+  }
   // Правило одно: колесо крутит там, где есть ползунок. Исключения по зонам
   // больше не нужны — они и ломали прокрутку в воркспейсах вроде грамматики.
   if (t instanceof Element && (t.closest(WHEEL_OK) || scrollableAncestor(t, e.deltaY))) return;

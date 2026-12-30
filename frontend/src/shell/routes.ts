@@ -19,6 +19,7 @@ const ZONE_SEG: Record<ZoneId, PathSeg> = {
   orion: { slug: "orion", labelKey: "orion_zone", tab: "orion" },
   lab: { slug: "lab", labelKey: "lab", tab: "lab" },
   terraformer: { slug: "terraformer", labelKey: "terraformer", tab: "terraformer" },
+  shop: { slug: "shop", labelKey: "shop", tab: "shop" },
   settings: { slug: "settings", labelKey: "settings", tab: "settings" },
   languages: { slug: "languages", labelKey: "languages", tab: "languages" },
 };
