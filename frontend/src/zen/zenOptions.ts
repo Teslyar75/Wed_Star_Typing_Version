@@ -1,5 +1,6 @@
 /** Настройки тренировки портала: значения, готовые программы, пояснения.
  *  Список и тексты — zenOptions.json, его выгружает десктоп (python -m stamina.zen_options). */
+import type { ColorBook } from "./zenColors";
 import type { ZenFail, ZenOpts } from "./zenEngine";
 
 export type OptKey = keyof ZenOpts;
@@ -11,6 +12,7 @@ export type Book = {
   keep: OptKey[];
   fails: Record<Exclude<ZenFail, "">, string>;
   texts: Record<string, Record<string, string>>;
+  colors: ColorBook;
 };
 
 export const DEFAULTS: ZenOpts = {

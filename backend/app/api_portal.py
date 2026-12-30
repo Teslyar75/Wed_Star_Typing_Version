@@ -74,7 +74,38 @@ def _state(db: Session, pid: int) -> PortalState:
                          fetched_at=0.0, backoff_until=0.0, last_attempt=0.0)
         db.add(st)
         db.commit()
+    if not st.mt_username:
+        _adopt(db, st)
     return st
+
+
+def _adopt(db: Session, st: PortalState) -> None:
+    """Ник и профиль, которые «Бортжурнал» и перенос с десктопа сохранили у себя (pilot_portal)."""
+    from app.api_monkeytype import PilotPortal
+    row = db.query(PilotPortal).filter_by(pilot_id=st.pilot_id).first()
+    name = (row.mt_username or "").strip() if row else ""
+    if not name:
+        return
+    st.mt_username = name
+    try:
+        cache = json.loads(row.mt_cache or "{}")
+    except ValueError:
+        cache = {}
+    if cache.get("profile") and str(cache.get("username") or "").lower() == name.lower():
+        st.mt_profile, st.fetched_at = json.dumps(cache["profile"]), float(cache.get("fetched_at") or 0)
+    db.commit()
+
+
+def link_user(db: Session, pid: int, name: str) -> None:
+    """Ник один на пилота: сменили в журнале — таблица и мостик видят его же."""
+    st = _state(db, pid)
+    if st.mt_username != name:
+        st.mt_username, st.mt_profile, st.fetched_at, st.last_attempt = name, "", 0.0, 0.0
+
+
+def link_profile(db: Session, pid: int, name: str, profile: dict, fetched_at: float) -> None:
+    st = _state(db, pid)
+    st.mt_username, st.mt_profile, st.fetched_at = name, json.dumps(profile), fetched_at
 
 
 def _results(db: Session, pid: int) -> list[dict]:
@@ -143,6 +174,8 @@ def set_user(body: UserIn, db: Session = Depends(get_db), pilot: Pilot | None = 
     st = _state(db, _pid(pilot))
     name = body.username.strip()
     if name != st.mt_username:
+        from app.api_monkeytype import upsert_creds
+        upsert_creds(db, st.pilot_id, name, None)
         st.mt_username, st.mt_profile, st.fetched_at, st.last_attempt = name, "", 0.0, 0.0
         db.commit()
     return _stats(db, pilot)
@@ -169,8 +202,10 @@ def sync(force: bool = False, db: Session = Depends(get_db), pilot: Pilot | None
             st.backoff_until = now + portal.SYNC_BACKOFF
             db.commit()
         return _stats(db, pilot, {"status": "error", "error": str(e)})
+    from app.api_monkeytype import store_profile
     st.mt_profile = json.dumps(prof)
     st.fetched_at = now
+    store_profile(db, st.pilot_id, st.mt_username, prof, now)
     db.commit()
     return _stats(db, pilot, {"status": "ok"})
 

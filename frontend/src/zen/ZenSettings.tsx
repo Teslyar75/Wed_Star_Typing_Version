@@ -1,11 +1,13 @@
 /** Настройки тренировки портала (десктоп: stamina/zen_settings.py). */
 import { getLang } from "../i18n";
+import ZenThemes, { type Look } from "./ZenThemes";
+import type { Palette } from "./zenColors";
 import type { ZenOpts } from "./zenEngine";
 import { change, programOf, tr, withProgram, type Book } from "./zenOptions";
 
-type Props = { book: Book; opts: ZenOpts; onChange: (o: ZenOpts) => void; onClose: () => void };
+type Props = { book: Book; opts: ZenOpts; onChange: (o: ZenOpts) => void; look: Look; now: Palette; onLook: (l: Look) => void; onClose: () => void };
 
-export default function ZenSettings({ book, opts, onChange, onClose }: Props) {
+export default function ZenSettings({ book, opts, onChange, look, now: pal, onLook, onClose }: Props) {
   const T = (s: string) => tr(book, s, getLang());
   const now = programOf(book, opts);
   const about = book.programs.find((p) => p[0] === now)?.[2];
@@ -24,6 +26,7 @@ export default function ZenSettings({ book, opts, onChange, onClose }: Props) {
         </div>
         <p>{about ? T(about) : "\u00a0"}</p>
       </div>
+      <ZenThemes book={book.colors} T={T} look={look} now={pal} onLook={onLook} />
       <div className="zen-set-groups">
         {book.groups.map(([title, rows]) => (
           <section key={title}>

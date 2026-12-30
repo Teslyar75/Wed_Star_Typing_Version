@@ -1,9 +1,11 @@
 import datetime as dt
+import json
 import time
 
 from fastapi.testclient import TestClient
 
-from app import api_portal, portal
+from app import api_monkeytype, api_portal, portal
+from app.db import SessionLocal
 from app.main import app
 
 client = TestClient(app)
@@ -84,3 +86,44 @@ def test_rate_limit_backoff(monkeypatch):
     assert s["sync"]["status"] == "backoff"
     s = client.post("/api/portal/mt-sync?force=true").json()
     assert s["sync"]["status"] == "backoff" and s["sync"]["retry_at"] > time.time()  # 429 не обходится
+
+
+def _pilot(name):
+    c = TestClient(app)
+    r = c.post("/api/pilots/register", json={"callsign": f"{name}{int(time.time() * 1000) % 10**8}", "pin": "1234"})
+    c.cookies.set("st_token", r.cookies["st_token"])
+    return c
+
+
+def test_journal_panel_fills_the_table(monkeypatch):
+    """Ник и ↻ в «Бортжурнале» — та же активность в таблице под ними и на мостике."""
+    monkeypatch.setattr(api_monkeytype.mt, "_default_fetch", lambda url, headers: (200, {"data": _profile()}))
+    c = _pilot("Jr")
+    assert c.post("/api/portal/creds", json={"username": " Zen ", "apekey": None}).json()["username"] == "Zen"
+    p = c.post("/api/portal/sync?force=true").json()
+    s = c.get("/api/portal/stats").json()
+    assert p["status"] == "ok" and s["mt_username"] == "Zen" and s["fetched_at"] == p["fetched_at"]
+    assert s["mt"]["tests"] == 100 and sum(n for _d, n in s["mt"]["activity"]) == 12
+    assert c.post("/api/portal/sync").json()["status"] == "fresh"
+    assert c.post("/api/portal/mt-sync").json()["sync"]["status"] == "cached"
+
+    c.put("/api/portal/mt-user", json={"username": "Other"})        # сменили в таблице — панель знает
+    p = c.get("/api/portal").json()
+    assert p["username"] == "Other" and not p["fetched_at"]
+    c.post("/api/portal/creds", json={"username": ""})              # стёрли — таблица пуста
+    s = c.get("/api/portal/stats").json()
+    assert s["mt_username"] == "" and s["mt"] is None
+
+
+def test_saved_name_and_profile_are_picked_up():
+    """База до исправления: ник и профиль лежат только у панели — таблица находит их сама."""
+    c = _pilot("Old")
+    c.post("/api/portal/creds", json={"username": "Zen"})
+    pid = c.get("/api/pilots/me").json()["id"]
+    with SessionLocal() as db:
+        row = db.query(api_monkeytype.PilotPortal).filter_by(pilot_id=pid).one()
+        row.mt_cache = json.dumps({"fetched_at": 5.0, "username": "Zen", "profile": _profile(), "summary": {"username": "Zen"}})
+        db.query(api_portal.PortalState).filter_by(pilot_id=pid).delete()
+        db.commit()
+    s = c.get("/api/portal/stats").json()
+    assert s["mt_username"] == "Zen" and s["fetched_at"] == 5.0 and s["mt"]["tests"] == 100
