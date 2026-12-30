@@ -1,9 +1,12 @@
 /** Панель MONKEYTYPE в бортжурнале — порт stamina/mt_panel.py (только чтение API). */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { t } from "../i18n";
+import { useSkin } from "../theme/skinStore";
 import AccountView from "../zen/AccountView";
 import { useMt } from "../zen/mtStore";
+import { skinPalette } from "../zen/zenColors";
 import type { PortalPack } from "../zen/types";
+import "../zen/zen.css";
 
 function fmtWhen(ts: number): string {
   if (!ts) return "";
@@ -141,6 +144,13 @@ export default function MonkeytypePanel() {
   };
 
   const src = pack?.src || "all";
+  // Карточка, рекорды и календарь красятся переменными портала. Без них квадраты прозрачные и их не видно.
+  const gen = useSkin((s) => s.gen);
+  const colors = useMemo(
+    () => Object.fromEntries(Object.entries(skinPalette()).map(([k, v]) => [`--${k}`, v])) as CSSProperties,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- цвета читаются со страницы, gen меняется вместе со скином
+    [gen],
+  );
 
   return (
     <section className="inst-panel mt-panel">
@@ -196,7 +206,7 @@ export default function MonkeytypePanel() {
           </button>
         ))}
       </div>
-      <AccountView src={src} />
+      <div className="zen-embed" style={colors}><AccountView src={src} /></div>
     </section>
   );
 }
