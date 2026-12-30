@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, Session
 
+from app.api_portal import link_profile, link_user
 from app.auth_deps import get_optional_pilot
 from app.db import Base, get_db
 from app import monkeytype as mt
@@ -116,9 +117,23 @@ def _pack(row: PilotPortal) -> dict:
 
 def upsert_creds(db: Session, pid: int, username: str, apekey: str | None) -> PilotPortal:
     row = _row(db, pid)
-    row.mt_username = (username or "").strip()[:64]
+    name = (username or "").strip()[:64]
+    if name != row.mt_username:
+        row.mt_username, row.mt_cache = name, ""        # чужой профиль под новым ником не показываем
     if apekey is not None:
         row.mt_apekey = (apekey or "").strip()[:128]
+    return row
+
+
+def store_profile(db: Session, pid: int, user: str, profile: dict, now: float,
+                  results: list | None = None, warning: str = "") -> PilotPortal:
+    """Скачанный профиль — в кэш «Бортжурнала»; results=None оставляет прежние результаты."""
+    row = _row(db, pid)
+    if results is None:
+        results = _j(row.mt_cache).get("results_raw") or []
+    row.mt_username = user
+    row.mt_cache = json.dumps({"fetched_at": now, "username": user, "profile": profile, "results_raw": results,
+                               "summary": mt.summarize(profile, results), "warning": warning}, ensure_ascii=False)
     return row
 
 
@@ -137,6 +152,11 @@ def apply_import(db: Session, pid: int, settings: dict, cache: dict | None, port
     src = settings.get("zen_acct_src")
     if src in ("all", "st", "mt"):
         row.zen_acct_src = src
+    if user:
+        link_user(db, pid, user)
+        prof = _j(row.mt_cache).get("profile")
+        if prof:
+            link_profile(db, pid, user, prof, float(_j(row.mt_cache).get("fetched_at") or 0))
 
 
 @router.get("")
@@ -154,14 +174,9 @@ def save_creds(
     row = upsert_creds(db, _pid(pilot), body.username, body.apekey)
     if body.src in ("all", "st", "mt"):
         row.zen_acct_src = body.src
+    link_user(db, row.pilot_id, row.mt_username)
     db.commit()
     return _pack(row)
-
-
-def _do_sync(row: PilotPortal) -> dict:
-    data = mt.refresh(row.mt_username, row.mt_apekey, path=None, with_results=bool(row.mt_apekey))
-    # refresh writes a dummy file if path is None -> cache_path(); avoid that by not using refresh path
-    return data
 
 
 @router.post("/sync")
@@ -197,15 +212,9 @@ def sync_portal(
                 results = mt.Client(user, row.mt_apekey).results()
             except mt.MonkeytypeError as e:
                 warning = str(e)
-        payload = {
-            "fetched_at": time.time(),
-            "username": user,
-            "profile": data,
-            "results_raw": results,
-            "summary": mt.summarize(data, results),
-            "warning": warning,
-        }
-        row.mt_cache = json.dumps(payload, ensure_ascii=False)
+        when = time.time()
+        row = store_profile(db, pid, user, data, when, results, warning)
+        link_profile(db, pid, user, data, when)
         db.commit()
         return {**_pack(row), "status": "ok"}
     except mt.MonkeytypeError as e:

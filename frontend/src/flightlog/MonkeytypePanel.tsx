@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import AccountView from "../zen/AccountView";
+import { useMt } from "../zen/mtStore";
 import type { PortalPack } from "../zen/types";
 
 function fmtWhen(ts: number): string {
@@ -35,6 +36,7 @@ export default function MonkeytypePanel() {
     const w = p.warning || "";
     setStatus((w ? w + " · " : "") + when);
     setWarn(!!w);
+    void useMt.getState().load();        // таблица под панелью читает те же данные
   };
 
   const load = useCallback(async () => {
@@ -87,13 +89,11 @@ export default function MonkeytypePanel() {
         setWarn(true);
         return;
       }
+      apply(p);
       if (p.status === "backoff") {
         setStatus(t("mt_limit").replace("{0}", String(Math.max(1, Math.round((p.retry_in || 0) / 60)))));
         setWarn(true);
-        apply(p);
-        return;
       }
-      apply(p);
     } finally {
       setBusy(false);
     }
@@ -122,11 +122,11 @@ export default function MonkeytypePanel() {
               setWarn(true);
               return;
             }
+            apply(p);
             if (p.status === "backoff") {
               setStatus(t("mt_limit").replace("{0}", String(Math.max(1, Math.round((p.retry_in || 0) / 60)))));
               setWarn(true);
             }
-            apply(p);
           })
           .finally(() => setBusy(false));
       }, 800);
@@ -196,7 +196,7 @@ export default function MonkeytypePanel() {
           </button>
         ))}
       </div>
-      <AccountView />
+      <AccountView src={src} />
     </section>
   );
 }

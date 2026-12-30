@@ -28,6 +28,7 @@ from app.api_lab import router as lab_router
 from app.api_pilots import router as pilots_router
 from app.api_course_partners import router as course_partners_router
 from app.api_accounts import router as accounts_router
+from app.api_monkeytype import router as monkeytype_router
 from app.api_portal import router as portal_router
 from app.api_teacher import router as teacher_router
 from app.teacher_cabinet import router as cabinet_router
@@ -147,6 +148,7 @@ app.include_router(docs_router)
 app.include_router(comm_router)
 app.include_router(lab_router)
 app.include_router(portal_router)
+app.include_router(monkeytype_router)   # панель MONKEYTYPE «Бортжурнала»: ник, ApeKey, ↻
 app.include_router(teacher_router)
 app.include_router(cabinet_router)
 app.include_router(languages_router)

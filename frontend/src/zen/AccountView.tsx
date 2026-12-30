@@ -87,14 +87,16 @@ export function MtStatus() {
   );
 }
 
-export default function AccountView({ onClose }: { onClose?: () => void }) {
+/** src — вкладку ведёт панель «Бортжурнала»: свои ник, ↻ и вкладки у неё уже есть. */
+export default function AccountView({ onClose, src }: { onClose?: () => void; src?: "all" | "st" | "mt" }) {
   const { stats, setUser, load } = useMt();
   useEffect(() => { if (!stats) void load(); }, [stats, load]);
   const onChangeUser = () => {
     const name = window.prompt(zt("mt_prompt"), stats?.mt_username || "");
     if (name !== null) void setUser(name.trim());
   };
-  const [tab, setTab] = useState<"all" | "ours" | "mt">("all");
+  const [own, setTab] = useState<"all" | "ours" | "mt">("all");
+  const tab = src ? (src === "st" ? "ours" : src) : own;
   const s = !stats ? null : tab === "all" ? stats.merged : tab === "ours" ? stats.ours : stats.mt;
   const joined = s?.joined ? new Date(s.joined * 1000) : null;
   const need = Math.max(1, s?.level_need || 1);
@@ -102,7 +104,7 @@ export default function AccountView({ onClose }: { onClose?: () => void }) {
   const shownName = s?.name || mtName || "pilot";
   return (
     <div className="zen-account">
-      <div className="zen-acc-tabs">
+      {src ? null : <div className="zen-acc-tabs">
         {(["all", "ours", "mt"] as const).map((k) => (
           <button key={k} type="button" className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{zt(k)}</button>
         ))}
@@ -110,7 +112,7 @@ export default function AccountView({ onClose }: { onClose?: () => void }) {
         <MtStatus />
         <button type="button" onClick={onChangeUser}>{zt("change_user")}</button>
         {onClose ? <button type="button" onClick={onClose}>✕ {zt("close")}</button> : null}
-      </div>
+      </div>}
       {!s ? <div className="zen-sub">{zt("no_data")}</div> : (
         <>
           <div className="zen-acc-card zen-pilot">
