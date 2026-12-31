@@ -528,7 +528,8 @@ def language_lookup(
     if not entry:
         raise HTTPException(404, "word not found")
     known = _known_slugs(db, code, pilot.id if pilot else 0)
-    return _serialize(entry, code, known)
+    mark = word_sort.mark_of(sort_rows(db, pilot.id if pilot else 0, code).get(entry.slug))
+    return {**_serialize(entry, code, known), "mark": mark}
 
 
 @router.get("/words/{slug}")
@@ -544,7 +545,8 @@ def language_word(
     if not entry:
         raise HTTPException(404, "word not found")
     known = _known_slugs(db, code, pilot.id if pilot else 0)
-    return _serialize(entry, code, known)
+    mark = word_sort.mark_of(sort_rows(db, pilot.id if pilot else 0, code).get(entry.slug))
+    return {**_serialize(entry, code, known), "mark": mark}
 
 
 class MarkIn(BaseModel):

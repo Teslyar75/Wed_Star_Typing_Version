@@ -18,6 +18,7 @@ import {
 } from "./processText";
 import TrimModal from "../library/TrimModal";
 import { trimText } from "../library/bookTrim";
+import BookShelfModal from "./BookShelfModal";
 import CardSentencesModal from "./CardSentencesModal";
 import { isCardsText, isForeignCards } from "./cardSentences";
 
@@ -40,6 +41,7 @@ export default function CargoPanel({ onOpenBridge }: Props) {
   const [picked, setOpts] = useState<CargoOpts>(loadCargoOpts);
   const [trimOpen, setTrimOpen] = useState(false);
   const [cardsOpen, setCardsOpen] = useState(false);
+  const [shelf, setShelf] = useState<"" | "books" | "catalog">("");
   /* Немецкие, французские… предложения из карточек не режем как склейки — ни до, ни после «Применить к тексту». */
   const opts = useMemo<CargoOpts>(() => {
     const plain = { ...picked, glue: false };
@@ -165,6 +167,14 @@ export default function CargoPanel({ onOpenBridge }: Props) {
     setCardsOpen(false);
   };
 
+  /** Книга с полки в поле: дальше «Убрать лишнее», правка и «На борт». */
+  const onBook = (text: string) => {
+    if (raw.trim() && !window.confirm(t("Заменить текст в поле этой книгой?"))) return;
+    setOriginal(text);
+    setRaw(text);
+    setShelf("");
+  };
+
   const saveBoard = useCallback(
     async (start: boolean, fromIndex = 0) => {
       const adapted = await finalText();
@@ -245,6 +255,12 @@ export default function CargoPanel({ onOpenBridge }: Props) {
         />
         <button type="button" className="hud-btn amber" onClick={() => setCardsOpen(true)}>
           {t("ИЗ КАРТОЧЕК СЛОВ")}
+        </button>
+        <button type="button" className="hud-btn amber" data-testid="cargo-books" onClick={() => setShelf("books")}>
+          {t("ПОЛКА КНИГ")}
+        </button>
+        <button type="button" className="hud-btn" data-testid="cargo-free-books" onClick={() => setShelf("catalog")}>
+          {t("СВОБОДНЫЕ КНИГИ")}
         </button>
         <button type="button" className="hud-btn" onClick={() => fileRef.current?.click()}>
           {t("open_file")}
@@ -356,6 +372,9 @@ export default function CargoPanel({ onOpenBridge }: Props) {
             setTrimOpen(false);
           }}
         />
+      ) : null}
+      {shelf ? (
+        <BookShelfModal catalog={shelf === "catalog"} onClose={() => setShelf("")} onType={() => onOpenBridge?.()} onField={onBook} />
       ) : null}
       {cardsOpen ? <CardSentencesModal onClose={() => setCardsOpen(false)} onText={onCards} /> : null}
     </section>

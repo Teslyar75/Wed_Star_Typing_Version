@@ -317,6 +317,7 @@ export default function HelpDrawer({ tab, open, onClose, onFullHelp }: Props) {
           {(t(page.body) || page.body).split("\n").map((line, i) =>
             line.trim() === "" ? <br key={i} /> : <p key={i}>{line}</p>,
           )}
+          {lockedTab.current === "languages" ? <p>{t("Удерживайте слово в предложении: откроются перевод и отметки «Знаю» и «Не знаю».")}</p> : null}
           {lockedTab.current === "bridge" ? (
             <>
               <hr className="help-sep" />
