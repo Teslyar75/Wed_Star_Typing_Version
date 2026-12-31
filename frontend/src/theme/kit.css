@@ -380,6 +380,11 @@ html:is([data-kit-gauge="manometer"], [data-kit-gauge="clock"]) .sg-hub { fill: 
 .stat-line.quiet dt::first-letter { text-transform: uppercase; }
 .stat-line.quiet dd { font: 700 0.95rem var(--st-font-ui) !important; }
 
+/* «◧ ПАНЕЛЬ» выключена: приборы убраны, текст и клавиатура во всю ширину */
+.bridge-cockpit.no-side :is(.inst-engine, .inst-tele, .inst-dial) { display: none !important; }
+.bridge-cockpit.bl-console.no-side .instruments { grid-template-columns: minmax(0, 1fr) !important; }
+.bridge-cockpit.no-side:not(.bl-console) { grid-template: "head" auto "chan" minmax(8.5rem, 0.62fr) "tr" auto "keys" minmax(0, 1.35fr) / minmax(0, 1fr) !important; }
+
 /* небольшое окно: колонки уже; телефон — всё друг под другом, экран прокручивается */
 @media (max-width: 1100px) {
   .bridge-cockpit.bl-left { grid-template-columns: 10.5rem minmax(0, 1fr); }

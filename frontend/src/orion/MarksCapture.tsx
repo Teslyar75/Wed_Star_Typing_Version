@@ -18,6 +18,8 @@ export default function MarksCapture({ tab }: Props) {
       const target = e.target;
       if (!(target instanceof HTMLElement)) return;
       if (target.closest("input, textarea, [contenteditable='true'], [data-own-rmb]")) return;
+      /* удержание слова пальцем: телефон следом шлёт contextmenu, а карточка слова уже открыта */
+      if (document.querySelector(".sr-book-word")) { e.preventDefault(); return; }
       e.preventDefault();
       const root = document.querySelector(".cockpit") as HTMLElement | null;
       const rect = root?.getBoundingClientRect();

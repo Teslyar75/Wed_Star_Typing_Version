@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import { speakUtterance } from "../english/speak";
 import { bt } from "./bookI18n";
 import { pieces, type Mark, type Span } from "./bookText";
-import { getTrStore } from "./trCache";
 import type { useBookVoice } from "./useBookVoice";
+import WordPopup from "../words/WordPopup";
 
 export type Tint = Span & { cls: string };
 
@@ -119,33 +119,16 @@ export function MarksPanel({ book, marks, onHere, onGo, onDrop, onNote, onClose 
 export function WordCard({ word, lang, x, y, onRead, onQuote, onClose }: {
   word: string; lang: string; x: number; y: number; onRead: () => void; onQuote: (note: boolean) => void; onClose: () => void;
 }) {
-  const [tr, setTr] = useState("…");
-  useEffect(() => {
-    const store = getTrStore(lang);
-    store.request(word, 0, "bookword");
-    let tries = 0;
-    const look = () => {
-      const hit = store.cached(word) || store.get(word);
-      if (hit) setTr(hit);
-      else if (++tries > 50) setTr(bt("no_tr"));
-      else timer = window.setTimeout(look, 150);
-    };
-    let timer = window.setTimeout(look, 0);
-    return () => window.clearTimeout(timer);
-  }, [word, lang]);
   const act = (fn: () => void) => () => {
     onClose();
     fn();
   };
   return (
-    <div className="sr-book-word" role="dialog" aria-label={word}
-      style={{ left: Math.max(8, Math.min(x, window.innerWidth - 270)), top: Math.max(8, Math.min(y + 12, window.innerHeight - 250)) }}>
-      <strong>{word}</strong>
-      <p>{tr}</p>
+    <WordPopup word={word} lang={lang} x={x} y={y} onClose={onClose}>
       <button type="button" className="hud-btn" onClick={act(() => void speakUtterance({ text: word, lang }))}>{bt("say")}</button>
       <button type="button" className="hud-btn ok" onClick={act(onRead)}>{bt("from_here")}</button>
       <button type="button" className="hud-btn" onClick={act(() => onQuote(false))}>{bt("quote")}</button>
       <button type="button" className="hud-btn" onClick={act(() => onQuote(true))}>{bt("quote_note")}</button>
-    </div>
+    </WordPopup>
   );
 }

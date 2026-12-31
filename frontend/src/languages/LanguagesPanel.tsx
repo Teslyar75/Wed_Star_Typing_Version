@@ -28,6 +28,7 @@ import { PROGRESS_EVENT } from "../mobileModule/moduleBridge";
 import type { DrillLaunch } from "./DrillsPage";
 import PageGroups, { SettingsGear } from "./PageGroups";
 import { TasksLink } from "../teacher/TaskNews";
+import { useWordHold } from "../words/useWordHold";
 
 /** Ключи словаря: у английского отсека они с префиксом `en_` — берём те же,
  *  чтобы подписи вкладок читались по-русски, а не сырыми ключами. */
@@ -159,6 +160,7 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
     autoStart?: boolean;
   }>({});
   const [missionKey, setMissionKey] = useState(0);
+  const hold = useWordHold(currentLang);
   const setDuck = useRadio((s) => s.setDuck);
   const duckOnType = useRadio((s) => s.duckOnType);
 
@@ -407,7 +409,8 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
 
   if (currentLang === "en") {
     return (
-      <div className="languages" data-testid="lang-panel" data-lang-page="en">
+      <div className="languages" data-testid="lang-panel" data-lang-page="en" {...hold.on}>
+        {hold.card}
         <Suspense fallback={<p className="muted">…</p>}>
           <EnglishPanel lead={lead} />
         </Suspense>
@@ -416,7 +419,8 @@ export default function LanguagesPanel({ initialLang = null }: Props) {
   }
 
   return (
-    <div className="languages" data-lang-page={page} data-testid="lang-panel">
+    <div className="languages" data-lang-page={page} data-testid="lang-panel" {...hold.on}>
+      {hold.card}
       <div className="lang-nav-row">
         {currentLang ? (
           <PageGroups

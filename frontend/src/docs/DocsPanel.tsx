@@ -1,5 +1,6 @@
 /** Зона Документы: список / корзина / редактор, autosave, Markdown-лента, экспорт/импорт. */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
+import SideToggle, { useSide } from "../shell/SideToggle";
 import { t } from "../i18n";
 import { speakUtterance, stopSpeaking } from "../english/speak";
 import { registerGoHandler, setDeepRoute, setZoneScreens } from "../shell/routeStore";
@@ -250,6 +251,7 @@ export default function DocsPanel() {
   );
 
   /** На широком окне список и редактор стоят рядом, как на десктопе. */
+  const [side, toggleSide] = useSide("docs");
   const [wide, setWide] = useState(() => window.matchMedia?.("(min-width: 1101px)").matches ?? false);
   useEffect(() => {
     const m = window.matchMedia?.("(min-width: 1101px)");
@@ -797,7 +799,7 @@ export default function DocsPanel() {
         dangerouslySetInnerHTML={{ __html: previewHtml }}
       />
 
-      {screen === "edit" && !wide ? null : (
+      {screen === "edit" && (!wide || !side) ? null : (
         <div className="docs-side panel">
           <h3>{t("МОИ ДОКУМЕНТЫ")}</h3>
           <div className="docs-toolbar">
@@ -927,6 +929,7 @@ export default function DocsPanel() {
             <button type="button" className="btn ghost" data-testid="docs-back" onClick={() => void backToList()}>
               {t("docs_back")}
             </button>
+            {wide ? <SideToggle className="btn ghost" on={side} onToggle={toggleSide} /> : null}
             <button type="button" className="btn ghost" data-testid="docs-save-now" onClick={() => void flush()}>
               {t("docs_save_now")}
             </button>

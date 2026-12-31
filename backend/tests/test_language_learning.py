@@ -155,6 +155,11 @@ def test_known_progress_lives_on_server_per_language() -> None:
     assert client.get(f"/api/languages/fr/lookup?q={slug}").json()["known"] is True
     # Тот же пилот, другой язык: отметка не протекает через аккаунт.
     assert client.get("/api/languages/de/lookup?q=Haus").json()["known"] is False
+    # «Не знаю» видно в карточке слова: её открывают из книги и удержанием слова.
+    haus = client.get("/api/languages/de/lookup?q=Haus").json()
+    assert haus["mark"] == ""
+    client.post("/api/languages/de/mark", json={"slug": haus["slug"], "mark": "unknown"})
+    assert client.get("/api/languages/de/lookup?q=Haus").json()["mark"] == "unknown"
 
 
 @needs_desktop

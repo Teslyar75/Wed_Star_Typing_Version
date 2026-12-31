@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isTextEditTarget } from "../shell/keyboardNav";
 import { DONE, ERROR, TypingEngine } from "../typing/engine";
+import SideToggle, { useSide } from "../shell/SideToggle";
 import { FINGER_COLORS, HOME_BUMPS, keyForChar, MOD_FINGER, ROWS } from "../typing/layouts";
 import { t, tf, onLangChange, getLang } from "../i18n";
 import { missionTitle, voiceLookup } from "../theme/voice";
@@ -148,6 +149,7 @@ export default function BridgeScreen() {
   const setDuck = useRadio((s) => s.setDuck);
   const duckTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const layout = useKit("bridge");
+  const [side, toggleSide] = useSide("bridge");
   const showKeyboard = useCabin((s) => s.keyboard);
   const showZones = useCabin((s) => s.zones);
   const showTranslator = useCabin((s) => s.translator);
@@ -899,7 +901,7 @@ export default function BridgeScreen() {
   );
 
   return (
-    <section className={`bridge bridge-cockpit bl-${layout}`}>
+    <section className={`bridge bridge-cockpit bl-${layout}${side || inLine ? "" : " no-side"}`}>
       {zen ? (
         <ZenPortal
           text={engine.text}
@@ -1157,6 +1159,7 @@ export default function BridgeScreen() {
             >
               {zt("enter")}
             </button>
+            {inLine ? null : <SideToggle on={side} onToggle={() => { toggleSide(); inputRef.current?.focus(); }} />}
             <button
               type="button"
               className={`hud-btn heat-btn ${showHeat ? "amber" : ""}`}

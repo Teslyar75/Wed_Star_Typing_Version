@@ -7199,7 +7199,13 @@ html {
 .sr-book-mark { display: flex; flex-wrap: wrap; gap: 0.3rem; padding-bottom: 0.5rem; }
 .sr-book-word { position: fixed; z-index: 1000; display: grid; gap: 0.3rem; width: 250px; padding: 0.7rem; color: var(--st-text); background: var(--st-panel); border: 1px solid var(--st-accent); }
 .sr-book-word strong { color: var(--st-accent); font-size: 1.1rem; }
-.sr-book-word p { margin: 0 0 0.3rem; }
+.sr-book-word p { margin: 0 0 0.3rem; overflow-wrap: anywhere; }
+.sr-book-word { box-sizing: border-box; max-height: calc(100dvh - 16px); overflow-y: auto; }
+.word-sort { display: grid; gap: 0.3rem; }
+.word-sort > div { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem; }
+.word-sort .hud-btn { min-width: 0; padding-inline: 0.3rem; }
+.cargo-shelf .gut-row-info { display: grid; gap: 0.15rem; }
+.cargo-shelf-typed { color: var(--st-ok); font-size: 0.8rem; }
 
 .sr-book-foot {
   display: flex;
