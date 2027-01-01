@@ -186,3 +186,12 @@ section.flog.flog-scroll > .flog-bottom { flex: 0 0 auto !important; min-height:
 .zen-swatches label:hover, .zen-swatches label:focus-within { outline: 2px solid var(--text); outline-offset: 1px; }
 .zen-swatches input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .zen-settings .zen-weak { color: var(--err); margin-top: .7rem; }
+
+/* Вопрос или справка поверх портала */
+.zen-root .zen-nick { color: var(--main); font-size: .9rem; }
+.zen-root.typing .zen-nick { opacity: 0; }
+.zen-ask { position: fixed; inset: 0; z-index: 1; display: grid; place-items: center; background: rgb(0 0 0 / .55); }
+.zen-ask form { box-sizing: border-box; width: min(40rem, 92vw); max-height: 86vh; overflow: auto; padding: 1.4rem 1.6rem; border-radius: 8px; background: var(--bg); color: var(--text); line-height: 1.5; }
+.zen-ask p { margin: 0 0 1rem; }
+.zen-ask input { box-sizing: border-box; width: 100%; padding: .5rem .7rem; border: 0; border-radius: 6px; outline: 2px solid var(--main); background: var(--subalt); color: var(--text); font: inherit; }
+.zen-ask div { display: flex; gap: 1rem; margin-top: 1rem; }
