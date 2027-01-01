@@ -298,7 +298,7 @@ export default function LoungePanel() {
       return;
     }
     open(id as GameId);
-    if (lesson) openPlace(`lesson:${id}`, [lesson]);
+    if (lesson && fitsSkin(id!, skin)) openPlace(`lesson:${id}`, [lesson]);
   });
 
   const refreshRecords = useCallback(async () => {

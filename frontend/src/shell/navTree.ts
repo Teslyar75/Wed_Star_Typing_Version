@@ -12,7 +12,7 @@ import { PAGE_GROUPS } from "../languages/PageGroups";
 import { ot } from "../orion/orionI18n";
 import { CATALOG, say, st } from "../shop/catalog";
 import { tt as taskText } from "../teacher/texts";
-import { pt } from "../planet/api";
+import { PLANET_TABS, pt } from "../planet/api";
 import { missionTitle } from "../theme/voice";
 import { screensForTab } from "./compartments";
 import { EN_PAGES, LANGUAGES_PAGES } from "./routes";
@@ -108,7 +108,7 @@ function loungeNode(id: string): NavNode {
   const node = (label: string, kids?: NavNode["kids"]): NavNode => ({ id: `lounge:${id}`, label, tab: "lounge", path: [id], kids });
   if (id === "vim") return node(t("lounge_vim_title"), vimKids);
   if ((TERMINALS as string[]).includes(id)) return node(tt(`${id}_title`), () => terminalKids(id));
-  if (id === "planet") return node(pt("card_title"));
+  if (id === "planet") return node(pt("card_title"), () => PLANET_TABS.map((x) => ({ id: `lounge:planet/${x}`, label: pt(`tab_${x}`), tab: "lounge", path: ["planet", x] })));
   if (partOf(id) === "games") return node(t(id));
   return node(ct(`${id}_title`), () => courseKids(id));
 }

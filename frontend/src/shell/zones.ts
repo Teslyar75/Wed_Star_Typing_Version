@@ -15,11 +15,11 @@ export type ZoneId =
   | "settings"
   | "languages";
 
-/**
- * Не в шапке, не в хоткеях, не в поиске. «Лаборатория» и «Терраформер» убраны 01.01.2027 (решение Сергея):
- * они станут вкладками «Оживи планету». Сами экраны и прогресс целы; вернуть — убрать из списка.
- */
+/** Не в шапке: «Лаборатория» и «Терраформер» теперь вкладки «Оживи планету» (решение Сергея, 01.01.2027). */
 export const DEFERRED_ZONES: readonly ZoneId[] = ["lab", "terraformer"];
+
+/** Прежний раздел → вкладка игры, как GAME_TABS в stamina/nav.py: старые переходы и Ctrl+0 ведут туда. */
+export const GAME_TABS: Partial<Record<Tab, string>> = { lab: "lab", terraformer: "hangar" };
 
 /**
  * Порядок зон в шапке. Desktop: bridge → languages → speedread → lounge → radio → comm → docs → orion → lab → terraformer → shop → settings.
@@ -45,7 +45,7 @@ export const FIXED_HOTKEYS: Partial<Record<ZoneId, string>> = { lab: "0", terraf
 
 /** Ctrl/Cmd + цифра → зона; «0» = lab; 1…9: сначала FIXED_HOTKEYS, потом нумерованные. */
 export function zoneFromDigit(digit: string): ZoneId | undefined {
-  if (digit === "0") return FIXED_HOTKEYS.lab === "0" && ZONE_ORDER.includes("lab") ? "lab" : undefined;
+  if (digit === "0") return FIXED_HOTKEYS.lab === "0" ? "lab" : undefined;
   if (!/^[1-9]$/.test(digit)) return undefined;
   // Сначала проверяем явные хоткеи 1…9
   const fixed = (Object.entries(FIXED_HOTKEYS) as [ZoneId, string | undefined][]).find(

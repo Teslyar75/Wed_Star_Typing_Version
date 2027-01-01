@@ -148,3 +148,13 @@
   .pl-order { grid-column: 1 / -1; order: -1; }
   .pl-being, .pl-gauge { height: 5rem; }
 }
+
+/* ангар и лаборатория внутри игры */
+.pl-lab { height: 100%; min-height: 22rem; }
+.pl-game .tf-hangar { height: clamp(200px, 52cqh, 560px); }
+
+/* вступление */
+.pl-intro { height: 100%; }
+.pl-intro .pl-caption { align-self: center; max-width: 80ch; font-size: 1.05rem; }
+.pl-intro .pl-pic { cursor: default; }
+.pl-wide { max-width: 100cqw; max-height: 100cqh; border: 3px solid var(--ink); box-sizing: border-box; }

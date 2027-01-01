@@ -26,7 +26,7 @@ describe("S1 zone contract", () => {
     }
   });
 
-  it("Ctrl+1…9 на своих местах; Ctrl+0 свободна; settings остаётся Ctrl+9", () => {
+  it("Ctrl+1…9 на своих местах; Ctrl+0 — «Лаборатория» в игре; settings остаётся Ctrl+9", () => {
     expect(zoneFromDigit("1")).toBe("bridge");
     expect(zoneFromDigit("2")).toBe("languages");
     expect(zoneFromDigit("3")).toBe("speedread");
@@ -36,7 +36,7 @@ describe("S1 zone contract", () => {
     expect(zoneFromDigit("7")).toBe("docs");
     expect(zoneFromDigit("8")).toBe("orion");
     expect(zoneFromDigit("9")).toBe("settings");
-    expect(zoneFromDigit("0")).toBeUndefined();
+    expect(zoneFromDigit("0")).toBe("lab");
     expect(zoneFromDigit("a")).toBeUndefined();
   });
 

@@ -105,7 +105,14 @@
   "level": "Экзамен сдан! По проверке Star Typing ваш уровень — A1.",
   "exam_rule": "Четыре модуля, каждый нужно сдать на {0} %.",
   "skin_note": "Эта история идёт в скине «Звездолёт». Включите его — и можно играть.",
-  "skin_on": "Включить скин «Звездолёт»"
+  "skin_on": "Включить скин «Звездолёт»",
+  "tab_hangar": "АНГАР",
+  "tab_lab": "ЛАБОРАТОРИЯ",
+  "help_hangar": "Стрелки ← → листают терраформеров, мышью их можно повернуть. Выбранный выходит на планету. Новые открываются вместе с уровнями языка.",
+  "help_lab": "Здесь растёт сущность: всё, что вы выучили, стало звёздами. Потяните мышью — карта повернётся, Ctrl+колесо — ближе. Щёлкните созвездие, чтобы увидеть слова.",
+  "intro": "Начало истории",
+  "skip": "Пропустить",
+  "crew": "Познакомьтесь: с ними вы летите. Каждый будет говорить с вами о своём."
  },
  "uk": {
   "title": "ТЕРРАФОРМЕР · ОЖИВИ ПЛАНЕТУ",
@@ -213,7 +220,14 @@
   "level": "Іспит складено! За перевіркою Star Typing ваш рівень — A1.",
   "exam_rule": "Чотири модулі, кожен треба скласти на {0} %.",
   "skin_note": "Ця історія відбувається у скіні «Зореліт». Увімкніть його — і можна грати.",
-  "skin_on": "Увімкнути скін «Зореліт»"
+  "skin_on": "Увімкнути скін «Зореліт»",
+  "tab_hangar": "АНГАР",
+  "tab_lab": "ЛАБОРАТОРІЯ",
+  "help_hangar": "Стрілки ← → гортають терраформерів, мишею їх можна повернути. Обраний виходить на планету. Нові відкриваються разом із рівнями мови.",
+  "help_lab": "Тут росте сутність: усе, що ви вивчили, стало зірками. Потягніть мишею — карта повернеться, Ctrl+коліщатко — ближче. Клацніть сузір’я, щоб побачити слова.",
+  "intro": "Початок історії",
+  "skip": "Пропустити",
+  "crew": "Познайомтеся: з ними ви летите. Кожен говоритиме з вами про своє."
  },
  "en": {
   "title": "TERRAFORMER · BRING THE PLANET TO LIFE",
@@ -321,7 +335,14 @@
   "level": "You passed the exam! By the Star Typing test, your level is A1.",
   "exam_rule": "Four modules; you need {0} % in each.",
   "skin_note": "This story takes place in the “Starship” skin. Turn it on to play.",
-  "skin_on": "Turn on the “Starship” skin"
+  "skin_on": "Turn on the “Starship” skin",
+  "tab_hangar": "HANGAR",
+  "tab_lab": "LAB",
+  "help_hangar": "The ← → arrows switch terraformers; drag with the mouse to turn them. The chosen one goes down to the planet. New ones open as your language level grows.",
+  "help_lab": "The entity grows here: everything you have learned has become a star. Drag to turn the map, Ctrl+wheel to zoom. Click a constellation to see its words.",
+  "intro": "How it began",
+  "skip": "Skip",
+  "crew": "Meet the people on board. Each of them will talk to you about something different."
  },
  "de": {
   "title": "TERRAFORMER · BELEBE DEN PLANETEN",
@@ -429,7 +450,14 @@
   "level": "Prüfung bestanden! Nach dem Test von Star Typing ist Ihr Niveau A1.",
   "exam_rule": "Vier Module, in jedem brauchen Sie {0} %.",
   "skin_note": "Diese Geschichte spielt im Skin „Raumschiff“. Schalten Sie ihn ein, um zu spielen.",
-  "skin_on": "Skin „Raumschiff“ einschalten"
+  "skin_on": "Skin „Raumschiff“ einschalten",
+  "tab_hangar": "HANGAR",
+  "tab_lab": "LABOR",
+  "help_hangar": "Mit ← → wechseln Sie den Terraformer, mit der Maus drehen Sie ihn. Der gewählte geht auf den Planeten. Neue öffnen sich mit Ihrem Sprachniveau.",
+  "help_lab": "Hier wächst die Entität: Alles, was Sie gelernt haben, ist ein Stern geworden. Ziehen dreht die Karte, Strg+Mausrad zoomt. Klicken Sie ein Sternbild an, um die Wörter zu sehen.",
+  "intro": "Wie alles begann",
+  "skip": "Überspringen",
+  "crew": "Lernen Sie die Menschen an Bord kennen. Jeder wird mit Ihnen über etwas anderes sprechen."
  },
  "es": {
   "title": "TERRAFORMADOR · DA VIDA AL PLANETA",
@@ -480,7 +508,7 @@
   "energy": "Energía: {0}",
   "card_sub": "EXAMEN A1 · NUEVO",
   "tab_planet": "PLANETA",
-  "tab_ship": "BARCO",
+  "tab_ship": "NAVE",
   "lang": "IDIOMA: {0}",
   "voice_on": "VOZ: SÍ",
   "voice_off": "VOZ: NO",
@@ -537,7 +565,14 @@
   "level": "¡Examen aprobado! Según la prueba de Star Typing, su nivel es A1.",
   "exam_rule": "Cuatro módulos; necesita un {0} % en cada uno.",
   "skin_note": "Esta historia transcurre en el skin «Starship». Actívelo para jugar.",
-  "skin_on": "Activar el skin «Starship»"
+  "skin_on": "Activar el skin «Starship»",
+  "tab_hangar": "HANGAR",
+  "tab_lab": "LABORATORIO",
+  "help_hangar": "Las flechas ← → cambian de terraformador; con el ratón puede girarlo. El elegido baja al planeta. Los nuevos se abren con su nivel de idioma.",
+  "help_lab": "Aquí crece la entidad: todo lo que ha aprendido se ha convertido en estrellas. Arrastre para girar el mapa, Ctrl+rueda para acercar. Haga clic en una constelación para ver las palabras.",
+  "intro": "Cómo empezó todo",
+  "skip": "Saltar",
+  "crew": "Conozca a quienes viajan a bordo. Cada uno le hablará de algo distinto."
  },
  "fr": {
   "title": "TERRAFORMEUR · RANIME LA PLANÈTE",
@@ -588,7 +623,7 @@
   "energy": "Énergie : {0}",
   "card_sub": "EXAMEN A1 · NOUVEAU",
   "tab_planet": "PLANÈTE",
-  "tab_ship": "BATEAU",
+  "tab_ship": "VAISSEAU",
   "lang": "LANGUE : {0}",
   "voice_on": "VOIX : OUI",
   "voice_off": "VOIX : NON",
@@ -645,7 +680,14 @@
   "level": "Examen réussi ! D’après le test de Star Typing, votre niveau est A1.",
   "exam_rule": "Quatre modules ; il faut {0} % à chacun.",
   "skin_note": "Cette histoire se déroule dans le skin « Starship ». Activez-le pour jouer.",
-  "skin_on": "Activer le skin « Starship »"
+  "skin_on": "Activer le skin « Starship »",
+  "tab_hangar": "HANGAR",
+  "tab_lab": "LABORATOIRE",
+  "help_hangar": "Les flèches ← → changent de terraformeur ; la souris le fait tourner. Celui que vous choisissez descend sur la planète. Les nouveaux s’ouvrent avec votre niveau de langue.",
+  "help_lab": "L’entité grandit ici : tout ce que vous avez appris est devenu une étoile. Faites glisser pour tourner la carte, Ctrl+molette pour zoomer. Cliquez sur une constellation pour voir les mots.",
+  "intro": "Le début de l’histoire",
+  "skip": "Passer",
+  "crew": "Faites connaissance avec ceux qui voyagent à bord. Chacun vous parlera d’autre chose."
  },
  "it": {
   "title": "TERRAFORMER · RIDAI VITA AL PIANETA",
@@ -753,6 +795,13 @@
   "level": "Esame superato! Secondo la prova di Star Typing il vostro livello è A1.",
   "exam_rule": "Quattro moduli: in ciascuno serve il {0} %.",
   "skin_note": "Questa storia si svolge nella skin «Starship». Attivala per giocare.",
-  "skin_on": "Attiva la skin «Starship»"
+  "skin_on": "Attiva la skin «Starship»",
+  "tab_hangar": "HANGAR",
+  "tab_lab": "LABORATORIO",
+  "help_hangar": "Le frecce ← → cambiano terraformer; con il mouse lo si gira. Quello scelto scende sul pianeta. I nuovi si aprono con il livello di lingua.",
+  "help_lab": "Qui cresce l’entità: tutto ciò che ha imparato è diventato una stella. Trascini per girare la mappa, Ctrl+rotellina per avvicinare. Clicchi una costellazione per vedere le parole.",
+  "intro": "Come è iniziato tutto",
+  "skip": "Salta",
+  "crew": "Ecco chi viaggia a bordo. Ognuno vi parlerà di qualcosa di diverso."
  }
 }

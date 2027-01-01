@@ -46,4 +46,6 @@ export function Face({ who, name, mood = "" }: { who: string; name: string; mood
 }
 
 export const Globe = ({ passed, label }: { passed: number; label: string }) => <img className="pl-globe" src={art(`planet_${globeStage(passed)}`)} alt={label} data-stage={globeStage(passed)} />;
+/** Планета на нужной стадии или пейзаж — для вступления. */
+export const WideArt = ({ name, label }: { name: string; label: string }) => <img className="pl-wide" src={art(name)} alt={label} />;
 export const COVER = art("cover");

@@ -1,18 +1,23 @@
 /** «Оживи планету»: комикс «Пилот звездолёта», за кадрами которого — экзамен A1. Образец — stamina/lounge/planet.py. */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { speakText } from "../english/speak";
 import { useGuide } from "../guide/guideStore";
 import { getLang, onLangChange, t } from "../i18n";
 import useFullscreenControl from "../lounge/useFullscreenControl";
-import { type Home, type Paper, PlanetError, planetApi, pt, type SectorView, type Theme } from "./api";
-import { Face, FrameArt, PageArt } from "./art";
+import { usePlace } from "../shell/place";
+import { type Home, type Paper, PLANET_TABS, PlanetError, type PlanetTab, planetApi, pt, type SectorView, type Theme } from "./api";
+import { Face, FrameArt, PageArt, WideArt } from "./art";
 import PlanetMap from "./PlanetMap";
 import Sector from "./Sector";
 import Talk, { errorText } from "./Talk";
+import "../terraformer/terraformer.css";
 import "./planet.css";
 
-type Tab = "planet" | "ship";
-const SOUND = "st_planet_sound";
+/** Прежние разделы, теперь вкладки игры: грузятся, когда их открыли. */
+const Hangar = lazy(() => import("../terraformer/TerraformerBay").then((m) => ({ default: m.TerraformerBay })));
+const Lab = lazy(() => import("../lab/LabPanel"));
+type Tab = PlanetTab;
+const SOUND = "st_planet_sound", INTRO = "st_planet_intro";
 /** Порядок знакомства: капитан и Орион, за ними поселенцы. */
 const ORDER = ["captain", "orion", "margaret", "walter", "tommy", "ann", "billy", "susan", "jack", "betty"];
 
@@ -20,6 +25,7 @@ export default function PlanetGame({ onLobby }: { onLobby: () => void }) {
   const [home, setHome] = useState<Home | null>(null);
   const [tab, setTab] = useState<Tab>("ship");
   const [at, setAt] = useState(-1);
+  const [intro, setIntro] = useState(() => (localStorage.getItem(INTRO) ? -1 : 0));      // -1 — вступление уже видели
   const [theme, setTheme] = useState<string | null>(null);
   const [paper, setPaper] = useState<Paper | null>(null);
   const [sector, setSector] = useState<SectorView | null>(null);
@@ -50,8 +56,6 @@ export default function PlanetGame({ onLobby }: { onLobby: () => void }) {
     });
   }, [load]);
   useEffect(() => onLangChange(() => void load()), [load]);
-  // подсказка сайта легла бы на поле ответа, а Esc там принадлежит полю
-  useEffect(() => { if (paper || sector) useGuide.getState().close(); }, [paper, sector]);
   useEffect(() => { if (!paper && !sector) root.current?.focus(); }, [paper, sector, theme, tab, home === null]);     // eslint-disable-line react-hooks/exhaustive-deps
 
   const count = home?.frames.length ?? 0;
@@ -62,6 +66,18 @@ export default function PlanetGame({ onLobby }: { onLobby: () => void }) {
     setAt(next);
     void planetApi.place({ frame: next }).catch(() => undefined);
   };
+  /** Вступление: вперёд — к экипажу, дальше своим чередом; кто уже летит, вернётся к своему кадру. */
+  const tell = (n: number) => {
+    if (n < (home?.intro.length ?? 0)) { setIntro(Math.max(0, n)); return; }
+    localStorage.setItem(INTRO, "1");
+    setIntro(-1);
+  };
+  const telling = intro >= 0 && !!home?.intro.length;
+  // подсказка сайта легла бы на поле ответа или на рассказ, а Esc там принадлежит игре
+  const guide = useGuide((s) => s.close);
+  const busy = !!paper || !!sector || telling && tab === "ship";
+  useEffect(() => { if (busy) guide(); }, [busy, guide]);
+  const back = () => (at < 0 && home?.intro.length ? setIntro(home.intro.length - 1) : turn(at - 1));
   const ready = (id: string) => home?.themes.find((x) => x.id === id);
   const openFrame = () => {
     const f = home?.frames[at];
@@ -119,6 +135,7 @@ export default function PlanetGame({ onLobby }: { onLobby: () => void }) {
     setMsg("");
     setTab(id);
   };
+  usePlace("lesson:planet", ([id]) => { if ((PLANET_TABS as readonly string[]).includes(id!)) openTab(id as Tab); });
   const nextLang = () => {
     const all = home!.langs, lang = all[(all.indexOf(home!.lang) + 1) % all.length]!;
     void planetApi.place({ lang }).catch(() => undefined).then(() => load(lang));
@@ -127,8 +144,11 @@ export default function PlanetGame({ onLobby }: { onLobby: () => void }) {
   const keys = (e: React.KeyboardEvent) => {
     if (e.target instanceof HTMLButtonElement && (e.key === "Enter" || e.key === " ")) return;
     if (paper || e.ctrlKey || e.altKey || e.metaKey) return;
-    if (tab === "ship" && !theme && e.key === "ArrowRight") turn(at + 1);
-    else if (tab === "ship" && !theme && e.key === "ArrowLeft") turn(at - 1);
+    if (tab === "ship" && !theme && telling && (e.key === "ArrowRight" || e.key === "Enter")) tell(intro + 1);
+    else if (tab === "ship" && !theme && telling && e.key === "ArrowLeft") tell(intro - 1);
+    else if (tab === "ship" && !theme && telling && e.key === "Escape") tell(home!.intro.length);
+    else if (tab === "ship" && !theme && e.key === "ArrowRight") turn(at + 1);
+    else if (tab === "ship" && !theme && e.key === "ArrowLeft") back();
     else if (tab === "ship" && !theme && e.key === "Enter") openFrame();
     else if (theme && (e.key === "Backspace" || e.key === "Escape")) setTheme(null);
     else return;
@@ -150,34 +170,60 @@ export default function PlanetGame({ onLobby }: { onLobby: () => void }) {
         </div>
       </header>
       <nav className="pl-tabs">
-        {(["planet", "ship"] as const).map((id) => <button key={id} type="button" className={`hud-btn${tab === id ? " amber" : ""}`} aria-pressed={tab === id} data-tab={id} onClick={() => openTab(id)}>{pt(`tab_${id}`)}</button>)}
+        {PLANET_TABS.map((id) => <button key={id} type="button" className={`hud-btn${tab === id ? " amber" : ""}`} aria-pressed={tab === id} data-tab={id} onClick={() => openTab(id)}>{pt(`tab_${id}`)}</button>)}
         {home?.land.sector && !sector && tab === "planet" && (
           <button type="button" className="hud-btn" data-testid="planet-resume-sector" onClick={() => setSector(home.land.sector)}>● {pt("go_on", home.land.sectors.find((s) => s.id === home.land.sector!.id)!.name)}</button>
+        )}
+        {home && tab === "ship" && !telling && !paper && !theme && (
+          <button type="button" className="hud-btn" data-testid="planet-intro" onClick={() => setIntro(0)}>↺ {pt("intro")}</button>
         )}
         {home?.paper && !paper && tab === "ship" && (
           <button type="button" className="hud-btn" data-testid="planet-resume" onClick={() => { setTheme(home.paper!.theme); setPaper(home.paper); }}>● {pt("go_on", home.names[home.paper.theme]!)}</button>
         )}
       </nav>
-      {help && <p className="pl-help">{pt("help", home?.pass ?? 60)}</p>}
+      {help && <p className="pl-help">{tab === "hangar" || tab === "lab" ? pt(`help_${tab}`) : pt("help", home?.pass ?? 60)}</p>}
       <div className="pl-field" ref={root} tabIndex={-1} onKeyDown={keys}>
-        {!home ? <p className="pl-note">{msg || "…"}</p>
+        {tab === "hangar" ? <Suspense fallback={<p className="pl-note">…</p>}><div className="tf-shell"><Hangar onLaunch={() => openTab("planet")} /></div></Suspense>
+          : tab === "lab" ? <Suspense fallback={<p className="pl-note">…</p>}><div className="pl-lab"><Lab /></div></Suspense>
+          : !home ? <p className="pl-note">{msg || "…"}</p>
           : tab === "planet" ? (sector ? <Sector key={`${sector.id}:${sector.lang}`} home={home} first={sector} sound={sound} onLeave={landed} />
             : <PlanetMap home={home} pick={pick} msg={msg} onPick={(n) => { setPick(n); setMsg(""); }} onFly={(n) => void fly(n)} onName={rename} />)
             : paper ? <Talk key={`${paper.theme}:${paper.part}:${paper.lang}`} home={home} first={paper} sound={sound} onDone={() => void load(paper.lang)} onLeave={() => { setPaper(null); void load(); }} />
               : row ? <ThemeView home={home} row={row} at={at} msg={msg} onBack={() => setTheme(null)} onStart={(p) => void start(row, p)} />
-                : at < 0 ? <Cast home={home} onNext={() => turn(0)} /> : <Comic home={home} at={at} msg={msg} onTurn={turn} onOpen={openFrame} />}
+                : telling ? <Intro home={home} n={intro} onTurn={tell} /> : at < 0 ? <Cast home={home} onBack={back} onNext={() => turn(0)} /> : <Comic home={home} at={at} msg={msg} onTurn={turn} onOpen={openFrame} />}
       </div>
     </div>
   );
 }
 
-function Cast({ home, onNext }: { home: Home; onNext: () => void }) {
+/** Начало истории: кто летит, куда и зачем пилоту разговоры. */
+function Intro({ home, n, onTurn }: { home: Home; n: number; onTurn: (n: number) => void }) {
+  const x = home.intro[n]!;
+  return (
+    <div className="pl-big pl-intro">
+      <h3>{pt("pilot")}</h3>
+      <p className="pl-caption" aria-live="polite">{x.text}</p>
+      <div className="pl-pic">{x.art === "frame" ? <FrameArt frame={{ ...home.frames[x.n]!, text: x.text }} /> : <WideArt name={`${x.art}_${x.n}`} label={x.text} />}</div>
+      <div className="pl-turn">
+        <button type="button" className="hud-btn" aria-label="←" disabled={n === 0} onClick={() => onTurn(n - 1)}>◀</button>
+        <button type="button" className="hud-btn amber" data-testid="planet-intro-next" onClick={() => onTurn(n + 1)}>▶ {pt("next")}</button>
+        {n < home.intro.length - 1 && <button type="button" className="hud-btn" onClick={() => onTurn(home.intro.length)}>{pt("skip")}</button>}
+      </div>
+      <p className="muted">{pt("intro")} · {n + 1} / {home.intro.length}</p>
+    </div>
+  );
+}
+
+function Cast({ home, onBack, onNext }: { home: Home; onBack: () => void; onNext: () => void }) {
   return (
     <div className="pl-cast">
       <h3>{pt("pilot")}</h3>
-      <p className="pl-caption">{home.prologue}</p>
+      <p className="pl-caption">{home.intro.length ? pt("crew") : home.prologue}</p>
       <ul>{ORDER.map((who) => [who, home.cast[who]!] as const).map(([who, c]) => <li key={who}><Face who={who} name={c.name} /><strong>{c.name}</strong><span>{c.about}</span></li>)}</ul>
-      <button type="button" className="hud-btn amber" onClick={onNext}>▶ {pt("next")}</button>
+      <div className="pl-turn">
+        {home.intro.length > 0 && <button type="button" className="hud-btn" aria-label="←" onClick={onBack}>◀</button>}
+        <button type="button" className="hud-btn amber" onClick={onNext}>▶ {pt("next")}</button>
+      </div>
     </div>
   );
 }

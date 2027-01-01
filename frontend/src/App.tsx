@@ -25,7 +25,7 @@ import {
   handleTabNav,
   isTextEditTarget,
 } from "./shell/keyboardNav";
-import { ZONE_ORDER, homeTabForZone, zoneFromDigit, zoneOf, type ZoneId, zoneKey } from "./shell/zones";
+import { GAME_TABS, ZONE_ORDER, homeTabForZone, zoneFromDigit, zoneOf, type ZoneId, zoneKey } from "./shell/zones";
 import PathCrumbs from "./shell/PathCrumbs";
 import CompartmentHeader from "./shell/CompartmentHeader";
 import { useUiVariant } from "./shell/uiVariant";
@@ -81,8 +81,6 @@ const ShopPanel = lazy(() => import("./shop/ShopPanel"));
 const DocsPanel = lazy(() => import("./docs/DocsPanel"));
 const CommPanel = lazy(() => import("./comm/CommPanel"));
 const OrionPanel = lazy(() => import("./orion/OrionPanel"));
-const LabPanel = lazy(() => import("./lab/LabPanel"));
-const TerraformerPanel = lazy(() => import("./terraformer/TerraformerPanel"));
 
 function TabFallback() {
   return <p className="muted">…</p>;
@@ -148,6 +146,10 @@ export default function App() {
     /* Справка только по F1/? на уже выбранной вкладке — при смене раздела закрываем. */
     setHelpOpen(false);
     setCmdOpen(false);
+    if (GAME_TABS[next]) {                  // лаборатория и ангар — вкладки «Оживи планету»
+      openPlace("lounge", ["planet", GAME_TABS[next]!]);
+      next = "lounge";
+    }
     if (next === "english") {
       setLangFocus("en");
       next = "languages";
@@ -773,12 +775,6 @@ export default function App() {
         </LazyTab>
         <LazyTab when={tab === "orion"}>
           <OrionPanel />
-        </LazyTab>
-        <LazyTab when={tab === "lab"}>
-          <LabPanel />
-        </LazyTab>
-        <LazyTab when={tab === "terraformer"}>
-          <TerraformerPanel />
         </LazyTab>
         <LazyTab when={tab === "shop"}>
           <ShopPanel />

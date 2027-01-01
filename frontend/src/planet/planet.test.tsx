@@ -7,13 +7,16 @@ import { globeStage } from "./art";
 import { digAll, isLake, key, route, trips, watered } from "./terrain";
 import PlanetGame from "./PlanetGame";
 import texts from "./texts.json";
+import { openPlace } from "../shell/place";
+
+vi.mock("../lab/LabPanel", () => ({ default: () => <i data-testid="lab-panel" /> }));
 
 vi.mock("../english/speak", () => ({ speakUtterance: vi.fn(), speakText: vi.fn(), stopSpeaking: vi.fn() }));
 vi.mock("../library/bookTrim", () => ({ aiAccess: async () => ({ headers: {}, byo: null }) }));
 
 const PARTS = ["interview", "words", "rule", "listen", "read", "scene", "story", "letter", "test"];
 const home: Home = {
-  lang: "en", langs: ["en", "de"], frame: -1, energy: 2, prologue: "Пролог", passed: 0, total: 10, pass: 60, ai: false, paper: null,
+  lang: "en", langs: ["en", "de"], frame: -1, energy: 2, prologue: "Пролог", intro: [{ art: "frame", n: 0, text: "Вступление 1" }, { art: "planet", n: 1, text: "Вступление 2" }], passed: 0, total: 10, pass: 60, ai: false, paper: null,
   names: { food: "еда и покупки", leisure: "досуг" }, parts: PARTS.map((id) => ({ id, name: id })),
   cast: Object.fromEntries(["captain", "orion", "margaret", "walter", "tommy", "ann", "billy", "susan", "jack", "betty"].map((w) => [w, { name: w, about: w }])),
   themes: [{ id: "food", name: "еда", heading: "Тема 2", title: "Глава", text: "Рассказ", signal: "Hello", planet: "", best: {}, due: "", test_open: false, open: true, parts: PARTS, passed: false, closed: false, speakers: Object.fromEntries(PARTS.map((p) => [p, "jack"])) }],
@@ -32,6 +35,7 @@ const paper = (i: number, over: Partial<Paper> = {}): Paper => ({
 let host: HTMLDivElement, root: Root, sent: [string, unknown][], reply: (path: string) => unknown;
 beforeEach(async () => {
   localStorage.setItem("st_lang", "ru");
+  localStorage.setItem("st_planet_intro", "1");
   sent = [];
   reply = (path) => (path === "/start" ? { paper: paper(0) } : home);
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
@@ -58,7 +62,7 @@ const type = (value: string) => act(async () => {
 });
 
 it("листает комикс клавишами и запоминает кадр", async () => {
-  expect(host.textContent).toContain("Пролог");
+  expect(host.textContent).toContain("Познакомьтесь");
   await press("ArrowRight");
   expect(host.textContent).toContain("кадр 0");
   expect(sent.at(-1)).toEqual(["/place", { frame: 0 }]);
@@ -182,4 +186,46 @@ it("тексты есть на семи языках с теми же подст
     expect(Object.keys(dict).sort()).toEqual(Object.keys(ru).sort());
     for (const k of Object.keys(ru)) expect([k, holes(dict[k]!)]).toEqual([k, holes(ru[k]!)]);
   }
+});
+
+it("ангар и лаборатория — вкладки игры, старые переходы ведут туда", async () => {
+  const on = () => host.querySelector<HTMLElement>('.pl-tabs [aria-pressed="true"]')!.dataset.tab;
+  const shown = (q: string) => vi.waitFor(async () => { await act(async () => undefined); expect(host.querySelector(q)).not.toBeNull(); }, 10_000);
+  expect([...host.querySelectorAll<HTMLElement>(".pl-tabs [data-tab]")].map((b) => b.dataset.tab)).toEqual(["planet", "ship", "hangar", "lab"]);
+  await act(async () => openPlace("lesson:planet", ["lab"]));
+  await shown('[data-testid="lab-panel"]');
+  expect(on()).toBe("lab");
+  expect(host.querySelector('[data-testid="lab-panel"]')).not.toBeNull();
+  await click('[data-tab="hangar"]');
+  await shown(".tf-bay");
+  expect(host.querySelector(".tf-bay")).not.toBeNull();
+  const name = () => host.querySelector(".tf-name strong")!.textContent, before = name();
+  await act(async () => void window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })));
+  expect(name()).not.toBe(before);
+  await click('[data-testid="terraformer-launch"]');      // выбранный терраформер выходит на планету
+  expect(on()).toBe("planet");
+  expect(host.querySelector(".tf-bay")).toBeNull();
+}, 20_000);
+
+it("новый пилот сначала видит вступление, потом его можно повторить", async () => {
+  localStorage.removeItem("st_planet_intro");
+  await act(async () => root.unmount());
+  root = createRoot(host);
+  await act(async () => root.render(<PlanetGame onLobby={() => undefined} />));
+  expect(host.textContent).toContain("Вступление 1");
+  await press("ArrowRight");
+  expect(host.textContent).toContain("Вступление 2");
+  expect(host.querySelector(".pl-wide")!.getAttribute("src")).toBe("/planet/planet_1.webp");
+  await press("Enter");
+  expect(host.textContent).toContain("Познакомьтесь");
+  expect(localStorage.getItem("st_planet_intro")).toBe("1");
+  await press("ArrowLeft");                               // от экипажа назад — к последнему кадру вступления
+  expect(host.textContent).toContain("Вступление 2");
+  await press("Escape");
+  await press("ArrowRight");
+  expect(host.textContent).toContain("кадр 0");
+  await click('[data-testid="planet-intro"]');
+  expect(host.textContent).toContain("Вступление 1");
+  await press("Escape");
+  expect(host.textContent).toContain("кадр 0");           // место в истории не потеряно
 });

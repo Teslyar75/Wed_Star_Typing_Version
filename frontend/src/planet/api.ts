@@ -17,7 +17,7 @@ export type Paper = {
   theme: string; part: string; lang: string; i: number; size: number; points: number; full: number; percent: number; appeal: boolean; hint: string; task: Task | null;
 };
 export type Home = {
-  lang: string; langs: string[]; frame: number; energy: number; prologue: string; themes: Theme[]; passed: number; total: number; frames: Frame[];
+  lang: string; langs: string[]; frame: number; energy: number; prologue: string; intro: { art: "frame" | "planet" | "surface"; n: number; text: string }[]; themes: Theme[]; passed: number; total: number; frames: Frame[];
   cast: Record<string, { name: string; about: string }>; names: Record<string, string>; parts: PartRow[]; pass: number; ai: boolean; paper: Paper | null; land: Land;
 };
 export type Word = { thing: string; word: string; name: string; known: boolean; said: number };
@@ -80,3 +80,7 @@ export const planetApi = {
   sectorDo: (n: number, what: "hint" | "harder" | "easier" | "later" | "stop") => call<{ sector: SectorView }>("/sector/do", { n, do: what }),
   sectorAppeal: (n: number) => call<SectorRuling>("/sector/appeal", { n }, "POST", true),
 };
+
+/** Вкладки игры, порядок — как PLANET_TABS в stamina/nav.py. */
+export const PLANET_TABS = ["planet", "ship", "hangar", "lab"] as const;
+export type PlanetTab = (typeof PLANET_TABS)[number];
