@@ -2,8 +2,9 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { Home, Paper } from "./api";
+import type { Home, Job, Paper, SectorView } from "./api";
 import { globeStage } from "./art";
+import { digAll, isLake, key, route, trips, watered } from "./terrain";
 import PlanetGame from "./PlanetGame";
 import texts from "./texts.json";
 
@@ -16,6 +17,11 @@ const home: Home = {
   names: { food: "еда и покупки", leisure: "досуг" }, parts: PARTS.map((id) => ({ id, name: id })),
   cast: Object.fromEntries(["captain", "orion", "margaret", "walter", "tommy", "ann", "billy", "susan", "jack", "betty"].map((w) => [w, { name: w, about: w }])),
   themes: [{ id: "food", name: "еда", heading: "Тема 2", title: "Глава", text: "Рассказ", signal: "Hello", planet: "", best: {}, due: "", test_open: false, passed: false, closed: false, speakers: Object.fromEntries(PARTS.map((p) => [p, "jack"])) }],
+  land: {
+    name: "Max", score: 0, to_next: 40, sky: ["sun"], ground: [[4, 4], [11, 3], [3, 12]], home: [15, 8], lake: [18, 7], sector: null,
+    scene: { world: "desert", book: "", mist: 0, robot: "a1", entity: { vitality: .5, growth: 1 }, counts: { en: 3 } },
+    sectors: ["a1-1", "a1-2", "a1-3", "a1-4", "a1-5", "a1-6"].map((id, i) => ({ id, name: `сектор ${i + 1}`, stars: 0, points: 0, open: i === 0, paid: false, words: [{ thing: "tree", word: "tree", name: "дерево", known: i > 0, said: 0 }] })),
+  },
   frames: [0, 1, 2, 3, 4].map((n) => ({ theme: n === 1 ? "leisure" : "food", text: `кадр ${n}`, page: 1, box: [30, 245, 1474, 840] })),
 };
 const paper = (i: number, over: Partial<Paper> = {}): Paper => ({
@@ -92,6 +98,56 @@ it("ошибка — раздумье и подсказка, верный отв
   expect(host.querySelector('[data-testid="planet-result"]')!.textContent).toContain("75 %");
   await click('[data-testid="planet-result"] button');
   expect(host.querySelectorAll("[data-part]")).toHaveLength(9);
+});
+
+const sector = (n: number, over: Partial<SectorView> = {}): SectorView => ({
+  id: "a1-1", lang: "en", n, size: 11, points: 0, percent: 0, built: false, told: 0, reports: 3, over: false, level: 1, plan: 1, jobs: [], task: `Max, приказ ${n}`, hint: "", target: { place: 0, sky: false }, appeal: false, ...over,
+});
+
+it("вылет: закрытый сектор не открыть, приказ выполнен, победа ведёт к следующему", async () => {
+  await click('[data-tab="planet"]');
+  await click('[data-sector="a1-2"]');
+  await click('[data-sector="a1-2"]');
+  expect(host.textContent).toContain("Сначала оживите предыдущий сектор");
+  expect(host.textContent).toContain("40 XP");
+  reply = (path) => (path === "/sector" ? { sector: sector(0) } : home);
+  await click('[data-sector="a1-1"]');
+  await click('[data-testid="planet-fly"]');
+  expect(sent.at(-1)).toEqual(["/sector", { id: "a1-1", lang: "en" }]);
+  const order = async (value: string) => {
+    const el = host.querySelector<HTMLInputElement>(".pl-order input")!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, value); el.dispatchEvent(new Event("input", { bubbles: true })); });
+    await press("Enter", ".pl-order input");
+  };
+  const verdict = { ok: false, got: 0, said: "", quality: 0, wrong: "", phrase: "", level: 0, word: false, lesson: "" };
+  reply = () => ({ verdict: { ...verdict, word: true }, sector: sector(0), energy: 2 });
+  await order("tree");
+  expect(host.textContent).toContain("отдайте приказ целиком");
+  reply = () => ({ verdict: { ...verdict, wrong: "trea", lesson: "a / an" }, sector: sector(0, { hint: "Max, plant a tree." }), energy: 2 });
+  await order("plant a trea");
+  expect(host.querySelector(".pl-says")!.textContent).toContain("a / an");
+  const job: Job = { thing: "tree", level: 1, place: 0, from: [15, 8], stop: [6, 3], back: false };
+  reply = () => ({ verdict: { ...verdict, ok: true, got: 1, level: 1, phrase: "Plant a tree." }, sector: sector(1, { jobs: [job] }), energy: 1 });
+  await order("plant a tree");
+  expect(host.textContent).toContain("+1 · Plant a tree.");
+  expect(host.querySelector<HTMLElement>(".pl-canvas")!.dataset.jobs).toBe("1");
+  reply = (path) => (path.startsWith("/sector") ? { verdict: { ...verdict, ok: true, got: 2, phrase: "X." }, sector: sector(11, { jobs: [job], built: true, told: 3, over: true, target: null }), energy: 1, result: { percent: 95, stars: 3, points: 20, lesson: "", next: "a1-2" } } : home);
+  await order("x");
+  expect(host.textContent).toContain("95 %");
+  await click('[data-testid="planet-result"] button');
+  expect(host.querySelector('[data-sector="a1-2"]')!.getAttribute("aria-pressed")).toBe("true");
+});
+
+it("машина объезжает постройки, а вода идёт по каналу от озера", () => {
+  const path = route([1, 5], [8, 5], new Set([key(4, 5), key(4, 4), key(4, 6)]));
+  expect([path[0], path.at(-1)]).toEqual([[1, 5], [8, 5]]);
+  expect(path.some(([x, y]) => x === 4 && y >= 4 && y <= 6)).toBe(false);
+  path.slice(1).forEach(([x, y], i) => expect(Math.abs(x - path[i]![0]) + Math.abs(y - path[i]![1])).toBe(1));
+  const [trip] = trips([{ thing: "tree", level: 3, place: 0, from: [15, 8], stop: [6, 3], back: true }], [], [[4, 4]], [15, 8]), dug = new Set<number>();
+  digAll(dug, [...trip!.go, ...trip!.back]);
+  expect(isLake(18, 7)).toBe(true);
+  expect(watered(dug).has(key(6, 3))).toBe(true);
+  expect(watered(new Set([key(0, 0)])).size).toBe(0);
 });
 
 it("планета живая только после всех десяти тем", () => {

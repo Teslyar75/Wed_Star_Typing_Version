@@ -18,8 +18,26 @@ export type Paper = {
 };
 export type Home = {
   lang: string; langs: string[]; frame: number; energy: number; prologue: string; themes: Theme[]; passed: number; total: number; frames: Frame[];
-  cast: Record<string, { name: string; about: string }>; names: Record<string, string>; parts: PartRow[]; pass: number; ai: boolean; paper: Paper | null;
+  cast: Record<string, { name: string; about: string }>; names: Record<string, string>; parts: PartRow[]; pass: number; ai: boolean; paper: Paper | null; land: Land;
 };
+export type Word = { thing: string; word: string; name: string; known: boolean; said: number };
+export type SectorRow = { id: string; name: string; stars: number; points: number; open: boolean; paid: boolean; words: Word[] };
+export type Scene = {
+  world: "desert" | "towers" | "ocean" | "jungle"; book: string; mist: number; robot: string;
+  entity: { vitality: number; growth: number; chapters?: number }; counts: Record<string, number>;
+};
+export type Cell = [number, number];
+export type Job = { thing: string; level: number; place: number; from: Cell; stop: Cell; back: boolean };
+export type Land = {
+  name: string; sectors: SectorRow[]; score: number; to_next: number; scene: Scene; sky: string[]; ground: Cell[]; home: Cell; lake: Cell; sector: SectorView | null;
+};
+export type SectorView = {
+  id: string; lang: string; n: number; size: number; points: number; percent: number; built: boolean; told: number; reports: number; over: boolean; level: number; plan: number;
+  jobs: Job[]; task: string; hint: string; target: { place: number; sky: boolean } | null; appeal: boolean;
+};
+export type SectorResult = { percent: number; stars: number; points: number; lesson: string; next: string };
+export type SectorStep = { verdict: Verdict & { level: number; word: boolean; lesson: string }; sector: SectorView; result?: SectorResult; energy: number };
+export type SectorRuling = Partial<SectorStep> & { answered: boolean; accept?: boolean; comment?: string };
 export type Mark = { points: boolean[]; words: number; minimum: number; language: number; comment: string };
 export type Verdict = { ok: boolean; got: number; said: string; quality: number; wrong: string; phrase: string; mark?: Mark };
 export type Result = { percent: number; stars: number; fuel: boolean; passed: boolean; closed: boolean; due: string };
@@ -51,10 +69,14 @@ async function call<T>(path: string, body?: unknown, method = body === undefined
 
 export const planetApi = {
   home: (lang = "") => call<Home>(lang ? `?lang=${lang}` : "", undefined, "GET", true),
-  place: (body: { lang?: string; frame?: number }) => call("/place", body, "PUT"),
+  place: (body: { lang?: string; frame?: number; name?: string }) => call<{ name: string }>("/place", body, "PUT"),
   start: (theme: string, part: string, lang: string) => call<{ paper: Paper }>("/start", { theme, part, lang }),
   answer: (i: number, body: { text?: string; heard?: string[] }) => call<Step>("/answer", { i, ...body }),
   hint: (i: number) => call<{ paper: Paper }>("/hint", { i }),
   tell: (i: number, text: string) => call<Step>("/tell", { i, text }, "POST", true),
   appeal: (i: number) => call<Ruling>("/appeal", { i }, "POST", true),
+  fly: (id: string, lang: string) => call<{ sector: SectorView }>("/sector", { id, lang }),
+  order: (n: number, body: { text?: string; heard?: string[] }) => call<SectorStep>("/sector/answer", { n, ...body }),
+  sectorDo: (n: number, what: "hint" | "harder" | "easier" | "later" | "stop") => call<{ sector: SectorView }>("/sector/do", { n, do: what }),
+  sectorAppeal: (n: number) => call<SectorRuling>("/sector/appeal", { n }, "POST", true),
 };

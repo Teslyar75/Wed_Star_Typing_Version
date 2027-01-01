@@ -1,12 +1,11 @@
 /** Разговор — одна часть экзамена: собеседник, задание, ответ голосом или набором, топливо. */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { listenOnce } from "../english/asr";
 import { speakUtterance, stopSpeaking } from "../english/speak";
 import { getLang } from "../i18n";
 import { type Home, type Paper, PlanetError, planetApi, pt, type Result, type Step } from "./api";
 import { Face, type Mood } from "./art";
+import { hear, SPEECH } from "./voice";
 
-const SPEECH: Record<string, string> = { en: "en-US", de: "de-DE", fr: "fr-FR", es: "es-ES", it: "it-IT" };
 const GLAD_MS = 2400;
 const NEXT_MS = { say: 2400, other: 900 };
 type Line = { who: string; text: string; reply: string };
@@ -136,9 +135,8 @@ export default function Talk({ home, first, sound, onDone, onLeave }: { home: Ho
     setLive(true);
     setNote({ text: pt("listening"), tone: "wait" });
     try {
-      const r = await listenOnce({ expected: "", lang: SPEECH[lang], onReadyStop: (s) => { stop.current = s; } });
-      const heard = [...new Set([r.transcript, ...r.alternatives].map((s) => s.trim()).filter(Boolean))];
-      if (!heard.length) setNote({ text: pt(r.engine === "none" ? "no_mic" : "silence"), tone: "bad" });
+      const { heard, deaf } = await hear(lang, (s) => { stop.current = s; });
+      if (!heard.length) setNote({ text: pt(deaf ? "no_mic" : "silence"), tone: "bad" });
       else if (task.kind === "open") {
         setText((t) => (t.trim() ? `${t.replace(/[ .]+$/, "")}. ` : "") + heard[0]);
         setNote(null);
@@ -183,7 +181,7 @@ export default function Talk({ home, first, sound, onDone, onLeave }: { home: Ho
             <div className="pl-result" data-testid="planet-result">
               <div className="pl-stars">{"★".repeat(result.stars) + "☆".repeat(3 - result.stars)}</div>
               <p>{pt(result.passed ? "part_ok" : "part_no", result.percent)}</p>
-              {result.fuel && <p>{pt("fuelled", "MAX")}</p>}
+              {result.fuel && <p>{pt("fuelled", home.land.name)}</p>}
               {first.part === "test" && result.passed && <p>{result.closed ? pt("closed") : pt("due", result.due)}</p>}
               {first.part === "test" && result.passed && <p className="muted">{pt("honest")}</p>}
               <button type="button" className="hud-btn amber" autoFocus onClick={onLeave}>{pt("to_theme")}</button>

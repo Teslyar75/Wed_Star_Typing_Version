@@ -1,10 +1,13 @@
 /** «Оживи планету»: комикс «Пилот звездолёта», за кадрами которого — экзамен A1. Образец — stamina/lounge/planet.py. */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { speakText } from "../english/speak";
+import { useGuide } from "../guide/guideStore";
 import { getLang, onLangChange, t } from "../i18n";
 import useFullscreenControl from "../lounge/useFullscreenControl";
-import { type Home, type Paper, planetApi, pt, type Theme } from "./api";
-import { Face, FrameArt, Globe, PageArt } from "./art";
+import { type Home, type Paper, PlanetError, planetApi, pt, type SectorView, type Theme } from "./api";
+import { Face, FrameArt, PageArt } from "./art";
+import PlanetMap from "./PlanetMap";
+import Sector from "./Sector";
 import Talk, { errorText } from "./Talk";
 import "./planet.css";
 
@@ -19,6 +22,8 @@ export default function PlanetGame({ onLobby }: { onLobby: () => void }) {
   const [at, setAt] = useState(-1);
   const [theme, setTheme] = useState<string | null>(null);
   const [paper, setPaper] = useState<Paper | null>(null);
+  const [sector, setSector] = useState<SectorView | null>(null);
+  const [pick, setPick] = useState(0);
   const [msg, setMsg] = useState("");
   const [help, setHelp] = useState(false);
   const [sound, setSound] = useState(() => localStorage.getItem(SOUND) !== "off");
@@ -36,9 +41,18 @@ export default function PlanetGame({ onLobby }: { onLobby: () => void }) {
       return null;
     }
   }, []);
-  useEffect(() => { void load().then((h) => h && setAt(h.frame)); }, [load]);
+  useEffect(() => {
+    void load().then((h) => {
+      if (!h) return;
+      setAt(h.frame);
+      const last = h.land.sectors.filter((s) => s.open).length - 1;
+      setPick(h.land.sector ? h.land.sectors.findIndex((s) => s.id === h.land.sector!.id) : Math.max(0, last));
+    });
+  }, [load]);
   useEffect(() => onLangChange(() => void load()), [load]);
-  useEffect(() => { if (!paper) root.current?.focus(); }, [paper, theme, tab, home === null]);     // eslint-disable-line react-hooks/exhaustive-deps
+  // подсказка сайта легла бы на поле ответа, а Esc там принадлежит полю
+  useEffect(() => { if (paper || sector) useGuide.getState().close(); }, [paper, sector]);
+  useEffect(() => { if (!paper && !sector) root.current?.focus(); }, [paper, sector, theme, tab, home === null]);     // eslint-disable-line react-hooks/exhaustive-deps
 
   const count = home?.frames.length ?? 0;
   const turn = (n: number) => {
@@ -67,6 +81,40 @@ export default function PlanetGame({ onLobby }: { onLobby: () => void }) {
       setMsg(errorText(e));
     }
   };
+  /** Вылет: начатый продолжаем, новый стоит энергию с первым выполненным приказом. */
+  const fly = async (n: number) => {
+    const row = home!.land.sectors[n]!, begun = home!.land.sector;
+    setPick(n);
+    if (!row.open) { setMsg(pt("closed_sector")); return; }
+    if (begun?.id === row.id && begun.lang === home!.lang) { setMsg(""); setSector(begun); return; }
+    try {
+      setSector((await planetApi.fly(row.id, home!.lang)).sector);
+      setMsg("");
+    } catch (e) {
+      setMsg(e instanceof PlanetError && e.status === 402 ? (home!.land.to_next ? pt("no_energy", home!.land.to_next) : pt("enough")) : errorText(e));
+    }
+  };
+  const landed = (next: string) => {
+    setSector(null);
+    if (next) setPick(home!.land.sectors.findIndex((s) => s.id === next));
+    void load();
+  };
+  const rename = async (name: string) => {
+    try {
+      await planetApi.place({ name });
+      await load();
+      return true;
+    } catch {
+      setMsg(pt("name_rule"));
+      return false;
+    }
+  };
+  const openTab = (id: Tab) => {
+    if (id !== tab) void load(home?.lang);      // начатое в каждой вкладке ждёт на сервере
+    if (id !== tab) { setPaper(null); setSector(null); }
+    setMsg("");
+    setTab(id);
+  };
   const nextLang = () => {
     const all = home!.langs, lang = all[(all.indexOf(home!.lang) + 1) % all.length]!;
     void planetApi.place({ lang }).catch(() => undefined).then(() => load(lang));
@@ -93,12 +141,15 @@ export default function PlanetGame({ onLobby }: { onLobby: () => void }) {
           <button type="button" className="hud-btn" onClick={onLobby} data-testid="game-lobby">{t("lounge_back_lobby")}</button>
           <button type="button" className="hud-btn" aria-expanded={help} aria-label={t("lounge_help_title")} onClick={() => setHelp((v) => !v)}>?</button>
           <button type="button" className="hud-btn" aria-label={full.active ? t("lounge_exit_fullscreen") : t("lounge_fullscreen")} aria-pressed={full.active} onClick={() => void full.toggle()}>⛶</button>
-          {home && !paper && <button type="button" className="hud-btn" data-testid="planet-lang" onClick={nextLang}>{pt("lang", home.lang.toUpperCase())}</button>}
+          {home && !paper && !sector && <button type="button" className="hud-btn" data-testid="planet-lang" onClick={nextLang}>{pt("lang", home.lang.toUpperCase())}</button>}
           <button type="button" className="hud-btn" aria-pressed={sound} onClick={() => { localStorage.setItem(SOUND, sound ? "off" : "on"); setSound(!sound); }}>{pt(sound ? "voice_on" : "voice_off")}</button>
         </div>
       </header>
       <nav className="pl-tabs">
-        {(["planet", "ship"] as const).map((id) => <button key={id} type="button" className={`hud-btn${tab === id ? " amber" : ""}`} aria-pressed={tab === id} data-tab={id} onClick={() => setTab(id)}>{pt(`tab_${id}`)}</button>)}
+        {(["planet", "ship"] as const).map((id) => <button key={id} type="button" className={`hud-btn${tab === id ? " amber" : ""}`} aria-pressed={tab === id} data-tab={id} onClick={() => openTab(id)}>{pt(`tab_${id}`)}</button>)}
+        {home?.land.sector && !sector && tab === "planet" && (
+          <button type="button" className="hud-btn" data-testid="planet-resume-sector" onClick={() => setSector(home.land.sector)}>● {pt("go_on", home.land.sectors.find((s) => s.id === home.land.sector!.id)!.name)}</button>
+        )}
         {home?.paper && !paper && tab === "ship" && (
           <button type="button" className="hud-btn" data-testid="planet-resume" onClick={() => { setTheme(home.paper!.theme); setPaper(home.paper); }}>● {pt("go_on", home.names[home.paper.theme]!)}</button>
         )}
@@ -106,7 +157,8 @@ export default function PlanetGame({ onLobby }: { onLobby: () => void }) {
       {help && <p className="pl-help">{pt("help", home?.pass ?? 60)}</p>}
       <div className="pl-field" ref={root} tabIndex={-1} onKeyDown={keys}>
         {!home ? <p className="pl-note">{msg || "…"}</p>
-          : tab === "planet" ? <Planet home={home} />
+          : tab === "planet" ? (sector ? <Sector key={`${sector.id}:${sector.lang}`} home={home} first={sector} sound={sound} onLeave={landed} />
+            : <PlanetMap home={home} pick={pick} msg={msg} onPick={(n) => { setPick(n); setMsg(""); }} onFly={(n) => void fly(n)} onName={rename} />)
             : paper ? <Talk key={`${paper.theme}:${paper.part}:${paper.lang}`} home={home} first={paper} sound={sound} onDone={() => void load(paper.lang)} onLeave={() => { setPaper(null); void load(); }} />
               : row ? <ThemeView home={home} row={row} at={at} msg={msg} onBack={() => setTheme(null)} onStart={(p) => void start(row, p)} />
                 : at < 0 ? <Cast home={home} onNext={() => turn(0)} /> : <Comic home={home} at={at} msg={msg} onTurn={turn} onOpen={openFrame} />}
@@ -174,22 +226,6 @@ function ThemeView({ home, row, at, msg, onBack, onStart }: { home: Home; row: T
         </ol>
       </div>
       <p className="muted" role="status">{msg || (row.due ? pt("due", new Date(row.due).toLocaleDateString(getLang())) : row.closed ? pt("closed") : "")}</p>
-    </div>
-  );
-}
-
-/** Планета: люди сюда не спускаются, пока терраформер работает. Она оживает с каждыми тремя сданными темами. */
-function Planet({ home }: { home: Home }) {
-  const done = home.themes.filter((x) => x.passed);
-  return (
-    <div className="pl-planet">
-      <Globe passed={home.passed} label={done.at(-1)?.planet || pt("region")} />
-      <div>
-        <h3>{pt("region")}</h3>
-        <p>{pt("progress", home.passed, home.total)}</p>
-        <p>{pt("energy", "⚡".repeat(home.energy) || "0")}</p>
-        <ul>{done.map((x) => <li key={x.id}>✓ {x.planet}</li>)}</ul>
-      </div>
     </div>
   );
 }
