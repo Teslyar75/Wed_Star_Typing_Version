@@ -3,13 +3,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import LoungePanel from "./LoungePanel";
+import { useSkin } from "../theme/skinStore";
 import { MODULES, usePhone } from "../mobileModule/mobileModuleStore";
-
-vi.mock("../terraformer/TerraformerStrategy", () => ({
-  TerraformerStrategy: ({ backLabel }: { backLabel: string }) => (
-    <div data-testid="terraformer-strategy">{backLabel}</div>
-  ),
-}));
 
 let host: HTMLDivElement | null = null;
 let root: Root | null = null;
@@ -25,7 +20,7 @@ afterEach(() => {
 });
 
 describe("LoungePanel", () => {
-  it("uses desktop card order and opens Terraformer from the lounge", async () => {
+  it("uses desktop card order and keeps the comic on its own shelf", async () => {
     globalThis.fetch = vi.fn(async () => new Response("[]", { status: 200 })) as typeof fetch;
     host = document.createElement("div");
     document.body.appendChild(host);
@@ -37,7 +32,7 @@ describe("LoungePanel", () => {
 
     const cards = () => [...host!.querySelectorAll<HTMLElement>(".lounge-card")].map((card) => card.dataset.gameId);
     const part = (id: string) => act(async () => host!.querySelector<HTMLElement>(`[data-part="${id}"]`)!.click());
-    expect(cards()).toEqual(["tetris", "snake", "breakout", "terraformer"]);
+    expect(cards()).toEqual(["tetris", "snake", "breakout"]);
     expect(host.querySelector("[data-emblem]")).toBeNull();
     await part("trainers");
     expect(cards()).toEqual(["vim", "docker", "linux", "powershell"]);
@@ -57,9 +52,13 @@ describe("LoungePanel", () => {
     expect(host.querySelector("[data-emblem]")).not.toBeNull();
     await part("games");
 
-    await act(async () => {
-      host!.querySelector<HTMLElement>('[data-game-id="terraformer"] button')!.click();
-    });
-    expect(host.querySelector('[data-testid="terraformer-strategy"]')).not.toBeNull();
+    // комикс-экзамен живёт на своей полке и только в «Звездолёте»
+    await part("exams");
+    expect(cards()).toEqual(["planet"]);
+    expect(host.querySelector(".lounge-shot")?.getAttribute("src")).toBe("/planet/cover.webp");
+    await act(async () => useSkin.setState({ skin: { ...useSkin.getState().skin, id: "zen_garden" } }));
+    expect(host.querySelector('[data-part="exams"]')).toBeNull();
+    expect(cards()).toEqual(["tetris", "snake", "breakout"]);
+    await act(async () => useSkin.setState({ skin: { ...useSkin.getState().skin, id: "spaceship" } }));
   });
 });
