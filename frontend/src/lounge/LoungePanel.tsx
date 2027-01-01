@@ -60,9 +60,6 @@ const COURSE_PREVIEW: Record<CourseId, string[]> = {
   player: ["createAudioPlayer(", "  { uri: track.file_url });", "player.play();", "▶ 1:24 ━━━●── 3:51"],
 };
 
-/** Сколько тем экзамена A1 из десяти уже готово. */
-const PLANET_TOPICS = 6;
-
 const GAMES: GameMeta[] = [
   {
     id: "tetris",
@@ -131,7 +128,7 @@ const isTerminalKind = (id: GameId): id is TerminalKind =>
   id === "linux" || id === "docker" || id === "powershell";
 
 function labelOf(g: GameMeta, field: "titleKey" | "subKey" | "blurbKey"): string {
-  if (g.id === "planet") return pt(g[field] as "card_title", PLANET_TOPICS);
+  if (g.id === "planet") return pt(g[field] as "card_title");
   return g.course ? ct(g[field]) : g.term ? tt(g[field]) : t(g[field]);
 }
 

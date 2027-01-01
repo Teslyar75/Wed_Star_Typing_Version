@@ -183,7 +183,8 @@ export default function Talk({ home, first, sound, onDone, onLeave }: { home: Ho
               <p>{pt(result.passed ? "part_ok" : "part_no", result.percent)}</p>
               {result.fuel && <p>{pt("fuelled", home.land.name)}</p>}
               {first.part === "test" && result.passed && <p>{result.closed ? pt("closed") : pt("due", result.due)}</p>}
-              {first.part === "test" && result.passed && <p className="muted">{pt("honest")}</p>}
+              {result.level && <p className="pl-level">{pt("level")}</p>}
+              {(result.level || (first.part === "test" && result.passed)) && <p className="muted">{pt("honest")}</p>}
               <button type="button" className="hud-btn amber" autoFocus onClick={onLeave}>{pt("to_theme")}</button>
             </div>
           ) : task && (

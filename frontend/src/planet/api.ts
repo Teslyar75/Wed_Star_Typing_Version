@@ -6,7 +6,7 @@ import texts from "./texts.json";
 export type PartRow = { id: string; name: string };
 export type Theme = {
   id: string; name: string; heading: string; title: string; text: string; signal: string; planet: string;
-  best: Record<string, number>; due: string; test_open: boolean; passed: boolean; closed: boolean; speakers: Record<string, string>;
+  best: Record<string, number>; due: string; test_open: boolean; open: boolean; parts: string[]; passed: boolean; closed: boolean; speakers: Record<string, string>;
 };
 export type Frame = { theme: string; text: string; page: number; box: [number, number, number, number] };
 export type Task = {
@@ -40,7 +40,7 @@ export type SectorStep = { verdict: Verdict & { level: number; word: boolean; le
 export type SectorRuling = Partial<SectorStep> & { answered: boolean; accept?: boolean; comment?: string };
 export type Mark = { points: boolean[]; words: number; minimum: number; language: number; comment: string };
 export type Verdict = { ok: boolean; got: number; said: string; quality: number; wrong: string; phrase: string; mark?: Mark };
-export type Result = { percent: number; stars: number; fuel: boolean; passed: boolean; closed: boolean; due: string };
+export type Result = { percent: number; stars: number; fuel: boolean; passed: boolean; closed: boolean; due: string; level: boolean };
 export type Step = { verdict: Verdict; paper: Paper | null; result?: Result; energy: number };
 export type Ruling = Partial<Step> & { answered: boolean; accept?: boolean; comment?: string };
 

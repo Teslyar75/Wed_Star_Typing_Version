@@ -70,6 +70,10 @@ export default function PlanetGame({ onLobby }: { onLobby: () => void }) {
     else turn(at + 1);
   };
   const start = async (row: Theme, part: string) => {
+    if (!row.open) {
+      setMsg(pt("exam_locked"));
+      return;
+    }
     if (part === "test" && !row.test_open) {
       setMsg(pt("locked", home!.pass));
       return;
@@ -180,7 +184,7 @@ function Cast({ home, onNext }: { home: Home; onNext: () => void }) {
 
 function Comic({ home, at, msg, onTurn, onOpen }: { home: Home; at: number; msg: string; onTurn: (n: number) => void; onOpen: () => void }) {
   const f = home.frames[at]!, row = home.themes.find((x) => x.id === f.theme);
-  const won = row ? home.parts.filter((p) => (row.best[p.id] ?? 0) >= home.pass).length : 0;
+  const won = row ? row.parts.filter((p) => (row.best[p] ?? 0) >= home.pass).length : 0;
   return (
     <div className="pl-comic">
       <div className="pl-big">
@@ -189,7 +193,7 @@ function Comic({ home, at, msg, onTurn, onOpen }: { home: Home; at: number; msg:
         <div className="pl-turn">
           <button type="button" className="hud-btn" aria-label="←" onClick={() => onTurn(at - 1)}>◀</button>
           <button type="button" className={`hud-btn${row ? " amber" : ""}`} data-testid="planet-talk" onClick={onOpen}>
-            {row ? `${won === home.parts.length ? "✓" : "▶"} ${pt("talk", row.name)} · ${won} / ${home.parts.length}` : pt("soon", home.names[f.theme] ?? f.theme)}
+            {row ? `${won === row.parts.length ? "✓" : row.open ? "▶" : "🔒"} ${pt("talk", row.name)} · ${won} / ${row.parts.length}` : pt("soon", home.names[f.theme] ?? f.theme)}
           </button>
           <button type="button" className="hud-btn" aria-label="→" disabled={at === home.frames.length - 1} onClick={() => onTurn(at + 1)}>▶</button>
         </div>
@@ -213,8 +217,8 @@ function ThemeView({ home, row, at, msg, onBack, onStart }: { home: Home; row: T
       <div className="pl-split">
         <div><FrameArt frame={frame} />{row.planet && <p className="pl-note ok">{row.planet}</p>}</div>
         <ol>
-          {home.parts.map((p) => {
-            const best = row.best[p.id] ?? 0, good = best >= home.pass, open = p.id !== "test" || row.test_open;
+          {row.parts.map((id) => home.parts.find((p) => p.id === id)!).map((p) => {
+            const best = row.best[p.id] ?? 0, good = best >= home.pass, open = row.open && (p.id !== "test" || row.test_open);
             return (
               <li key={p.id}>
                 <button type="button" className={good ? "good" : ""} data-part={p.id} aria-disabled={!open} onClick={() => onStart(p.id)}>
@@ -225,7 +229,7 @@ function ThemeView({ home, row, at, msg, onBack, onStart }: { home: Home; row: T
           })}
         </ol>
       </div>
-      <p className="muted" role="status">{msg || (row.due ? pt("due", new Date(row.due).toLocaleDateString(getLang())) : row.closed ? pt("closed") : "")}</p>
+      <p className="muted" role="status">{msg || (row.due ? pt("due", new Date(row.due).toLocaleDateString(getLang())) : row.id === "final" ? pt(row.passed ? "level" : row.open ? "exam_rule" : "exam_locked", home.pass) : row.closed ? pt("closed") : "")}</p>
     </div>
   );
 }

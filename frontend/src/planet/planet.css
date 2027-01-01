@@ -70,6 +70,7 @@
 .pl-note.wait { color: #19e0f5; }
 .pl-chat { margin-top: auto; font-size: .85rem; color: #93a6b8; display: grid; gap: .4rem; }
 .pl-result { display: grid; gap: .6rem; justify-items: start; font-size: 1.1rem; }
+.pl-level { color: #4dff88; font-size: 1.3rem; font-weight: 700; }
 .pl-stars { color: #ffb000; font-size: 2rem; }
 
 .pl-cyan { color: #19e0f5; }

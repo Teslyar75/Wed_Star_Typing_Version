@@ -54,7 +54,7 @@
   "voice_off": "ГОЛОС: НЕТ",
   "part_exams": "КОМИКСЫ/ЭКЗАМЕНЫ",
   "card_title": "ОЖИВИ ПЛАНЕТУ",
-  "card_blurb": "Экзаменационная работа уровня A1 в виде комикса. Пройдёте игру полностью — подтвердите, что ваш уровень A1. Готово тем: {0} из 10. Официальный сертификат выдаёт только экзаменационный центр.",
+  "card_blurb": "Экзаменационная работа уровня A1 в виде комикса: девять тем и пробный экзамен. Пройдёте игру полностью — подтвердите, что ваш уровень A1. Официальный сертификат выдаёт только экзаменационный центр.",
   "about_exams": "экзаменационная работа в виде комикса: пройдёте целиком — подтвердите уровень",
   "say": "СКАЗАТЬ",
   "stop": "СТОП",
@@ -100,7 +100,10 @@
   "fly": "ЛЕТЕТЬ",
   "other": "ДРУГОЙ ПРИКАЗ",
   "to_map": "НА КАРТУ",
-  "save": "СОХРАНИТЬ"
+  "save": "СОХРАНИТЬ",
+  "exam_locked": "Пробный экзамен откроется, когда сданы все девять тем.",
+  "level": "Экзамен сдан! По проверке Star Typing ваш уровень — A1.",
+  "exam_rule": "Четыре модуля, каждый нужно сдать на {0} %."
  },
  "uk": {
   "title": "ТЕРРАФОРМЕР · ОЖИВИ ПЛАНЕТУ",
@@ -157,7 +160,7 @@
   "voice_off": "ГОЛОС: НІ",
   "part_exams": "КОМІКСИ/ІСПИТИ",
   "card_title": "ОЖИВИ ПЛАНЕТУ",
-  "card_blurb": "Екзаменаційна робота рівня A1 у вигляді коміксу. Пройдете гру повністю — підтвердите, що ваш рівень A1. Готово тем: {0} з 10. Офіційний сертифікат видає лише екзаменаційний центр.",
+  "card_blurb": "Екзаменаційна робота рівня A1 у вигляді коміксу: дев’ять тем і пробний іспит. Пройдете гру повністю — підтвердите, що ваш рівень A1. Офіційний сертифікат видає лише екзаменаційний центр.",
   "about_exams": "екзаменаційна робота у вигляді коміксу: пройдете повністю — підтвердите рівень",
   "say": "СКАЗАТИ",
   "stop": "СТОП",
@@ -203,7 +206,10 @@
   "fly": "ЛЕТІТИ",
   "other": "ІНШИЙ НАКАЗ",
   "to_map": "НА КАРТУ",
-  "save": "ЗБЕРЕГТИ"
+  "save": "ЗБЕРЕГТИ",
+  "exam_locked": "Пробний іспит відкриється, коли складено всі дев’ять тем.",
+  "level": "Іспит складено! За перевіркою Star Typing ваш рівень — A1.",
+  "exam_rule": "Чотири модулі, кожен треба скласти на {0} %."
  },
  "en": {
   "title": "TERRAFORMER · BRING THE PLANET TO LIFE",
@@ -260,7 +266,7 @@
   "voice_off": "VOICE: OFF",
   "part_exams": "COMICS/EXAMS",
   "card_title": "REVIVE THE PLANET",
-  "card_blurb": "An A1 exam in the form of a comic. Complete the whole game and you confirm that your level is A1. Topics ready: {0} of 10. Only an exam centre can issue an official certificate.",
+  "card_blurb": "An A1 exam in the form of a comic: nine topics and a mock exam. Complete the whole game and you confirm that your level is A1. Only an exam centre can issue an official certificate.",
   "about_exams": "an exam in the form of a comic: complete it all and you confirm your level",
   "say": "SPEAK",
   "stop": "STOP",
@@ -306,7 +312,10 @@
   "fly": "FLY",
   "other": "ANOTHER ORDER",
   "to_map": "TO THE MAP",
-  "save": "SAVE"
+  "save": "SAVE",
+  "exam_locked": "The mock exam opens when all nine topics are passed.",
+  "level": "You passed the exam! By the Star Typing test, your level is A1.",
+  "exam_rule": "Four modules; you need {0} % in each."
  },
  "de": {
   "title": "TERRAFORMER · BELEBE DEN PLANETEN",
@@ -363,7 +372,7 @@
   "voice_off": "STIMME: AUS",
   "part_exams": "COMICS/PRÜFUNGEN",
   "card_title": "BELEBE DEN PLANETEN",
-  "card_blurb": "Eine A1-Prüfung als Comic. Wer das ganze Spiel schafft, bestätigt sein Niveau A1. Fertige Themen: {0} von 10. Ein offizielles Zertifikat stellt nur ein Prüfungszentrum aus.",
+  "card_blurb": "Eine A1-Prüfung als Comic: neun Themen und eine Probeprüfung. Wer das ganze Spiel schafft, bestätigt sein Niveau A1. Ein offizielles Zertifikat stellt nur ein Prüfungszentrum aus.",
   "about_exams": "eine Prüfung als Comic: Wer alles schafft, bestätigt sein Niveau",
   "say": "SPRECHEN",
   "stop": "STOPP",
@@ -409,7 +418,10 @@
   "fly": "FLIEGEN",
   "other": "ANDERER BEFEHL",
   "to_map": "ZUR KARTE",
-  "save": "SPEICHERN"
+  "save": "SPEICHERN",
+  "exam_locked": "Die Probeprüfung öffnet sich, wenn alle neun Themen bestanden sind.",
+  "level": "Prüfung bestanden! Nach dem Test von Star Typing ist Ihr Niveau A1.",
+  "exam_rule": "Vier Module, in jedem brauchen Sie {0} %."
  },
  "es": {
   "title": "TERRAFORMADOR · DA VIDA AL PLANETA",
@@ -466,7 +478,7 @@
   "voice_off": "VOZ: NO",
   "part_exams": "CÓMICS/EXÁMENES",
   "card_title": "REVIVE EL PLANETA",
-  "card_blurb": "Un examen de nivel A1 en forma de cómic. Complete todo el juego y confirmará que su nivel es A1. Temas listos: {0} de 10. El certificado oficial solo lo expide un centro examinador.",
+  "card_blurb": "Un examen de nivel A1 en forma de cómic: nueve temas y un examen de prueba. Complete todo el juego y confirmará que su nivel es A1. El certificado oficial solo lo expide un centro examinador.",
   "about_exams": "un examen en forma de cómic: complételo y confirmará su nivel",
   "say": "HABLAR",
   "stop": "PARAR",
@@ -512,7 +524,10 @@
   "fly": "VOLAR",
   "other": "OTRA ORDEN",
   "to_map": "AL MAPA",
-  "save": "GUARDAR"
+  "save": "GUARDAR",
+  "exam_locked": "El examen de prueba se abre cuando estén aprobados los nueve temas.",
+  "level": "¡Examen aprobado! Según la prueba de Star Typing, su nivel es A1.",
+  "exam_rule": "Cuatro módulos; necesita un {0} % en cada uno."
  },
  "fr": {
   "title": "TERRAFORMEUR · RANIME LA PLANÈTE",
@@ -569,7 +584,7 @@
   "voice_off": "VOIX : NON",
   "part_exams": "BD/EXAMENS",
   "card_title": "RANIME LA PLANÈTE",
-  "card_blurb": "Un examen de niveau A1 sous forme de bande dessinée. Terminez tout le jeu et vous confirmerez votre niveau A1. Thèmes prêts : {0} sur 10. Seul un centre d'examen délivre le certificat officiel.",
+  "card_blurb": "Un examen de niveau A1 sous forme de bande dessinée : neuf thèmes et un examen blanc. Terminez tout le jeu et vous confirmerez votre niveau A1. Seul un centre d’examen délivre le certificat officiel.",
   "about_exams": "un examen sous forme de bande dessinée : terminez-le et vous confirmerez votre niveau",
   "say": "PARLER",
   "stop": "STOP",
@@ -615,7 +630,10 @@
   "fly": "DÉCOLLER",
   "other": "AUTRE ORDRE",
   "to_map": "À LA CARTE",
-  "save": "ENREGISTRER"
+  "save": "ENREGISTRER",
+  "exam_locked": "L’examen blanc s’ouvre quand les neuf thèmes sont réussis.",
+  "level": "Examen réussi ! D’après le test de Star Typing, votre niveau est A1.",
+  "exam_rule": "Quatre modules ; il faut {0} % à chacun."
  },
  "it": {
   "title": "TERRAFORMER · RIDAI VITA AL PIANETA",
@@ -672,7 +690,7 @@
   "voice_off": "VOCE: NO",
   "part_exams": "FUMETTI/ESAMI",
   "card_title": "RIDAI VITA AL PIANETA",
-  "card_blurb": "Un esame di livello A1 in forma di fumetto. Completate tutto il gioco e confermerete il vostro livello A1. Temi pronti: {0} su 10. Il certificato ufficiale lo rilascia solo un centro d'esame.",
+  "card_blurb": "Un esame di livello A1 in forma di fumetto: nove temi e un esame di prova. Completate tutto il gioco e confermerete il vostro livello A1. Il certificato ufficiale lo rilascia solo un centro d’esame.",
   "about_exams": "un esame in forma di fumetto: completatelo e confermerete il livello",
   "say": "PARLA",
   "stop": "STOP",
@@ -718,6 +736,9 @@
   "fly": "IN VOLO",
   "other": "ALTRO ORDINE",
   "to_map": "ALLA MAPPA",
-  "save": "SALVA"
+  "save": "SALVA",
+  "exam_locked": "L’esame di prova si apre quando sono superati tutti e nove i temi.",
+  "level": "Esame superato! Secondo la prova di Star Typing il vostro livello è A1.",
+  "exam_rule": "Quattro moduli: in ciascuno serve il {0} %."
  }
 }

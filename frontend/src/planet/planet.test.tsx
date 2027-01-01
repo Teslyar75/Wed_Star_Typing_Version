@@ -16,7 +16,7 @@ const home: Home = {
   lang: "en", langs: ["en", "de"], frame: -1, energy: 2, prologue: "Пролог", passed: 0, total: 10, pass: 60, ai: false, paper: null,
   names: { food: "еда и покупки", leisure: "досуг" }, parts: PARTS.map((id) => ({ id, name: id })),
   cast: Object.fromEntries(["captain", "orion", "margaret", "walter", "tommy", "ann", "billy", "susan", "jack", "betty"].map((w) => [w, { name: w, about: w }])),
-  themes: [{ id: "food", name: "еда", heading: "Тема 2", title: "Глава", text: "Рассказ", signal: "Hello", planet: "", best: {}, due: "", test_open: false, passed: false, closed: false, speakers: Object.fromEntries(PARTS.map((p) => [p, "jack"])) }],
+  themes: [{ id: "food", name: "еда", heading: "Тема 2", title: "Глава", text: "Рассказ", signal: "Hello", planet: "", best: {}, due: "", test_open: false, open: true, parts: PARTS, passed: false, closed: false, speakers: Object.fromEntries(PARTS.map((p) => [p, "jack"])) }],
   land: {
     name: "Max", score: 0, to_next: 40, sky: ["sun"], ground: [[4, 4], [11, 3], [3, 12]], home: [15, 8], lake: [18, 7], sector: null,
     scene: { world: "desert", book: "", mist: 0, robot: "a1", entity: { vitality: .5, growth: 1 }, counts: { en: 3 } },
@@ -148,6 +148,27 @@ it("машина объезжает постройки, а вода идёт п�
   expect(isLake(18, 7)).toBe(true);
   expect(watered(dug).has(key(6, 3))).toBe(true);
   expect(watered(new Set([key(0, 0)])).size).toBe(0);
+});
+
+it("пробный экзамен: четыре модуля, замок до сдачи тем, в конце — уровень", async () => {
+  const exam = { ...home.themes[0]!, id: "leisure", parts: ["listen", "read", "letter", "interview"], open: false };
+  reply = () => ({ ...home, themes: [home.themes[0], exam] });
+  await click('[data-testid="planet-lang"]');
+  await press("ArrowRight");
+  await press("ArrowRight");
+  expect(host.querySelector('[data-testid="planet-talk"]')!.textContent).toContain("🔒");
+  await press("Enter");
+  expect(host.querySelectorAll("[data-part]")).toHaveLength(4);
+  await click('[data-part="read"]');
+  expect(sent.some(([p]) => p === "/start")).toBe(false);
+  expect(host.textContent).toContain("все девять тем");
+  reply = (path) => (path === "/start" ? { paper: paper(0, { theme: "leisure", part: "read" }) } : { ...home, themes: [home.themes[0], { ...exam, open: true }] });
+  await click('[data-testid="planet-lang"]');
+  await click('[data-part="read"]');
+  reply = (path) => (path === "/answer" ? { verdict: { ok: true, got: 2, said: "x", quality: 0, wrong: "", phrase: "X." }, paper: null, energy: 3, result: { percent: 80, stars: 2, fuel: true, passed: true, closed: true, due: "", level: true } } : { ...home, themes: [home.themes[0], { ...exam, open: true, passed: true }] });
+  await type("x");
+  await press("Enter", ".pl-work input");
+  expect(host.querySelector(".pl-level")!.textContent).toContain("A1");
 });
 
 it("планета живая только после всех десяти тем", () => {
