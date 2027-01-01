@@ -103,7 +103,9 @@
   "save": "СОХРАНИТЬ",
   "exam_locked": "Пробный экзамен откроется, когда сданы все девять тем.",
   "level": "Экзамен сдан! По проверке Star Typing ваш уровень — A1.",
-  "exam_rule": "Четыре модуля, каждый нужно сдать на {0} %."
+  "exam_rule": "Четыре модуля, каждый нужно сдать на {0} %.",
+  "skin_note": "Эта история идёт в скине «Звездолёт». Включите его — и можно играть.",
+  "skin_on": "Включить скин «Звездолёт»"
  },
  "uk": {
   "title": "ТЕРРАФОРМЕР · ОЖИВИ ПЛАНЕТУ",
@@ -209,7 +211,9 @@
   "save": "ЗБЕРЕГТИ",
   "exam_locked": "Пробний іспит відкриється, коли складено всі дев’ять тем.",
   "level": "Іспит складено! За перевіркою Star Typing ваш рівень — A1.",
-  "exam_rule": "Чотири модулі, кожен треба скласти на {0} %."
+  "exam_rule": "Чотири модулі, кожен треба скласти на {0} %.",
+  "skin_note": "Ця історія відбувається у скіні «Зореліт». Увімкніть його — і можна грати.",
+  "skin_on": "Увімкнути скін «Зореліт»"
  },
  "en": {
   "title": "TERRAFORMER · BRING THE PLANET TO LIFE",
@@ -315,7 +319,9 @@
   "save": "SAVE",
   "exam_locked": "The mock exam opens when all nine topics are passed.",
   "level": "You passed the exam! By the Star Typing test, your level is A1.",
-  "exam_rule": "Four modules; you need {0} % in each."
+  "exam_rule": "Four modules; you need {0} % in each.",
+  "skin_note": "This story takes place in the “Starship” skin. Turn it on to play.",
+  "skin_on": "Turn on the “Starship” skin"
  },
  "de": {
   "title": "TERRAFORMER · BELEBE DEN PLANETEN",
@@ -421,7 +427,9 @@
   "save": "SPEICHERN",
   "exam_locked": "Die Probeprüfung öffnet sich, wenn alle neun Themen bestanden sind.",
   "level": "Prüfung bestanden! Nach dem Test von Star Typing ist Ihr Niveau A1.",
-  "exam_rule": "Vier Module, in jedem brauchen Sie {0} %."
+  "exam_rule": "Vier Module, in jedem brauchen Sie {0} %.",
+  "skin_note": "Diese Geschichte spielt im Skin „Raumschiff“. Schalten Sie ihn ein, um zu spielen.",
+  "skin_on": "Skin „Raumschiff“ einschalten"
  },
  "es": {
   "title": "TERRAFORMADOR · DA VIDA AL PLANETA",
@@ -527,7 +535,9 @@
   "save": "GUARDAR",
   "exam_locked": "El examen de prueba se abre cuando estén aprobados los nueve temas.",
   "level": "¡Examen aprobado! Según la prueba de Star Typing, su nivel es A1.",
-  "exam_rule": "Cuatro módulos; necesita un {0} % en cada uno."
+  "exam_rule": "Cuatro módulos; necesita un {0} % en cada uno.",
+  "skin_note": "Esta historia transcurre en el skin «Starship». Actívelo para jugar.",
+  "skin_on": "Activar el skin «Starship»"
  },
  "fr": {
   "title": "TERRAFORMEUR · RANIME LA PLANÈTE",
@@ -633,7 +643,9 @@
   "save": "ENREGISTRER",
   "exam_locked": "L’examen blanc s’ouvre quand les neuf thèmes sont réussis.",
   "level": "Examen réussi ! D’après le test de Star Typing, votre niveau est A1.",
-  "exam_rule": "Quatre modules ; il faut {0} % à chacun."
+  "exam_rule": "Quatre modules ; il faut {0} % à chacun.",
+  "skin_note": "Cette histoire se déroule dans le skin « Starship ». Activez-le pour jouer.",
+  "skin_on": "Activer le skin « Starship »"
  },
  "it": {
   "title": "TERRAFORMER · RIDAI VITA AL PIANETA",
@@ -739,6 +751,8 @@
   "save": "SALVA",
   "exam_locked": "L’esame di prova si apre quando sono superati tutti e nove i temi.",
   "level": "Esame superato! Secondo la prova di Star Typing il vostro livello è A1.",
-  "exam_rule": "Quattro moduli: in ciascuno serve il {0} %."
+  "exam_rule": "Quattro moduli: in ciascuno serve il {0} %.",
+  "skin_note": "Questa storia si svolge nella skin «Starship». Attivala per giocare.",
+  "skin_on": "Attiva la skin «Starship»"
  }
 }

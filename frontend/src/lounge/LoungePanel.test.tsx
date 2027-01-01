@@ -52,13 +52,19 @@ describe("LoungePanel", () => {
     expect(host.querySelector("[data-emblem]")).not.toBeNull();
     await part("games");
 
-    // комикс-экзамен живёт на своей полке и только в «Звездолёте»
+    // полка комикса видна в любом скине; играть — в «Звездолёте», карточка его включает
     await part("exams");
     expect(cards()).toEqual(["planet"]);
     expect(host.querySelector(".lounge-shot")?.getAttribute("src")).toBe("/planet/cover.webp");
     await act(async () => useSkin.setState({ skin: { ...useSkin.getState().skin, id: "zen_garden" } }));
-    expect(host.querySelector('[data-part="exams"]')).toBeNull();
-    expect(cards()).toEqual(["tetris", "snake", "breakout"]);
-    await act(async () => useSkin.setState({ skin: { ...useSkin.getState().skin, id: "spaceship" } }));
+    expect(cards()).toEqual(["planet"]);
+    expect(host.querySelector("[data-skin-note]")).not.toBeNull();
+    const button = () => host!.querySelector<HTMLElement>(".lounge-play-btn")!;
+    expect(button().textContent).toContain("Звездолёт");
+    await act(async () => button().click());
+    expect(useSkin.getState().skin.id).toBe("spaceship");
+    expect(host.querySelector(".lounge-play")).toBeNull();
+    expect(host.querySelector("[data-skin-note]")).toBeNull();
+    expect(button().textContent).toContain("▶");
   });
 });

@@ -11,8 +11,8 @@ import TerminalTrainer from "./TerminalTrainer";
 import CoursePanel, { COURSE_IDS, type CourseId } from "./courses/CoursePanel";
 import { ct } from "./courses/courseI18n";
 import playerShot from "./courses/shots/player.webp";
-import { COURSE_GROUPS, fitsSkin, isPart, partOf, partsFor, type PartId } from "./parts";
-import { useSkin } from "../theme/skinStore";
+import { COURSE_GROUPS, fitsSkin, isPart, partOf, SKIN_ONLY, visibleParts, type PartId } from "./parts";
+import { chooseSkin, useSkin } from "../theme/skinStore";
 import { pt } from "../planet/api";
 import { COVER } from "../planet/art";
 import { tt, type TerminalKind } from "./terminalI18n";
@@ -248,19 +248,22 @@ export default function LoungePanel() {
   const [records, setRecords] = useState(NO_RECORDS);
   const [msg, setMsg] = useState("");
   const skin = useSkin((s) => s.skin.id);
-  const parts = partsFor(skin);
+  const parts = visibleParts();
   const [asked, setPart] = useState<PartId>(() => {
     const saved = localStorage.getItem(PART_KEY) ?? "";
     return isPart(saved) ? saved : "games";
   });
-  const part = parts.some((p) => p.id === asked) ? asked : "games";       // полка другого скина
+  const part = parts.some((p) => p.id === asked) ? asked : "games";
   const showPart = useCallback((id: PartId) => {
     localStorage.setItem(PART_KEY, id);
     setPart(id);
   }, []);
   const open = useCallback((id: GameId) => {
-    if (!fitsSkin(id, skin)) return;
     showPart(partOf(id));                 // вернёмся из игры в ту же часть
+    if (!fitsSkin(id, skin)) {            // в чужом скине — к карточке: она объяснит и включит свой
+      setActive(null);
+      return;
+    }
     setActive(id);
   }, [showPart, skin]);
 
@@ -421,12 +424,13 @@ export default function LoungePanel() {
                 {t("lounge_record")} {records[g.id]}
               </div>}
               <Preview id={g.id} tone={g.tone} />
+              {!fitsSkin(g.id, skin) && <p className="lounge-blurb" data-skin-note>{pt("skin_note")}</p>}
               <button
                 type="button"
                 className={`hud-btn lounge-play-btn tone-${g.tone}`}
-                onClick={() => open(g.id)}
+                onClick={() => (fitsSkin(g.id, skin) ? open(g.id) : chooseSkin(SKIN_ONLY[g.id]!))}
               >
-                {part === "games" || part === "exams" ? `▶ ${t("lounge_play")}` : ct("open")}
+                {!fitsSkin(g.id, skin) ? `◐ ${pt("skin_on")}` : part === "games" || part === "exams" ? `▶ ${t("lounge_play")}` : ct("open")}
               </button>
             </article>
           ))}

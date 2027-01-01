@@ -5,7 +5,7 @@
 import { getLang, t } from "../i18n";
 import { ti } from "../idle/idleI18n";
 import { ct } from "../lounge/courses/courseI18n";
-import { partOf, partsFor } from "../lounge/parts";
+import { partOf, visibleParts } from "../lounge/parts";
 import type { TerminalKind } from "../lounge/terminalI18n";
 import { tt } from "../lounge/terminalI18n";
 import { PAGE_GROUPS } from "../languages/PageGroups";
@@ -13,7 +13,6 @@ import { ot } from "../orion/orionI18n";
 import { CATALOG, say, st } from "../shop/catalog";
 import { tt as taskText } from "../teacher/texts";
 import { pt } from "../planet/api";
-import { useSkin } from "../theme/skinStore";
 import { missionTitle } from "../theme/voice";
 import { screensForTab } from "./compartments";
 import { EN_PAGES, LANGUAGES_PAGES } from "./routes";
@@ -116,7 +115,7 @@ function loungeNode(id: string): NavNode {
 
 /** Части «Отдыха»; внутри — игры, тренажёры, курсы и проекты со своими уроками. */
 function lounge(): NavNode[] {
-  return partsFor(useSkin.getState().skin.id).map((p) => ({
+  return visibleParts().map((p) => ({
     id: `lounge:${p.id}`, label: p.id === "exams" ? pt("part_exams") : ct(`part_${p.id}`), tab: "lounge", path: [p.id], kids: () => p.ids.map(loungeNode),
   }));
 }

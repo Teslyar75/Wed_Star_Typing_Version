@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { DEFERRED_ZONES, FIXED_HOTKEYS, ZONE_ORDER, zoneFromDigit } from "./zones";
+import { DEFERRED_ZONES, ZONE_ORDER, zoneFromDigit } from "./zones";
 import { EN_PAGES } from "./routes";
 
 describe("S1 zone contract", () => {
-  it("шапка — зоны с lab перед settings; Эфир после радио", () => {
+  it("шапка — без «Лаборатории» и «Терраформера»; Эфир после радио", () => {
     expect(ZONE_ORDER).toEqual([
       "bridge",
       "languages",
@@ -13,24 +13,20 @@ describe("S1 zone contract", () => {
       "comm",
       "docs",
       "orion",
-      "lab",
-      "terraformer",
       "shop",
       "settings",
     ]);
-    expect(ZONE_ORDER).toHaveLength(12);
+    expect(ZONE_ORDER).toHaveLength(10);
     expect(ZONE_ORDER.indexOf("comm")).toBeGreaterThan(ZONE_ORDER.indexOf("radio"));
     expect(ZONE_ORDER.indexOf("docs")).toBeLessThan(ZONE_ORDER.indexOf("orion"));
-    expect(ZONE_ORDER.indexOf("lab")).toBe(ZONE_ORDER.indexOf("terraformer") - 1);
-    expect(ZONE_ORDER.indexOf("terraformer")).toBe(ZONE_ORDER.indexOf("shop") - 1);
+    expect(DEFERRED_ZONES).toEqual(["lab", "terraformer"]);
     expect(ZONE_ORDER.indexOf("shop")).toBe(ZONE_ORDER.indexOf("settings") - 1);
     for (const z of DEFERRED_ZONES) {
       expect(ZONE_ORDER).not.toContain(z);
     }
   });
 
-  it("Ctrl+1…9 без lab; Ctrl+0 = lab; settings остаётся Ctrl+9", () => {
-    expect(FIXED_HOTKEYS.lab).toBe("0");
+  it("Ctrl+1…9 на своих местах; Ctrl+0 свободна; settings остаётся Ctrl+9", () => {
     expect(zoneFromDigit("1")).toBe("bridge");
     expect(zoneFromDigit("2")).toBe("languages");
     expect(zoneFromDigit("3")).toBe("speedread");
@@ -40,7 +36,7 @@ describe("S1 zone contract", () => {
     expect(zoneFromDigit("7")).toBe("docs");
     expect(zoneFromDigit("8")).toBe("orion");
     expect(zoneFromDigit("9")).toBe("settings");
-    expect(zoneFromDigit("0")).toBe("lab");
+    expect(zoneFromDigit("0")).toBeUndefined();
     expect(zoneFromDigit("a")).toBeUndefined();
   });
 

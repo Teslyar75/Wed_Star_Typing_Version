@@ -17,12 +17,12 @@ export const LOUNGE_PARTS = [
 
 /** Убраны на время (решение Сергея, 01.01.2027): код и рекорды целы, вернуть — убрать из списка. */
 const HIDDEN: readonly string[] = ["terraformer"];
-/** Игры одного скина: терраформирование — межпланетная история, в других мирах ей не место. */
-const SKIN_ONLY: Record<string, string> = { planet: "spaceship" };
+/** Игры одного скина: терраформирование — межпланетная история. Карточку видно везде, играть — только в своём скине. */
+export const SKIN_ONLY: Record<string, string> = { planet: "spaceship" };
 export const fitsSkin = (id: string, skin: string) => !HIDDEN.includes(id) && (SKIN_ONLY[id] ?? skin) === skin;
-/** Полки «Отдыха», на которых в этом скине есть хоть что-то. */
-export const partsFor = (skin: string) =>
-  LOUNGE_PARTS.map((p) => ({ id: p.id as PartId, ids: (p.ids as readonly string[]).filter((i) => fitsSkin(i, skin)) })).filter((p) => p.ids.length > 0);
+/** Полки «Отдыха», на которых есть хоть что-то. */
+export const visibleParts = () =>
+  LOUNGE_PARTS.map((p) => ({ id: p.id as PartId, ids: (p.ids as readonly string[]).filter((i) => !HIDDEN.includes(i)) })).filter((p) => p.ids.length > 0);
 export type PartId = (typeof LOUNGE_PARTS)[number]["id"];
 export const isPart = (id: string): id is PartId => LOUNGE_PARTS.some((p) => p.id === id);
 export const partOf = (game: string): PartId =>
