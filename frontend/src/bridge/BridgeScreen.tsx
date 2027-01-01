@@ -31,6 +31,7 @@ import { useZen } from "../zen/zenStore";
 import { setModalStack } from "../shell/routeStore";
 import ZenPortal from "../zen/ZenPortal";
 import { zt } from "../zen/zenI18n";
+import { enterPortalScreen, leavePortalScreen } from "../zen/portalScreen";
 
 type MissionBrief = {
   id: string;
@@ -572,12 +573,15 @@ export default function BridgeScreen() {
         e.preventDefault();
         e.stopPropagation();
         if (!engine.paused && engine.started) enterPause();
+        void enterPortalScreen();
         setZen(true);
       }
     };
     window.addEventListener("keydown", onM, true);
     return () => window.removeEventListener("keydown", onM, true);
   }, [zen, debrief, engine, enterPause]);
+
+  useEffect(() => leavePortalScreen, []); // ушли с мостика, не закрыв портал
 
   /** Верно набранное в портале продвигает мостик (localStorage-груз + позиция книги на сервере). */
   const onZenAdvance = useCallback(
@@ -909,6 +913,7 @@ export default function BridgeScreen() {
           lang={lang.slice(0, 2)}
           onAdvance={onZenAdvance}
           onExit={() => {
+            leavePortalScreen();
             setZen(false);
             setTimeout(() => inputRef.current?.focus(), 0);
           }}
@@ -969,7 +974,7 @@ export default function BridgeScreen() {
           {/* Прицел фиксирован по центру — буквы проходят сквозь него (Viewport.redraw) */}
           <div className="sight-left typed" aria-hidden>
             <span className="far">{slice.slice(0, Math.max(0, cursorLocal - 10))}</span>
-            {slice.slice(Math.max(0, cursorLocal - 10), cursorLocal)}
+            <span>{slice.slice(Math.max(0, cursorLocal - 10), cursorLocal)}</span>
           </div>
           <span className={`cursor ${sightOn ? "sight-crosshair" : "sight-underline"}`}>
             {engine.current ?? (engine.finished ? "¶" : " ")}
@@ -1146,6 +1151,7 @@ export default function BridgeScreen() {
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
                 if (!engine.paused && engine.started) enterPause();
+                void enterPortalScreen();
                 setZen(true);
               }}
             >
