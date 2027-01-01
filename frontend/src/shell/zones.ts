@@ -15,14 +15,14 @@ export type ZoneId =
   | "settings"
   | "languages";
 
-/** Следующие этапы — не в шапке, не в хоткеях. */
-export const DEFERRED_ZONES = [] as const;
+/** Убраны из шапки и хоткеев во всех скинах (решение Сергея, 01.01.2027); код цел, вернуть — убрать из списка. */
+export const DEFERRED_ZONES: readonly ZoneId[] = ["lab", "terraformer"];
 
 /**
- * Порядок зон в шапке. Desktop: bridge → languages → speedread → lounge → radio → comm → docs → orion → lab → terraformer → shop → settings.
- * Ctrl+1…9 нумеруют зоны без FIXED_HOTKEYS; lab = Ctrl+0, settings = Ctrl+9; terraformer/languages закреплены без хоткея.
+ * Порядок зон в шапке. Desktop: bridge → languages → speedread → lounge → radio → comm → docs → orion → shop → settings.
+ * Ctrl+1…9 нумеруют зоны без FIXED_HOTKEYS; settings = Ctrl+9; у убранных зон хоткеев нет.
  */
-export const ZONE_ORDER: ZoneId[] = [
+export const ZONE_ORDER: ZoneId[] = ([
   "bridge",
   "languages",
   "speedread",
@@ -35,14 +35,14 @@ export const ZONE_ORDER: ZoneId[] = [
   "terraformer",
   "shop",
   "settings",
-];
+] as ZoneId[]).filter((z) => !DEFERRED_ZONES.includes(z));
 
 /** Постоянные хоткеи вне счёта 1…9 — как stamina/nav.FIXED_HOTKEYS. */
 export const FIXED_HOTKEYS: Partial<Record<ZoneId, string>> = { lab: "0", terraformer: undefined, shop: undefined, languages: undefined, settings: "9" };
 
-/** Ctrl/Cmd + цифра → зона; «0» = lab; 1…9: сначала FIXED_HOTKEYS, потом нумерованные. */
+/** Ctrl/Cmd + цифра → зона; «0» = lab, если она в шапке; 1…9: сначала FIXED_HOTKEYS, потом нумерованные. */
 export function zoneFromDigit(digit: string): ZoneId | undefined {
-  if (digit === "0") return FIXED_HOTKEYS.lab === "0" ? "lab" : undefined;
+  if (digit === "0") return ZONE_ORDER.includes("lab") ? "lab" : undefined;
   if (!/^[1-9]$/.test(digit)) return undefined;
   // Сначала проверяем явные хоткеи 1…9
   const fixed = (Object.entries(FIXED_HOTKEYS) as [ZoneId, string | undefined][]).find(

@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { skipCrewAsk } from "./helpers";
 
-const ZONES = ["bridge", "languages", "speedread", "lounge", "radio", "comm", "docs", "orion", "lab", "terraformer", "shop", "settings"] as const;
+const ZONES = ["bridge", "languages", "speedread", "lounge", "radio", "comm", "docs", "orion", "shop", "settings"] as const;
 
-test("зоны: 12 вкладок, магазин перед settings, Ctrl+0 lab / Ctrl+9 настройки", async ({ page }) => {
+test("зоны: 10 вкладок, магазин перед settings, Ctrl+0 свободен / Ctrl+9 настройки", async ({ page }) => {
   await skipCrewAsk(page);
   await page.goto("/");
   const tabs = page.locator(".top-nav .nav-tab");
-  await expect(tabs).toHaveCount(12);
+  await expect(tabs).toHaveCount(10);
   for (const z of ZONES) {
     await expect(page.locator(`.nav-tab[data-zone="${z}"]`)).toBeVisible();
   }
@@ -16,7 +16,8 @@ test("зоны: 12 вкладок, магазин перед settings, Ctrl+0 la
   expect(order.indexOf("comm")).toBeLessThan(order.indexOf("docs"));
   expect(order.indexOf("docs")).toBeLessThan(order.indexOf("orion"));
   expect(order.indexOf("shop")).toBe(order.indexOf("settings") - 1);
-  expect(order.indexOf("lab")).toBeLessThan(order.indexOf("terraformer"));
+  expect(order).not.toContain("lab");
+  expect(order).not.toContain("terraformer");
 
   await page.locator(".brand-title").click();
   await page.keyboard.press("Control+6");
@@ -24,7 +25,7 @@ test("зоны: 12 вкладок, магазин перед settings, Ctrl+0 la
   await page.keyboard.press("Control+7");
   await expect(page.locator('.nav-tab[data-zone="docs"]')).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Control+0");
-  await expect(page.locator('.nav-tab[data-zone="lab"]')).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator('.nav-tab[data-zone="docs"]')).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Control+9");
   await expect(page.locator('.nav-tab[data-zone="settings"]')).toHaveAttribute("aria-selected", "true");
 });

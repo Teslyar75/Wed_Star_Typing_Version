@@ -377,7 +377,7 @@ export default function App() {
         e.preventDefault();
         setCmdOpen((v) => !v);
       }
-      /* Ctrl+1…9 / Ctrl+0(lab) — зоны (FIXED_HOTKEYS) */
+      /* Ctrl+1…9 — зоны (FIXED_HOTKEYS) */
       if ((e.ctrlKey || e.metaKey) && !e.altKey && /^[0-9]$/.test(e.key)) {
         const next = zoneFromDigit(e.key);
         if (!next) return;
