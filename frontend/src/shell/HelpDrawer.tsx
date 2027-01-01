@@ -1,4 +1,5 @@
 /** Контекстная справка F1 — порт stamina/page_help.py PageHelpDialog. */
+import { GAME_TABS } from "./zones";
 import { st } from "../shop/catalog";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -215,13 +216,19 @@ type Props = {
   onFullHelp?: () => void;
 };
 
+/** «Ангар» и «Лаборатория» — вкладки игры, но справка у них своя, как на десктопе. */
+function helpTab(tab: Tab): Tab {
+  const inside = tab === "lounge" ? document.querySelector<HTMLElement>('.pl-tabs [aria-pressed="true"]')?.dataset.tab : undefined;
+  return Object.entries(GAME_TABS).find(([, id]) => id === inside)?.[0] as Tab ?? tab;
+}
+
 export default function HelpDrawer({ tab, open, onClose, onFullHelp }: Props) {
   /** Зафиксировать вкладку в момент открытия — смена раздела не подменяет текст. */
   const lockedTab = useRef(tab);
   const wasOpen = useRef(false);
   const bodyRef = useRef<HTMLDivElement>(null);
   const [labHelpPage, setLabHelpPage] = useState<"lab" | "lab.controls">("lab");
-  if (open && !wasOpen.current) lockedTab.current = tab;
+  if (open && !wasOpen.current) lockedTab.current = helpTab(tab);
   wasOpen.current = open;
 
   useEffect(() => {
