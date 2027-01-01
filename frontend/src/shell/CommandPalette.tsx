@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { ORION_CALL_EVENT } from "../guide/OrionCallButton";
 import { t } from "../i18n";
 import type { Tab } from "./tabs";
+import { DEFERRED_ZONES, zoneOf } from "./zones";
 
 type Props = {
   open: boolean;
@@ -54,7 +55,7 @@ export default function CommandPalette({ open, onClose, onJump }: Props) {
   if (!open) return null;
   const qq = q.toLowerCase();
   const filtered = ITEMS.filter(
-    (x) => t(x.labelKey).toLowerCase().includes(qq) || x.search.toLowerCase().includes(qq),
+    (x) => !(x.kind === "tab" && DEFERRED_ZONES.includes(zoneOf(x.id))) && (t(x.labelKey).toLowerCase().includes(qq) || x.search.toLowerCase().includes(qq)),
   );
   return createPortal(
     <div className="cmd-palette-overlay" onClick={onClose}>

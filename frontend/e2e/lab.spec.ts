@@ -3,7 +3,8 @@ import { skipCrewAsk } from "./helpers";
 
 test.describe.configure({ timeout: 120000 });
 
-test("Лаборатория: зона, Ctrl+0, три уровня, без прокрутки", async ({ page }) => {
+// Входа в «Лабораторию» на сайте сейчас нет (DEFERRED_ZONES); та же проверка идёт в версии с игрой, где она — вкладка.
+test.skip("Лаборатория: зона, Ctrl+0, три уровня, без прокрутки", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("st_lab_demo", "1");
   });
