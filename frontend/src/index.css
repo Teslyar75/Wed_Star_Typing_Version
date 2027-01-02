@@ -3565,13 +3565,19 @@ html[data-ui-scale="XXL"] .bridge-set-note {
   cursor: text;
 }
 
+/* flex-end: длинная строка уходит за левый край; с text-align она обрезалась у курсора и съедала пробел */
 .sight-left {
-  text-align: right;
+  display: flex;
+  justify-content: flex-end;
   overflow: hidden;
   color: var(--st-sight-typed-color, color-mix(in srgb, var(--st-cyan) 70%, transparent));
   font-size: var(--st-sight-typed-size, var(--st-viewport-font, 1.35rem));
   font-family: var(--st-sight-face, var(--st-font-mono));
   min-width: 0;
+}
+
+.sight-left > span {
+  flex: none;
 }
 
 .sight-right {

@@ -88,10 +88,11 @@ export function MtStatus() {
 }
 
 /** src — вкладку ведёт панель «Бортжурнала»: свои ник, ↻ и вкладки у неё уже есть. */
-export default function AccountView({ onClose, src }: { onClose?: () => void; src?: "all" | "st" | "mt" }) {
+export default function AccountView({ onClose, onAskNick, src }: { onClose?: () => void; /** Портал спрашивает ник сам, без окна браузера. */ onAskNick?: () => void; src?: "all" | "st" | "mt" }) {
   const { stats, setUser, load } = useMt();
   useEffect(() => { if (!stats) void load(); }, [stats, load]);
   const onChangeUser = () => {
+    if (onAskNick) { onAskNick(); return; }
     const name = window.prompt(zt("mt_prompt"), stats?.mt_username || "");
     if (name !== null) void setUser(name.trim());
   };

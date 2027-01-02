@@ -10,6 +10,7 @@ import { zt } from "./zenI18n";
 import { getLang } from "../i18n";
 import { keyForChar } from "../typing/layouts";
 import { playClick, playError } from "../fx/sounds";
+import ZenAsk, { type Ask } from "./ZenAsk";
 import ZenKeys from "./ZenKeys";
 import ZenSettings from "./ZenSettings";
 import type { Look } from "./ZenThemes";
@@ -51,6 +52,12 @@ function buildTest(cfg: Cfg, text: string, index: number): { test: PortalTest; s
   if (!src.length) src = prepareWords(text, 0, { punctuation: cfg.punctuation, numbers: cfg.numbers, limit: n });
   const limit = cfg.mode === "time" ? cfg.time : cfg.mode === "zen" ? 0 : src.length;
   return { test: new PortalTest(src.map((s) => s.word), cfg.mode, limit, cfg.opts), src };
+}
+
+/** Буква из другого алфавита: включена не та раскладка. */
+export function otherAlphabet(got: string, want: string): boolean {
+  const cyr = (s: string) => /\p{Script=Cyrillic}/u.test(s), lat = (s: string) => /\p{Script=Latin}/u.test(s);
+  return (cyr(got) && lat(want)) || (lat(got) && cyr(want));
 }
 
 /** Какой знак сейчас нужен; слово набрано — пробел. */
@@ -101,8 +108,11 @@ export default function ZenPortal({ text, index, lang = "en", onAdvance, onExit 
   const stats = useMt((m) => m.stats);
   const [account, setAccount] = useState(false);
   const [settings, setSettings] = useState(false);
+  const [ask, setAsk] = useState<Ask | null>(null);
+  const [nickAsked, setNickAsked] = useState(() => !!localStorage.getItem(ASKED_KEY));
   const [book, setBook] = useState<Book | null>(null);
   const shift = useRef("");
+  const [layoutOff, setLayoutOff] = useState(false);
   const [flash, setFlash] = useState<{ key: string | null; n: number }>({ key: null, n: 0 });
   const [paceBox, setPaceBox] = useState<{ x: number; y: number; h: number } | null>(null);
   const opts = test.opts as ZenOpts;
@@ -120,17 +130,11 @@ export default function ZenPortal({ text, index, lang = "en", onAdvance, onExit 
 
   useEffect(() => localStorage.setItem(CFG_KEY, JSON.stringify(cfg)), [cfg]);
 
-  /* Тихая read-only синхронизация с Monkeytype при входе (общий троттлинг 5 мин), ник спрашиваем один раз. */
+  /* Тихая read-only синхронизация с Monkeytype при входе (общий троттлинг 5 мин). */
   useEffect(() => {
     void (async () => {
       const m = useMt.getState();
       if (!m.stats) await m.load();
-      const s = useMt.getState().stats;
-      if (s && !s.mt_username && !localStorage.getItem(ASKED_KEY)) {
-        localStorage.setItem(ASKED_KEY, "1");
-        const name = (window.prompt(zt("mt_prompt")) || "").trim();
-        if (name) { await useMt.getState().setUser(name); return; }
-      }
       await useMt.getState().sync();
     })();
   }, []);
@@ -149,6 +153,7 @@ export default function ZenPortal({ text, index, lang = "en", onAdvance, onExit 
   const restart = useCallback((c: Cfg = cfg) => {
     if (test.started && !test.finished) advance(test);
     setResult(null);
+    setLayoutOff(false);
     setScroll(0);
     // позиция мостика могла сдвинуться — строим от неё
     setRun(buildTest(c, text, idxRef.current));
@@ -156,8 +161,9 @@ export default function ZenPortal({ text, index, lang = "en", onAdvance, onExit 
 
   const exit = useCallback(() => {
     if (test.started && !test.finished) advance(test);
+    if (stats) localStorage.setItem(ASKED_KEY, "1"); // подсказку про ник показываем один раз, как на десктопе
     onExit();
-  }, [test, advance, onExit]);
+  }, [test, advance, onExit, stats]);
 
   const finishTest = useCallback(() => {
     const r = test.result();
@@ -195,6 +201,10 @@ export default function ZenPortal({ text, index, lang = "en", onAdvance, onExit 
   useEffect(() => {
     const onUp = (e: KeyboardEvent) => { if (e.key === "Shift") shift.current = ""; };
     const onKey = (e: KeyboardEvent) => {
+      if (ask) { // печать идёт в поле вопроса
+        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setAsk(null); }
+        return;
+      }
       if (e.key === "Shift") { shift.current = e.code; return; }
       if (e.ctrlKey && e.code === "Comma") {
         e.preventDefault(); e.stopPropagation();
@@ -225,16 +235,21 @@ export default function ZenPortal({ text, index, lang = "en", onAdvance, onExit 
       if (e.key === "Tab") { e.preventDefault(); e.stopPropagation(); setTabArmed(true); return; }
       if (e.key === "Enter" && tabArmed) { e.preventDefault(); setTabArmed(false); restart(); return; }
       setTabArmed(false);
-      if (result) return;
+      if (result) {
+        if (e.ctrlKey || e.metaKey) { e.preventDefault(); e.stopPropagation(); }
+        return;
+      }
       if (e.key === "Backspace") {
         e.preventDefault(); e.stopPropagation();
         test.backspace(e.ctrlKey || e.altKey); bump((x) => x + 1); return;
       }
-      if (e.ctrlKey || e.altKey || e.metaKey || e.key.length !== 1) return;
+      if (e.ctrlKey || e.metaKey) { e.preventDefault(); e.stopPropagation(); return; } // Ctrl+G, Ctrl+J… открывали бы поиск и окна браузера
+      if (e.altKey || e.key.length !== 1) return;
       e.preventDefault(); e.stopPropagation();
       const wasStarted = test.started;
       const want = nextChar(test);
       test.typeChar(e.key, undefined, !(opts.opp_shift && e.shiftKey && wrongShift(e.code, shift.current)));
+      setLayoutOff(!test.lastOk && otherAlphabet(e.key, want));
       if (!test.lastOk) {
         if (opts.sound !== "off") playError();
         if (opts.keymap !== "off") setFlash((f) => ({ key: keyForChar(want, lang), n: f.n + 1 }));
@@ -249,7 +264,7 @@ export default function ZenPortal({ text, index, lang = "en", onAdvance, onExit 
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("keyup", onUp, true);
     };
-  }, [account, settings, closeSettings, exit, restart, tabArmed, result, test, finishTest, opts, lang]);
+  }, [ask, account, settings, closeSettings, exit, restart, tabArmed, result, test, finishTest, opts, lang]);
 
   /* Каретка и прокрутка: 3 видимые строки, активная — на второй. Считаем по букве, а не по слову:
      слово без пробелов (ссылка) может само занять несколько строк. */
@@ -301,13 +316,18 @@ export default function ZenPortal({ text, index, lang = "en", onAdvance, onExit 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [test, test.wi, test.inputs[test.wi], test.inputs.length]);
 
-  const askCustom = () => {
-    const v = Number(window.prompt(zt("custom_prompt"), String(cfg.mode === "time" ? cfg.time : cfg.words)));
+  const askCustom = () => setAsk({ text: zt("custom_prompt"), value: String(cfg.mode === "time" ? cfg.time : cfg.words), onOk: (s) => {
+    const v = Number(s);
     if (!Number.isFinite(v) || v < 5 || v > 1000) return;
     const n = Math.round(v);
     if (cfg.mode === "time") setC({ time: n });
     else setC({ mode: cfg.mode === "words" ? "words" : "custom", words: n, custom: n });
-  };
+  } });
+  const askNick = () => setAsk({ text: zt("mt_prompt"), value: stats?.mt_username || "", onOk: (v) => {
+    localStorage.setItem(ASKED_KEY, "1");
+    setNickAsked(true);
+    if (v !== (stats?.mt_username || "")) void useMt.getState().setUser(v);
+  } });
 
   const T = (s: string) => tr(book, s, getLang());
   const pal = useMemo(() => paint(cfg.palette === "skin" ? skinPalette() : SERIKA, cfg.colors), [cfg.palette, cfg.colors]);
@@ -328,11 +348,14 @@ export default function ZenPortal({ text, index, lang = "en", onAdvance, onExit 
           <nav className="zen-icons">
             <button type="button" title="test" onClick={() => { setAccount(false); setSettings(false); restart(); }}>⌨</button>
             <button type="button" title={zt("account")} onClick={() => { setSettings(false); setAccount(true); }}>♛</button>
-            <button type="button" title="info" onClick={() => window.alert(zt("help"))}>ⓘ</button>
+            <button type="button" title="info" onClick={() => setAsk({ text: zt("help") })}>ⓘ</button>
             <button type="button" data-zen-settings title={T("Настройки тренировки")} onClick={() => { setAccount(false); if (settings) closeSettings(); else setSettings(true); }}>⚙</button>
           </nav>
           <span className="zen-spacer" />
           <button type="button" className="zen-back" onClick={exit}>{zt("back")}</button>
+          {stats && !stats.mt_username && !nickAsked ? (
+            <button type="button" className="zen-nick" data-zen-nick onClick={askNick}>{zt("nick_hint")}</button>
+          ) : null}
           <button type="button" className="zen-user" onClick={() => { setSettings(false); setAccount(true); }}>
             <svg viewBox="0 0 24 24" aria-hidden><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z" /></svg>
             {stats?.mt_username || stats?.ours.name || "pilot"}
@@ -343,7 +366,7 @@ export default function ZenPortal({ text, index, lang = "en", onAdvance, onExit 
           <ZenSettings book={book} opts={cfg.opts} onChange={(o) => setCfg({ ...cfg, opts: o })}
             look={{ palette: cfg.palette, colors: cfg.colors }} now={pal} onLook={(l) => setCfg({ ...cfg, ...l })} onClose={closeSettings} />
         ) : account ? (
-          <AccountView onClose={() => setAccount(false)} />
+          <AccountView onClose={() => setAccount(false)} onAskNick={askNick} />
         ) : result ? (
           <main className="zen-result">
             <div className="zen-res-top">
@@ -384,7 +407,7 @@ export default function ZenPortal({ text, index, lang = "en", onAdvance, onExit 
                   onClick={() => setC(cfg.mode === "time" ? { time: n } : { words: n })}>{n}</button>
               ))}
               {counts || cfg.mode === "custom" ? (
-                <button type="button" className={counts && !counts.includes(cfg.mode === "time" ? cfg.time : cfg.words) || cfg.mode === "custom" ? "on" : ""} onClick={askCustom} title="custom">⚒</button>
+                <button type="button" className={counts && !counts.includes(cfg.mode === "time" ? cfg.time : cfg.words) || cfg.mode === "custom" ? "on" : ""} onClick={askCustom} data-zen-custom title="custom">⚒</button>
               ) : null}
             </div>
             <div className="zen-lang">⌘ english{pace ? ` · ${pace} wpm average pace` : " · average pace"}
@@ -393,6 +416,7 @@ export default function ZenPortal({ text, index, lang = "en", onAdvance, onExit 
             <div className="zen-counter">{test.started ? test.progressLabel() : "\u00a0"}
               {test.started && (opts.live === "wpm" || opts.live === "both") ? <span>{Math.round(test.wpm())} wpm</span> : null}
               {test.started && (opts.live === "acc" || opts.live === "both") ? <span>{Math.round(test.acc())}%</span> : null}
+              {layoutOff ? <span className="zen-warn">{zt("layout_off")}</span> : null}
               {test.note ? <span className="zen-warn">{T(test.note === "shift" ? "⇧ другой рукой" : "исправьте слово")}</span> : null}
             </div>
             <div className="zen-words-wrap">
@@ -422,6 +446,7 @@ export default function ZenPortal({ text, index, lang = "en", onAdvance, onExit 
           </div>
         </footer>
       </div>
+      {ask ? <ZenAsk ask={ask} onClose={() => setAsk(null)} /> : null}
     </div>,
     document.body,
   );
