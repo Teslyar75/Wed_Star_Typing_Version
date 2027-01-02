@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isTextEditTarget } from "../shell/keyboardNav";
+import { useKeepFocus } from "../typing/keepFocus";
 import { DONE, ERROR, TypingEngine } from "../typing/engine";
 import SideToggle, { useSide } from "../shell/SideToggle";
 import { FINGER_COLORS, HOME_BUMPS, keyForChar, MOD_FINGER, ROWS } from "../typing/layouts";
@@ -220,6 +221,7 @@ export default function BridgeScreen() {
   useEffect(() => {
     inputRef.current?.focus();
   }, [engine]);
+  useKeepFocus(inputRef, !zen && !debrief);
 
   /**
    * Esc/Пробел для паузы должны работать даже если фокус ушёл на кнопку HUD
@@ -968,6 +970,7 @@ export default function BridgeScreen() {
           <span className={`flight-status ${engine.finished ? "done" : engine.started ? "" : "wait"}`}>{statusText}</span>
         </div>
         <div
+          id="sight-line"
           className={`viewport sight-line ${flash ? "flash" : ""} ${engine.paused ? "is-paused" : ""}`}
           onClick={() => inputRef.current?.focus()}
         >
@@ -995,6 +998,7 @@ export default function BridgeScreen() {
           <input
             ref={inputRef}
             className="ghost-input"
+            aria-controls="sight-line"
             onKeyDown={onKey}
             onBlur={() => {
               if (engine.started && !engine.finished && !engine.paused) enterPause(t("pause_focus"));

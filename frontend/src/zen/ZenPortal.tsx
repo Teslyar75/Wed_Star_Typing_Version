@@ -10,6 +10,7 @@ import { zt } from "./zenI18n";
 import { getLang } from "../i18n";
 import { keyForChar } from "../typing/layouts";
 import { playClick, playError } from "../fx/sounds";
+import { useKeepFocus } from "../typing/keepFocus";
 import ZenAsk, { type Ask } from "./ZenAsk";
 import ZenKeys from "./ZenKeys";
 import ZenSettings from "./ZenSettings";
@@ -108,7 +109,9 @@ export default function ZenPortal({ text, index, lang = "en", onAdvance, onExit 
   const stats = useMt((m) => m.stats);
   const [account, setAccount] = useState(false);
   const [settings, setSettings] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
   const [ask, setAsk] = useState<Ask | null>(null);
+  useKeepFocus(inputRef, !ask && !settings && !account);
   const [nickAsked, setNickAsked] = useState(() => !!localStorage.getItem(ASKED_KEY));
   const [book, setBook] = useState<Book | null>(null);
   const shift = useRef("");
@@ -338,7 +341,8 @@ export default function ZenPortal({ text, index, lang = "en", onAdvance, onExit 
   const program = book ? programOf(book, cfg.opts) : "usual";
 
   return createPortal(
-    <div className={`zen-root${typing ? " typing" : ""}`} role="application" aria-label="portal" style={vars}>
+    <div id="zen-root" className={`zen-root${typing ? " typing" : ""}`} role="application" aria-label="portal" style={vars}>
+      <input ref={inputRef} className="ghost-input" aria-label="portal input" aria-controls="zen-root" autoComplete="off" autoCorrect="off" spellCheck={false} />
       <div className="zen-inner">
         <header className="zen-top">
           <div className="zen-logo" title="Star Typing">

@@ -68,6 +68,12 @@ test("Ctrl+M: портал сразу готов к набору, без око�
   await expect(page.locator(".zen-root")).toBeVisible();
   expect(await full()).toBe(true);
 
+  // щелчок мышью не уводит курсор из поля: иначе расширения вроде Vimium забирают буквы себе
+  await page.mouse.click(5, 300);
+  await expect(page.getByLabel("portal input")).toBeFocused();
+  await page.locator(".zen-restart button").click();
+  await expect(page.getByLabel("portal input")).toBeFocused();
+
   await page.keyboard.press("Control+m");
   await expect(page.locator(".zen-root")).toHaveCount(0);
   await expect.poll(full).toBe(false);

@@ -6,6 +6,7 @@ import { COUNTS, PortalTest, prepareWords, quoteSlice } from "./zenEngine";
 import { useZen, type ZenMode } from "./zenStore";
 import AccountView from "./AccountView";
 import type { PortalPack } from "./types";
+import { useKeepFocus } from "../typing/keepFocus";
 
 const ESC_DOUBLE_MS = 400;
 const SERIKA = { bg: "#323437", sub: "#646669", subalt: "#2c2e31", text: "#d1d0c5", main: "#e2b714", caret: "#e2b714", error: "#ca4754", extra: "#7e2a33" };
@@ -53,6 +54,7 @@ export default function ZenOverlay() {
   const [tick, setTick] = useState(0);
   const [result, setResult] = useState<ReturnType<PortalTest["result"]> | null>(null);
   const [showAcct, setShowAcct] = useState(false);
+  useKeepFocus(inputRef, true);
   const [acct, setAcct] = useState<PortalPack | null>(null);
   const [focus, setFocus] = useState(false);
   const [blink, setBlink] = useState(true);
@@ -335,11 +337,12 @@ export default function ZenOverlay() {
 
   const tree = (
     <div
+      id="zen-portal"
       className="zen-portal"
       style={{ position: "fixed", inset: 0, zIndex: 40000, background: pal.bg, color: pal.text }}
       onMouseDown={() => inputRef.current?.focus()}
     >
-      <input ref={inputRef} className="zen-ghost" autoFocus autoComplete="off" />
+      <input ref={inputRef} className="zen-ghost" aria-label="portal input" aria-controls="zen-portal" autoFocus autoComplete="off" />
       <button type="button" className="zen-back" onClick={() => close()}>
         ⟵ {t("zen_to_bridge")}
       </button>
