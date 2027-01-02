@@ -3,20 +3,20 @@ import { skipCrewAsk } from "./helpers";
 
 test.describe.configure({ timeout: 120000 });
 
-// Входа в «Лабораторию» на сайте сейчас нет (DEFERRED_ZONES); та же проверка идёт в версии с игрой, где она — вкладка.
-test.skip("Лаборатория: зона, Ctrl+0, три уровня, без прокрутки", async ({ page }) => {
+test("Лаборатория: вкладка игры, Ctrl+0, три уровня, без прокрутки", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("st_lab_demo", "1");
   });
   await skipCrewAsk(page);
   await page.goto("/");
 
-  await expect(page.locator(".top-nav .nav-tab")).toHaveCount(12);
-  await expect(page.locator('.nav-tab[data-zone="lab"]')).toBeVisible();
+  await expect(page.locator(".top-nav .nav-tab")).toHaveCount(10);
+  await expect(page.locator('.nav-tab[data-zone="lab"]')).toHaveCount(0);
 
   await page.locator(".brand-title").click();
   await page.keyboard.press("Control+0");
-  await expect(page.locator('.nav-tab[data-zone="lab"]')).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator('.nav-tab[data-zone="lounge"]')).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator('.pl-tabs [data-tab="lab"]')).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("lab-panel")).toBeVisible();
   await expect(page.getByTestId("lab-panel")).toHaveAttribute("data-lab-mode", "visual");
   await expect(page.getByTestId("lab-canvas")).toBeVisible();
@@ -28,7 +28,7 @@ test.skip("Лаборатория: зона, Ctrl+0, три уровня, без
   await page.keyboard.press("Control+9");
   await expect(page.locator('.nav-tab[data-zone="settings"]')).toHaveAttribute("aria-selected", "true");
 
-  await page.locator('.nav-tab[data-zone="lab"]').click();
+  await page.keyboard.press("Control+0");
   await expect(page.getByTestId("lab-panel")).toBeVisible({ timeout: 30000 });
   await page.waitForTimeout(800);
   await page.screenshot({ path: "test-results/lab-visual.png", fullPage: false });

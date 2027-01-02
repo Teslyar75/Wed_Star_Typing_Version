@@ -194,8 +194,7 @@ export default function LabPanel() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.key !== "Home") return;
-      const zone = document.querySelector('.nav-tab[data-zone="lab"][aria-selected="true"]');
-      if (!zone) return;
+      if (!document.querySelector('.pl-game [data-testid="lab-panel"]')) return;
       e.preventDefault();
       resetView();
     };

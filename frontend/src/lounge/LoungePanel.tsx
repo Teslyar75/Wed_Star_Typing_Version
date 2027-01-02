@@ -11,14 +11,19 @@ import TerminalTrainer from "./TerminalTrainer";
 import CoursePanel, { COURSE_IDS, type CourseId } from "./courses/CoursePanel";
 import { ct } from "./courses/courseI18n";
 import playerShot from "./courses/shots/player.webp";
-import { COURSE_GROUPS, isPart, LOUNGE_PARTS, partOf, type PartId } from "./parts";
+import { COURSE_GROUPS, fitsSkin, isPart, partOf, SKIN_ONLY, visibleParts, type PartId } from "./parts";
+import { chooseSkin, useSkin } from "../theme/skinStore";
+import { pt } from "../planet/api";
+import { COVER } from "../planet/art";
 import { tt, type TerminalKind } from "./terminalI18n";
 import { MODULES, usePhone } from "../mobileModule/mobileModuleStore";
 
 // Тренажёр грузится отдельным файлом — только когда его открыли.
 const TerraformerStrategy = lazy(() => import("../terraformer/TerraformerStrategy").then((m) => ({ default: m.TerraformerStrategy })));
 
-type GameId = "tetris" | "snake" | "breakout" | "terraformer" | "vim" | TerminalKind | CourseId;
+const PlanetGame = lazy(() => import("../planet/PlanetGame"));
+
+type GameId = "tetris" | "snake" | "breakout" | "terraformer" | "planet" | "vim" | TerminalKind | CourseId;
 
 type GameMeta = {
   id: GameId;
@@ -84,6 +89,7 @@ const GAMES: GameMeta[] = [
     blurbKey: "lounge_terraformer_blurb",
     tone: "amber",
   },
+  { id: "planet", titleKey: "card_title", subKey: "card_sub", blurbKey: "card_blurb", tone: "ok" },
   {
     id: "vim",
     titleKey: "lounge_vim_title",
@@ -122,6 +128,7 @@ const isTerminalKind = (id: GameId): id is TerminalKind =>
   id === "linux" || id === "docker" || id === "powershell";
 
 function labelOf(g: GameMeta, field: "titleKey" | "subKey" | "blurbKey"): string {
+  if (g.id === "planet") return pt(g[field] as "card_title");
   return g.course ? ct(g[field]) : g.term ? tt(g[field]) : t(g[field]);
 }
 
@@ -134,6 +141,7 @@ const EMBLEMS = Object.fromEntries(
 /** Мини-превью как canvas на десктопе — без обводки, только тонированный фон. */
 function Preview({ id, tone }: { id: GameId; tone: GameMeta["tone"] }) {
   if (id === "player") return <img className="lounge-shot" src={playerShot} alt={ct("player_title")} data-emblem={id} />;
+  if (id === "planet") return <img className="lounge-shot" src={COVER} alt="" data-emblem={id} />;
   return (
     <div className={`lounge-prev tone-${tone}`} aria-hidden>
       <svg viewBox="0 0 200 90" preserveAspectRatio="xMidYMid meet">
@@ -239,18 +247,25 @@ export default function LoungePanel() {
   const [active, setActive] = useState<GameId | null>(null);
   const [records, setRecords] = useState(NO_RECORDS);
   const [msg, setMsg] = useState("");
-  const [part, setPart] = useState<PartId>(() => {
+  const skin = useSkin((s) => s.skin.id);
+  const parts = visibleParts();
+  const [asked, setPart] = useState<PartId>(() => {
     const saved = localStorage.getItem(PART_KEY) ?? "";
     return isPart(saved) ? saved : "games";
   });
+  const part = parts.some((p) => p.id === asked) ? asked : "games";
   const showPart = useCallback((id: PartId) => {
     localStorage.setItem(PART_KEY, id);
     setPart(id);
   }, []);
   const open = useCallback((id: GameId) => {
     showPart(partOf(id));                 // вернёмся из игры в ту же часть
+    if (!fitsSkin(id, skin)) {            // в чужом скине — к карточке: она объяснит и включит свой
+      setActive(null);
+      return;
+    }
     setActive(id);
-  }, [showPart]);
+  }, [showPart, skin]);
 
   useEffect(() => {
     if (active) {
@@ -283,7 +298,7 @@ export default function LoungePanel() {
       return;
     }
     open(id as GameId);
-    if (lesson) openPlace(`lesson:${id}`, [lesson]);
+    if (lesson && fitsSkin(id!, skin)) openPlace(`lesson:${id}`, [lesson]);
   });
 
   const refreshRecords = useCallback(async () => {
@@ -357,6 +372,7 @@ export default function LoungePanel() {
             />
           </Suspense>
         )}
+        {active === "planet" && <Suspense fallback={<div className="muted">…</div>}><PlanetGame onLobby={backToLobby} /></Suspense>}
         {active === "vim" && (
           <VimGame onLobby={backToLobby} onScore={onScore} />
         )}
@@ -369,18 +385,18 @@ export default function LoungePanel() {
   }
 
   const groups: readonly { key: string; ids: readonly string[] }[] = part === "courses"
-    ? COURSE_GROUPS : [{ key: "", ids: LOUNGE_PARTS.find((p) => p.id === part)!.ids }];
+    ? COURSE_GROUPS : [{ key: "", ids: parts.find((p) => p.id === part)!.ids }];
   return (
     <section className="lounge lounge-lobby">
       <header className="lounge-head">
         <h2 className="route-title lounge-title">{t("lounge_room")}</h2>
-        <p className="muted lounge-sub">{ct(`about_${part}`)}</p>
+        <p className="muted lounge-sub">{part === "exams" ? pt("about_exams") : ct(`about_${part}`)}</p>
       </header>
 
       <nav className="lounge-parts" aria-label={t("lounge_room")}>
-        {LOUNGE_PARTS.map((p) => (
+        {parts.map((p) => (
           <button key={p.id} type="button" className={`hud-btn${p.id === part ? " amber" : ""}`} data-part={p.id}
-            aria-pressed={p.id === part} onClick={() => showPart(p.id)}>{ct(`part_${p.id}`)}</button>
+            aria-pressed={p.id === part} onClick={() => showPart(p.id)}>{p.id === "exams" ? pt("part_exams") : ct(`part_${p.id}`)}</button>
         ))}
         {part === "courses" && (
           <span className="lounge-modules">
@@ -400,20 +416,21 @@ export default function LoungePanel() {
         {group.key && <h3 className="lounge-group">{ct(group.key)}</h3>}
         <div className="lounge-grid" data-nav-group="lounge-games">
           {group.ids.map((id) => GAMES.find((g) => g.id === id)!).map((g) => (
-            <article key={g.id} className={`inst-panel lounge-card tone-${g.tone}`} data-game-id={g.id}>
+            <article key={g.id} className={`inst-panel lounge-card tone-${g.tone}${g.id === "planet" ? " lounge-wide" : ""}`} data-game-id={g.id}>
               <div className="lab">{labelOf(g, "subKey")}</div>
               <h3 className={`lounge-game-title tone-${g.tone}`}>{labelOf(g, "titleKey")}</h3>
               <p className="lounge-blurb">{labelOf(g, "blurbKey")}</p>
-              <div className="lounge-rec muted">
+              {g.id !== "planet" && <div className="lounge-rec muted">
                 {t("lounge_record")} {records[g.id]}
-              </div>
+              </div>}
               <Preview id={g.id} tone={g.tone} />
+              {!fitsSkin(g.id, skin) && <p className="lounge-blurb" data-skin-note>{pt("skin_note")}</p>}
               <button
                 type="button"
                 className={`hud-btn lounge-play-btn tone-${g.tone}`}
-                onClick={() => open(g.id)}
+                onClick={() => (fitsSkin(g.id, skin) ? open(g.id) : chooseSkin(SKIN_ONLY[g.id]!))}
               >
-                {part === "games" ? `▶ ${t("lounge_play")}` : ct("open")}
+                {!fitsSkin(g.id, skin) ? `◐ ${pt("skin_on")}` : part === "games" || part === "exams" ? `▶ ${t("lounge_play")}` : ct("open")}
               </button>
             </article>
           ))}

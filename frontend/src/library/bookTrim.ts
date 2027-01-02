@@ -15,7 +15,7 @@ async function post<T>(url: string, body: unknown, headers: Record<string, strin
 }
 
 /** Ключи ИИ хранит браузер: сервер получает их только на время вопроса. */
-async function aiAccess(): Promise<{ headers: Record<string, string>; byo: object | null }> {
+export async function aiAccess(): Promise<{ headers: Record<string, string>; byo: object | null }> {
   try {
     const [cfg, crew] = await Promise.all([orionApi.config(), orionApi.agents()]);
     const byo = cfg.mode === "byo" ? loadByo(cfg.pilot) : null;

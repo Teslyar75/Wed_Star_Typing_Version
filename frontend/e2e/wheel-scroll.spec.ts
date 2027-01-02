@@ -40,6 +40,17 @@ for (const zone of ["bridge", "languages", "speedread", "lounge", "radio", "comm
   });
 }
 
+for (const tab of ["hangar", "lab"]) {
+  test(`колёсико не застревает: вкладка игры ${tab}`, async ({ page }) => {
+    await page.locator(".brand-title").click();
+    await page.keyboard.press("Control+0");
+    await page.locator(`.pl-tabs [data-tab="${tab}"]`).click();
+    await expect(page.locator(tab === "lab" ? '[data-testid="lab-panel"]' : ".tf-bay")).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(800);
+    expect(await stuck(page)).toEqual([]);
+  });
+}
+
 test("скорочтение: обзор крутится и над карточками тренажёров", async ({ page }) => {
   await page.locator('.nav-tab[data-zone="speedread"]').first().click();
   const box = page.locator(".sr-overview");

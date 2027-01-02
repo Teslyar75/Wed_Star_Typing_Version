@@ -5775,6 +5775,9 @@ html {
   --st-frame-fill: color-mix(in srgb, var(--st-panel) 8%, transparent);
 }
 
+/* комикс-экзамен: карточка во всю ширину с обложкой */
+.lounge-wide { grid-column: 1 / -1; }
+.lounge-wide .lounge-shot { max-height: 38vh; width: auto; max-width: 100%; align-self: center; object-fit: contain; }
 .lounge-card.tone-cyan {
   --st-frame-glow: var(--st-cyan);
   --st-frame-line: color-mix(in srgb, var(--st-cyan) 55%, var(--st-line));

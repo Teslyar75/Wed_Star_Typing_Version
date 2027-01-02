@@ -1,3 +1,4 @@
+import { fitsSkin } from "../lounge/parts";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -125,7 +126,7 @@ describe("«Опытный пилот»: одно правило стрелок"
 describe("содержимое лент", () => {
   it("у «Отдыха» те же игры и курсы, что в самом разделе", () => {
     const inside = leaves("lounge").flatMap((p) => p.kids!() as NavNode[]);
-    expect(inside.map((n) => n.path![0]).sort()).toEqual([...ALL_IDS].sort());
+    expect(inside.map((n) => n.path![0]).sort()).toEqual(ALL_IDS.filter((id) => fitsSkin(id, "spaceship")).sort());
   });
 
   it("у каждого пункта есть подпись, id не повторяются", () => {
